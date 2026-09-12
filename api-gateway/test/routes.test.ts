@@ -1,0 +1,36 @@
+import { describe, expect, it } from 'vitest';
+import { matchPublicRoute, PUBLIC_ROUTES } from '../src/routes.js';
+
+describe('public route allowlist', () => {
+  it.each([
+    ['POST', '/identity/auth/login', 'identity', '/auth/login'],
+    ['GET', '/identity/auth/verify-email', 'identity', '/auth/verify-email'],
+    ['PATCH', '/identity/users/me/privacy', 'identity', '/users/me/privacy'],
+    ['GET', '/identity/media/default-avatar.svg', 'identity', '/media/default-avatar.svg'],
+    ['POST', '/posts', 'post', '/posts'],
+    ['GET', '/posts/feed', 'post', '/posts/feed'],
+    ['DELETE', '/posts/507f1f77bcf86cd799439011/retweet', 'post', '/posts/507f1f77bcf86cd799439011/retweet'],
+    ['GET', '/posts/media/image.jpg', 'post', '/media/image.jpg'],
+    ['GET', '/profiles/550e8400-e29b-41d4-a716-446655440000', 'post', '/profiles/550e8400-e29b-41d4-a716-446655440000'],
+    ['POST', '/social/follows/550e8400-e29b-41d4-a716-446655440000', 'social', '/follows/550e8400-e29b-41d4-a716-446655440000'],
+  ])('maps %s %s', (method, path, service, upstreamPath) => {
+    expect(matchPublicRoute(method, path)).toMatchObject({ service, upstreamPath });
+  });
+
+  it.each([
+    ['GET', '/internal/feed-authors'],
+    ['POST', '/identity/internal/users/profiles'],
+    ['GET', '/actuator/health'],
+    ['GET', '/social/health'],
+    ['GET', '/posts'],
+    ['POST', '/posts/feed'],
+    ['POST', '/profiles/550e8400-e29b-41d4-a716-446655440000'],
+    ['GET', '/anything-else'],
+  ])('rejects non-allowlisted %s %s', (method, path) => {
+    expect(matchPublicRoute(method, path)).toBeNull();
+  });
+
+  it('documents every rule with at least one method', () => {
+    expect(PUBLIC_ROUTES.every((route) => route.description && route.methods.length > 0)).toBe(true);
+  });
+});
