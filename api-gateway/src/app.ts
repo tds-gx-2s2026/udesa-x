@@ -63,7 +63,7 @@ export function createApp(config: GatewayConfig, dependencies: AppDependencies =
     const match = matchPublicRoute(request.method, request.path);
     if (!match) return notFound(response);
 
-    for (const header of CLIENT_CONTROLLED_HEADERS) request.headers[header] = undefined;
+    for (const header of CLIENT_CONTROLLED_HEADERS) delete request.headers[header];
     request.url = `${match.upstreamPath}${queryOf(request.originalUrl)}`;
     response.setHeader('X-Served-By', dependencies.hostname ?? process.env.HOSTNAME ?? 'api-gateway');
     return proxies[match.service](request, response, next);

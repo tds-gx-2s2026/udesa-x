@@ -1,4 +1,6 @@
 import type { RequestHandler } from 'express';
+import { createServer } from 'node:http';
+import type { AddressInfo } from 'node:net';
 import request from 'supertest';
 import { describe, expect, it, vi } from 'vitest';
 import { createApp } from '../src/app.js';
@@ -61,6 +63,47 @@ describe('gateway app', () => {
     expect(forwarded.headers['x-internal-api-key']).toBeUndefined();
     expect(forwarded.headers['x-forwarded-for']).toBeUndefined();
     expect(forwarded.headers['x-served-by']).toBeUndefined();
+  });
+
+  it('proxies through the real middleware without forwarding client-controlled headers', async () => {
+    let upstreamHeaders: Record<string, string | string[] | undefined> = {};
+    const upstream = createServer((incoming, response) => {
+      upstreamHeaders = incoming.headers;
+      response.writeHead(200, { 'Content-Type': 'application/json' });
+      response.end(JSON.stringify({ proxied: true }));
+    });
+    await new Promise<void>((resolve, reject) => {
+      upstream.once('error', reject);
+      upstream.listen(0, '127.0.0.1', resolve);
+    });
+
+    try {
+      const address = upstream.address() as AddressInfo;
+      const realProxyConfig = {
+        ...config,
+        postUrl: `http://127.0.0.1:${address.port}`,
+      };
+      const response = await request(createApp(realProxyConfig, { hostname: 'gateway-test' }))
+        .get('/posts/feed?cursor=abc')
+        .set('Authorization', 'Bearer token')
+        .set('X-Internal-Api-Key', 'attacker-key')
+        .set('X-Forwarded-For', 'spoofed')
+        .set('X-Forwarded-Host', 'spoofed')
+        .set('X-Served-By', 'spoofed');
+
+      expect(response.status).toBe(200);
+      expect(response.body).toEqual({ proxied: true });
+      expect(response.headers['x-served-by']).toBe('gateway-test');
+      expect(upstreamHeaders.authorization).toBe('Bearer token');
+      expect(upstreamHeaders['x-internal-api-key']).toBeUndefined();
+      expect(upstreamHeaders['x-served-by']).toBeUndefined();
+      expect(upstreamHeaders['x-forwarded-for']).not.toBe('spoofed');
+      expect(upstreamHeaders['x-forwarded-host']).not.toBe('spoofed');
+    } finally {
+      await new Promise<void>((resolve, reject) =>
+        upstream.close((error) => (error ? reject(error) : resolve())),
+      );
+    }
   });
 
   it('supports native clients without CORS and paths without a query string', async () => {

@@ -29,6 +29,7 @@ Toda combinación de método y ruta que no aparece aquí responde `404 Route not
 | POST | `/posts` | `/posts` |
 | GET | `/posts/feed` | `/posts/feed` |
 | POST, DELETE, GET | `/posts/:id/retweet` | Igual |
+| GET, POST | `/posts/:id/replies` | Igual |
 | PUT, DELETE | `/posts/:id/like` | Igual |
 | GET | `/posts/media/:identifier` | `/media/:identifier` |
 | GET | `/profiles/:userId` | Igual |

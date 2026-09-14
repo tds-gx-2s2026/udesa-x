@@ -10,6 +10,8 @@ describe('public route allowlist', () => {
     ['POST', '/posts', 'post', '/posts'],
     ['GET', '/posts/feed', 'post', '/posts/feed'],
     ['DELETE', '/posts/507f1f77bcf86cd799439011/retweet', 'post', '/posts/507f1f77bcf86cd799439011/retweet'],
+    ['GET', '/posts/507f1f77bcf86cd799439011/replies', 'post', '/posts/507f1f77bcf86cd799439011/replies'],
+    ['POST', '/posts/507f1f77bcf86cd799439011/replies', 'post', '/posts/507f1f77bcf86cd799439011/replies'],
     ['GET', '/posts/media/image.jpg', 'post', '/media/image.jpg'],
     ['GET', '/profiles/550e8400-e29b-41d4-a716-446655440000', 'post', '/profiles/550e8400-e29b-41d4-a716-446655440000'],
     ['POST', '/social/follows/550e8400-e29b-41d4-a716-446655440000', 'social', '/follows/550e8400-e29b-41d4-a716-446655440000'],
@@ -24,6 +26,7 @@ describe('public route allowlist', () => {
     ['GET', '/social/health'],
     ['GET', '/posts'],
     ['POST', '/posts/feed'],
+    ['DELETE', '/posts/507f1f77bcf86cd799439011/replies'],
     ['POST', '/profiles/550e8400-e29b-41d4-a716-446655440000'],
     ['GET', '/anything-else'],
   ])('rejects non-allowlisted %s %s', (method, path) => {

@@ -85,6 +85,13 @@ export const PUBLIC_ROUTES: readonly PublicRoute[] = [
     description: 'Repost state and commands',
   },
   {
+    methods: ['GET', 'POST'],
+    publicPattern: /^\/posts\/[^/]+\/replies\/?$/,
+    service: 'post',
+    rewrite: keep,
+    description: 'Reply timeline and creation',
+  },
+  {
     methods: ['PUT', 'DELETE'],
     publicPattern: /^\/posts\/[^/]+\/like\/?$/,
     service: 'post',
