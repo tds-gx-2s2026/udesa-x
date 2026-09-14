@@ -7,6 +7,9 @@ describe('public route allowlist', () => {
     ['GET', '/identity/auth/verify-email', 'identity', '/auth/verify-email'],
     ['PATCH', '/identity/users/me/privacy', 'identity', '/users/me/privacy'],
     ['GET', '/identity/media/default-avatar.svg', 'identity', '/media/default-avatar.svg'],
+    ['GET', '/posts/search', 'post', '/posts/search'],
+    ['GET', '/posts/abc', 'post', '/posts/abc'],
+    ['DELETE', '/posts/abc', 'post', '/posts/abc'],
     ['POST', '/posts', 'post', '/posts'],
     ['GET', '/posts/feed', 'post', '/posts/feed'],
     ['DELETE', '/posts/507f1f77bcf86cd799439011/retweet', 'post', '/posts/507f1f77bcf86cd799439011/retweet'],
@@ -28,9 +31,24 @@ describe('public route allowlist', () => {
     ['POST', '/posts/feed'],
     ['DELETE', '/posts/507f1f77bcf86cd799439011/replies'],
     ['POST', '/profiles/550e8400-e29b-41d4-a716-446655440000'],
+    ['DELETE', '/posts/search'],
+    ['DELETE', '/posts/feed'],
     ['GET', '/anything-else'],
   ])('rejects non-allowlisted %s %s', (method, path) => {
     expect(matchPublicRoute(method, path)).toBeNull();
+  });
+
+  it.each([
+    '/identity/media/../actuator/health',
+    '/identity/media/./avatar.svg',
+    '/identity/media/%2e%2e/actuator/health',
+    '/identity/media/%2E%2E%2Factuator/health',
+    '/identity/media/%252e%252e/actuator/health',
+    '/identity/media/..;/actuator/health',
+    '/identity/media/a%5c..%5cactuator/health',
+    '/posts/media/..',
+  ])('rejects normalization bypass %s', (path) => {
+    expect(matchPublicRoute('GET', path)).toBeNull();
   });
 
   it('documents every rule with at least one method', () => {

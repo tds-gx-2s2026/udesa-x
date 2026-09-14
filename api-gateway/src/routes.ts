@@ -78,6 +78,20 @@ export const PUBLIC_ROUTES: readonly PublicRoute[] = [
     description: 'Feed',
   },
   {
+    methods: ['GET'],
+    publicPattern: /^\/posts\/search\/?$/,
+    service: 'post',
+    rewrite: keep,
+    description: 'Search posts',
+  },
+  {
+    methods: ['GET', 'DELETE'],
+    publicPattern: /^\/posts\/(?!feed(?:\/|$)|search(?:\/|$)|media(?:\/|$))[^/]+\/?$/,
+    service: 'post',
+    rewrite: keep,
+    description: 'Read or delete post',
+  },
+  {
     methods: ['POST', 'DELETE', 'GET'],
     publicPattern: /^\/posts\/[^/]+\/retweet\/?$/,
     service: 'post',
@@ -128,6 +142,9 @@ export interface RouteMatch {
 }
 
 export function matchPublicRoute(method: string, path: string): RouteMatch | null {
+  // Reject ambiguous encodings before any upstream can normalize the path.
+  if (!path.startsWith('/') || /[%\\;]/.test(path) || [...path].some((character) => character.charCodeAt(0) <= 32 || character.charCodeAt(0) === 127) ||
+      path.split('/').some((segment) => segment === '.' || segment === '..')) return null;
   const normalizedMethod = method.toUpperCase();
   const route = PUBLIC_ROUTES.find(
     (candidate) =>

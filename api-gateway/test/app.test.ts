@@ -1,5 +1,5 @@
 import type { RequestHandler } from 'express';
-import { createServer } from 'node:http';
+import { createServer, request as httpRequest } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import request from 'supertest';
 import { describe, expect, it, vi } from 'vitest';
@@ -9,6 +9,7 @@ import type { ServiceName } from '../src/routes.js';
 
 const config: GatewayConfig = {
   port: 8088,
+  trustProxyHops: 0,
   identityUrl: 'http://identity.invalid',
   postUrl: 'http://post.invalid',
   socialUrl: 'http://social.invalid',
@@ -104,6 +105,71 @@ describe('gateway app', () => {
         upstream.close((error) => (error ? reject(error) : resolve())),
       );
     }
+  });
+
+  it.each([false, true])('handles upstream failure with partial response=%s', async (partial) => {
+    const upstream = createServer((_incoming, response) => {
+      if (partial) {
+        response.writeHead(200, { 'Content-Type': 'image/png', 'Content-Length': '1000' });
+        response.write('partial-image');
+        setTimeout(() => response.destroy(), 20);
+      } else {
+        response.destroy();
+      }
+    });
+    await new Promise<void>((resolve, reject) => {
+      upstream.once('error', reject);
+      upstream.listen(0, '127.0.0.1', resolve);
+    });
+    try {
+      const app = createApp({ ...config, postUrl: `http://127.0.0.1:${(upstream.address() as AddressInfo).port}` });
+      if (partial) {
+        await expect(request(app).get('/posts/media/image.png')).rejects.toThrow();
+      } else {
+        const response = await request(app).get('/posts/feed');
+        expect(response.status).toBe(502);
+        expect(response.body).toEqual({ error: 'Upstream service unavailable' });
+      }
+    } finally {
+      await new Promise<void>((resolve) => upstream.close(() => resolve()));
+    }
+  });
+
+  it('rejects raw traversal paths before invoking a proxy', async () => {
+    const spy = vi.fn();
+    const server = createApp(config, { proxies: fakeProxies(spy) }).listen(0, '127.0.0.1');
+    await new Promise<void>((resolve) => server.once('listening', resolve));
+    try {
+      for (const path of ['/identity/media/../actuator/health', '/identity/media/%2e%2e%2factuator/health']) {
+        const status = await new Promise<number | undefined>((resolve, reject) => {
+          httpRequest({ hostname: '127.0.0.1', port: (server.address() as AddressInfo).port, path }, (res) => {
+            res.resume();
+            res.on('end', () => resolve(res.statusCode));
+          }).on('error', reject).end();
+        });
+        expect(status).toBe(404);
+      }
+      expect(spy).not.toHaveBeenCalled();
+    } finally {
+      await new Promise<void>((resolve) => server.close(() => resolve()));
+    }
+  });
+
+  it('limits valid and malformed OPTIONS and supports health OPTIONS', async () => {
+    const app = createApp({ ...config, rateLimitMax: 1 }, { proxies: fakeProxies() });
+    expect((await request(app).options('/posts/feed')).status).toBe(404);
+    expect((await request(app).options('/posts').set('Access-Control-Request-Method', 'POST')).status).toBe(429);
+    expect((await request(app).options('/health')).status).toBe(204);
+    const preflightApp = createApp({ ...config, rateLimitMax: 1 }, { proxies: fakeProxies() });
+    expect((await request(preflightApp).options('/posts').set('Origin', 'https://mobile.example').set('Access-Control-Request-Method', 'POST')).status).toBe(204);
+    expect((await request(preflightApp).get('/posts/feed')).status).toBe(429);
+  });
+
+  it('uses the configured proxy hop for separate client quotas', async () => {
+    const app = createApp({ ...config, rateLimitMax: 1, trustProxyHops: 1 }, { proxies: fakeProxies() });
+    expect((await request(app).get('/posts/feed').set('X-Forwarded-For', '198.51.100.1')).status).toBe(200);
+    expect((await request(app).get('/posts/feed').set('X-Forwarded-For', '198.51.100.2')).status).toBe(200);
+    expect((await request(app).get('/posts/feed').set('X-Forwarded-For', '198.51.100.1')).status).toBe(429);
   });
 
   it('supports native clients without CORS and paths without a query string', async () => {

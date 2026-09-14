@@ -27,6 +27,8 @@ Toda combinación de método y ruta que no aparece aquí responde `404 Route not
 | Método público | Ruta pública | Upstream |
 |---|---|---|
 | POST | `/posts` | `/posts` |
+| GET | `/posts/search` | Igual |
+| GET, DELETE | `/posts/:id` | Igual |
 | GET | `/posts/feed` | `/posts/feed` |
 | POST, DELETE, GET | `/posts/:id/retweet` | Igual |
 | GET, POST | `/posts/:id/replies` | Igual |
@@ -62,3 +64,18 @@ Antes de enviar al upstream se eliminan todos los valores enviados por el client
 - `X-Served-By`.
 
 Luego el Gateway genera su propia cadena `X-Forwarded-*` y responde con un `X-Served-By` confiable.
+
+## Normalización de rutas
+
+Antes de buscar en la allowlist se rechazan segmentos `.` y `..`, porcentajes (incluidas codificaciones simples o múltiples), barras invertidas, punto y coma y caracteres de control/espacio. Los parámetros de query no se modifican. `feed`, `search` y `media` son nombres reservados, no IDs de posts.
+
+## URLs de media
+
+Contrato requerido para integrar el frontend (pendiente en los repositorios de servicios):
+
+- Identity debe emitir `/identity/media/default-avatar.svg` y `/identity/media/{key}` en `UserProfileResponse`.
+- Post debe emitir `/posts/media/{storageKey}` en `post-image.ts`.
+- Los avatares de `feed-card.ts` deben usar `/identity/media/...`, incluso el avatar por defecto.
+- Los endpoints privados de almacenamiento siguen atendiendo `/media/...`; el Gateway elimina el prefijo público.
+
+Los servicios deben permitir configurar el prefijo público para conservar su uso directo en desarrollo. No se publica `/media/...` porque no permite identificar al servicio dueño. Antes de mergear, coordinar los cambios de servicios y verificar desde el frontend que las URLs devueltas por perfil/feed, uploads y defaults responden 200 a través del Gateway.

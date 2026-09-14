@@ -23,11 +23,24 @@ export interface AppDependencies {
 export function createApp(config: GatewayConfig, dependencies: AppDependencies = {}) {
   const app = express();
   app.disable('x-powered-by');
-  app.set('trust proxy', false);
+  app.set('trust proxy', config.trustProxyHops || false);
+
+  app.use(
+    rateLimit({
+      windowMs: config.rateLimitWindowMs,
+      limit: config.rateLimitMax,
+      standardHeaders: 'draft-8',
+      legacyHeaders: false,
+      skip: (request) => request.path === '/health' && ['GET', 'HEAD', 'OPTIONS'].includes(request.method),
+    }),
+  );
 
   app.use((request: Request, response: Response, next: NextFunction) => {
     if (request.method !== 'OPTIONS') return next();
     const requestedMethod = request.header('Access-Control-Request-Method');
+    if (request.path === '/health' && (!requestedMethod || requestedMethod === 'GET')) {
+      return next();
+    }
     if (!requestedMethod || !matchPublicRoute(requestedMethod, request.path)) {
       return notFound(response);
     }
@@ -40,15 +53,9 @@ export function createApp(config: GatewayConfig, dependencies: AppDependencies =
       methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
     }),
   );
-  app.use(
-    rateLimit({
-      windowMs: config.rateLimitWindowMs,
-      limit: config.rateLimitMax,
-      standardHeaders: 'draft-8',
-      legacyHeaders: false,
-      skip: (request) => request.path === '/health',
-    }),
-  );
+  app.options('/health', (_request, response) => {
+    response.sendStatus(204);
+  });
 
   app.get('/health', (_request, response) => {
     response.status(200).json({ status: 'ok', service: 'api-gateway' });
@@ -89,9 +96,12 @@ function proxy(target: string, timeout: number): RequestHandler {
     proxyTimeout: timeout,
     on: {
       error: (_error, _request, response) => {
-        if ('headersSent' in response && !response.headersSent) {
-          response.writeHead(502, { 'Content-Type': 'application/json' });
+        if (response.writableEnded) return;
+        if (!('headersSent' in response) || response.headersSent) {
+          response.destroy();
+          return;
         }
+        response.writeHead(502, { 'Content-Type': 'application/json' });
         response.end(JSON.stringify({ error: 'Upstream service unavailable' }));
       },
     },

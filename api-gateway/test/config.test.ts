@@ -5,13 +5,14 @@ describe('gateway config', () => {
   it('provides container-friendly defaults', () => {
     expect(loadConfig({})).toEqual({
       port: 8088,
+      trustProxyHops: 0,
       identityUrl: 'http://identity-service:8080',
       postUrl: 'http://post-service:3000',
       socialUrl: 'http://social-service:8000',
       corsOrigins: [],
       rateLimitWindowMs: 900_000,
       rateLimitMax: 100,
-      upstreamTimeoutMs: 5_000,
+      upstreamTimeoutMs: 30_000,
     });
   });
 
@@ -19,6 +20,7 @@ describe('gateway config', () => {
     expect(
       loadConfig({
         PORT: '9000',
+        TRUST_PROXY_HOPS: '1',
         IDENTITY_SERVICE_URL: 'https://identity.example/',
         POST_SERVICE_URL: 'http://posts:4000',
         SOCIAL_SERVICE_URL: 'http://social:5000/',
@@ -29,6 +31,7 @@ describe('gateway config', () => {
       }),
     ).toMatchObject({
       port: 9000,
+      trustProxyHops: 1,
       identityUrl: 'https://identity.example',
       postUrl: 'http://posts:4000',
       socialUrl: 'http://social:5000',
@@ -41,6 +44,10 @@ describe('gateway config', () => {
 
   it.each(['0', '-1', '1.2', 'invalid'])('rejects invalid positive integers: %s', (value) => {
     expect(() => loadConfig({ PORT: value })).toThrow('Expected a positive integer');
+  });
+
+  it.each(['-1', '1.2', '', 'true', '9007199254740992'])('rejects invalid proxy hops: %s', (value) => {
+    expect(() => loadConfig({ TRUST_PROXY_HOPS: value })).toThrow('non-negative integer');
   });
 
   it.each(['ftp://service', 'not-a-url'])('rejects invalid service URLs: %s', (value) => {
