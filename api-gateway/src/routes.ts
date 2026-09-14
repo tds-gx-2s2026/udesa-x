@@ -1,0 +1,161 @@
+export type ServiceName = 'identity' | 'post' | 'social';
+
+export interface PublicRoute {
+  methods: readonly string[];
+  publicPattern: RegExp;
+  service: ServiceName;
+  rewrite: (path: string) => string;
+  description: string;
+}
+
+const keep = (path: string): string => path;
+const stripIdentity = (path: string): string => path.replace(/^\/identity/, '');
+const stripSocial = (path: string): string => path.replace(/^\/social/, '');
+const postMedia = (path: string): string => path.replace(/^\/posts\/media/, '/media');
+
+export const PUBLIC_ROUTES: readonly PublicRoute[] = [
+  {
+    methods: ['POST'],
+    publicPattern: /^\/identity\/auth\/(register|verify-email|resend-verification|login|refresh|validate|logout|forgot-password|reset-password)\/?$/,
+    service: 'identity',
+    rewrite: stripIdentity,
+    description: 'Identity authentication commands',
+  },
+  {
+    methods: ['GET'],
+    publicPattern: /^\/identity\/auth\/verify-email\/?$/,
+    service: 'identity',
+    rewrite: stripIdentity,
+    description: 'Identity email verification link',
+  },
+  {
+    methods: ['GET', 'PATCH', 'DELETE'],
+    publicPattern: /^\/identity\/users\/me\/?$/,
+    service: 'identity',
+    rewrite: stripIdentity,
+    description: 'Current identity profile',
+  },
+  {
+    methods: ['PATCH'],
+    publicPattern: /^\/identity\/users\/me\/privacy\/?$/,
+    service: 'identity',
+    rewrite: stripIdentity,
+    description: 'Current identity privacy',
+  },
+  {
+    methods: ['PUT'],
+    publicPattern: /^\/identity\/users\/me\/password\/?$/,
+    service: 'identity',
+    rewrite: stripIdentity,
+    description: 'Current identity password',
+  },
+  {
+    methods: ['PUT', 'DELETE'],
+    publicPattern: /^\/identity\/users\/me\/(avatar|header)\/?$/,
+    service: 'identity',
+    rewrite: stripIdentity,
+    description: 'Current identity media',
+  },
+  {
+    methods: ['GET'],
+    publicPattern: /^\/identity\/media\/.+$/,
+    service: 'identity',
+    rewrite: stripIdentity,
+    description: 'Identity-owned media',
+  },
+  {
+    methods: ['POST'],
+    publicPattern: /^\/posts\/?$/,
+    service: 'post',
+    rewrite: keep,
+    description: 'Create post',
+  },
+  {
+    methods: ['GET'],
+    publicPattern: /^\/posts\/feed\/?$/,
+    service: 'post',
+    rewrite: keep,
+    description: 'Feed',
+  },
+  {
+    methods: ['GET'],
+    publicPattern: /^\/posts\/search\/?$/,
+    service: 'post',
+    rewrite: keep,
+    description: 'Search posts',
+  },
+  {
+    methods: ['GET', 'DELETE'],
+    publicPattern: /^\/posts\/(?!feed(?:\/|$)|search(?:\/|$)|media(?:\/|$))[^/]+\/?$/,
+    service: 'post',
+    rewrite: keep,
+    description: 'Read or delete post',
+  },
+  {
+    methods: ['POST', 'DELETE', 'GET'],
+    publicPattern: /^\/posts\/[^/]+\/retweet\/?$/,
+    service: 'post',
+    rewrite: keep,
+    description: 'Repost state and commands',
+  },
+  {
+    methods: ['GET', 'POST'],
+    publicPattern: /^\/posts\/[^/]+\/replies\/?$/,
+    service: 'post',
+    rewrite: keep,
+    description: 'Reply timeline and creation',
+  },
+  {
+    methods: ['PUT', 'DELETE'],
+    publicPattern: /^\/posts\/[^/]+\/like\/?$/,
+    service: 'post',
+    rewrite: keep,
+    description: 'Like commands',
+  },
+  {
+    methods: ['GET'],
+    publicPattern: /^\/posts\/media\/[^/]+\/?$/,
+    service: 'post',
+    rewrite: postMedia,
+    description: 'Post-owned media',
+  },
+  {
+    methods: ['GET'],
+    publicPattern: /^\/profiles\/[0-9a-f-]+\/?$/i,
+    service: 'post',
+    rewrite: keep,
+    description: 'Composed public profile',
+  },
+  {
+    methods: ['POST', 'DELETE'],
+    publicPattern: /^\/social\/follows\/[0-9a-f-]+\/?$/i,
+    service: 'social',
+    rewrite: stripSocial,
+    description: 'Follow commands',
+  },
+];
+
+export interface RouteMatch {
+  service: ServiceName;
+  upstreamPath: string;
+  description: string;
+}
+
+export function matchPublicRoute(method: string, path: string): RouteMatch | null {
+  // Reject ambiguous encodings before any upstream can normalize the path.
+  if (!path.startsWith('/') || /[%\\;]/.test(path) || [...path].some((character) => character.charCodeAt(0) <= 32 || character.charCodeAt(0) === 127) ||
+      path.split('/').some((segment) => segment === '.' || segment === '..')) return null;
+  const normalizedMethod = method.toUpperCase();
+  const route = PUBLIC_ROUTES.find(
+    (candidate) =>
+      candidate.methods.includes(normalizedMethod) &&
+      candidate.publicPattern.test(path),
+  );
+  return route
+    ? {
+        service: route.service,
+        upstreamPath: route.rewrite(path),
+        description: route.description,
+      }
+    : null;
+}
