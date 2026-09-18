@@ -7,6 +7,7 @@ describe('public route allowlist', () => {
     ['GET', '/identity/auth/verify-email', 'identity', '/auth/verify-email'],
     ['PATCH', '/identity/users/me/privacy', 'identity', '/users/me/privacy'],
     ['GET', '/identity/media/default-avatar.svg', 'identity', '/media/default-avatar.svg'],
+    ['GET', '/identity/users/search', 'identity', '/users/search'],
     ['GET', '/posts/search', 'post', '/posts/search'],
     ['GET', '/posts/abc', 'post', '/posts/abc'],
     ['DELETE', '/posts/abc', 'post', '/posts/abc'],
@@ -19,7 +20,7 @@ describe('public route allowlist', () => {
     ['GET', '/profiles/550e8400-e29b-41d4-a716-446655440000', 'post', '/profiles/550e8400-e29b-41d4-a716-446655440000'],
     ['POST', '/social/follows/550e8400-e29b-41d4-a716-446655440000', 'social', '/follows/550e8400-e29b-41d4-a716-446655440000'],
   ])('maps %s %s', (method, path, service, upstreamPath) => {
-    expect(matchPublicRoute(method, path)).toMatchObject({ service, upstreamPath });
+    expect(matchPublicRoute(method, `/api${path}`)).toMatchObject({ service, upstreamPath });
   });
 
   it.each([
@@ -33,9 +34,11 @@ describe('public route allowlist', () => {
     ['POST', '/profiles/550e8400-e29b-41d4-a716-446655440000'],
     ['DELETE', '/posts/search'],
     ['DELETE', '/posts/feed'],
+    ['POST', '/identity/users/search'],
+    ['GET', '/social/profiles/550e8400-e29b-41d4-a716-446655440000/social'],
     ['GET', '/anything-else'],
   ])('rejects non-allowlisted %s %s', (method, path) => {
-    expect(matchPublicRoute(method, path)).toBeNull();
+    expect(matchPublicRoute(method, `/api${path}`)).toBeNull();
   });
 
   it.each([
@@ -48,6 +51,10 @@ describe('public route allowlist', () => {
     '/identity/media/a%5c..%5cactuator/health',
     '/posts/media/..',
   ])('rejects normalization bypass %s', (path) => {
+    expect(matchPublicRoute('GET', `/api${path}`)).toBeNull();
+  });
+
+  it.each(['/posts/feed', '/identity/auth/login', '/social/follows/abc', '/api', '/api/api/posts/feed'])('rejects paths outside the public prefix: %s', (path) => {
     expect(matchPublicRoute('GET', path)).toBeNull();
   });
 

@@ -2,53 +2,60 @@
 
 Toda combinación de método y ruta que no aparece aquí responde `404 Route not exposed by API Gateway`. Se usa `404` también para rutas internas para no revelar su existencia.
 
+Las rutas de producto requieren el prefijo `/api/`, sensible a mayúsculas. Los prefijos anteriores responden 404; no hay redirects ni aliases. El proxy elimina `/api` antes de reescribir el prefijo de servicio. `/health` es una excepción operativa para probes, no una ruta de producto. El Ingress debe conservar `/api` al reenviar al Gateway.
+
+“Pública” significa accesible por el Gateway, no anónima: en esta etapa los servicios siguen autenticando y autorizando. La validación JWT en Gateway sigue pendiente del acuerdo de #202/#192.
+
 ## Identity
 
 | Método público | Ruta pública | Upstream |
 |---|---|---|
-| POST | `/identity/auth/register` | `/auth/register` |
-| POST, GET | `/identity/auth/verify-email` | `/auth/verify-email` |
-| POST | `/identity/auth/resend-verification` | `/auth/resend-verification` |
-| POST | `/identity/auth/login` | `/auth/login` |
-| POST | `/identity/auth/refresh` | `/auth/refresh` |
-| POST | `/identity/auth/validate` | `/auth/validate` |
-| POST | `/identity/auth/logout` | `/auth/logout` |
-| POST | `/identity/auth/forgot-password` | `/auth/forgot-password` |
-| POST | `/identity/auth/reset-password` | `/auth/reset-password` |
-| GET, PATCH, DELETE | `/identity/users/me` | `/users/me` |
-| PATCH | `/identity/users/me/privacy` | `/users/me/privacy` |
-| PUT | `/identity/users/me/password` | `/users/me/password` |
-| PUT, DELETE | `/identity/users/me/avatar` | `/users/me/avatar` |
-| PUT, DELETE | `/identity/users/me/header` | `/users/me/header` |
-| GET | `/identity/media/**` | `/media/**` |
+| POST | `/api/identity/auth/register` | `/auth/register` |
+| POST, GET | `/api/identity/auth/verify-email` | `/auth/verify-email` |
+| POST | `/api/identity/auth/resend-verification` | `/auth/resend-verification` |
+| POST | `/api/identity/auth/login` | `/auth/login` |
+| POST | `/api/identity/auth/refresh` | `/auth/refresh` |
+| POST | `/api/identity/auth/validate` | `/auth/validate` |
+| POST | `/api/identity/auth/logout` | `/auth/logout` |
+| POST | `/api/identity/auth/forgot-password` | `/auth/forgot-password` |
+| POST | `/api/identity/auth/reset-password` | `/auth/reset-password` |
+| GET | `/api/identity/users/search` | `/users/search` |
+| GET, PATCH, DELETE | `/api/identity/users/me` | `/users/me` |
+| PATCH | `/api/identity/users/me/privacy` | `/users/me/privacy` |
+| PUT | `/api/identity/users/me/password` | `/users/me/password` |
+| PUT, DELETE | `/api/identity/users/me/avatar` | `/users/me/avatar` |
+| PUT, DELETE | `/api/identity/users/me/header` | `/users/me/header` |
+| GET | `/api/identity/media/**` | `/media/**` |
 
 ## Post
 
 | Método público | Ruta pública | Upstream |
 |---|---|---|
-| POST | `/posts` | `/posts` |
-| GET | `/posts/search` | Igual |
-| GET, DELETE | `/posts/:id` | Igual |
-| GET | `/posts/feed` | `/posts/feed` |
-| POST, DELETE, GET | `/posts/:id/retweet` | Igual |
-| GET, POST | `/posts/:id/replies` | Igual |
-| PUT, DELETE | `/posts/:id/like` | Igual |
-| GET | `/posts/media/:identifier` | `/media/:identifier` |
-| GET | `/profiles/:userId` | Igual |
+| POST | `/api/posts` | `/posts` |
+| GET | `/api/posts/search` | `/posts/search` |
+| GET, DELETE | `/api/posts/:id` | `/posts/:id` |
+| GET | `/api/posts/feed` | `/posts/feed` |
+| POST, DELETE, GET | `/api/posts/:id/retweet` | `/posts/:id/retweet` |
+| GET, POST | `/api/posts/:id/replies` | `/posts/:id/replies` |
+| PUT, DELETE | `/api/posts/:id/like` | `/posts/:id/like` |
+| GET | `/api/posts/media/:identifier` | `/media/:identifier` |
+| GET | `/api/profiles/:userId` | `/profiles/:userId` |
 
-El prefijo `/posts/media` distingue las imágenes de publicaciones de las imágenes de Identity. `/profiles/:userId` compone identidad, grafo social y publicaciones, por eso su dueño público es Post.
+El prefijo `/api/posts/media` distingue las imágenes de publicaciones de las imágenes de Identity. `/api/profiles/:userId` compone identidad, grafo social y publicaciones, por eso su dueño público es Post.
 
 ## Social
 
 | Método público | Ruta pública | Upstream |
 |---|---|---|
-| POST, DELETE | `/social/follows/:userId` | `/follows/:userId` |
+| POST, DELETE | `/api/social/follows/:userId` | `/follows/:userId` |
 
 ## Rutas deliberadamente no públicas
 
 - Cualquier `/internal/**`, incluyendo los endpoints internos de perfiles, feed y aceptación de follows.
 - `/actuator/**` de Identity.
 - `/health` directo de Social.
+- `/profiles/:userId/social` de Social: lo consume Post internamente para componer el perfil; el cliente usa `/api/profiles/:userId`.
+- Variantes con `/api/internal/**`, `/api/identity/internal/**` y `/api/social/internal/**`.
 - Cualquier método no enumerado para una ruta pública.
 
 El Gateway expone solamente su propio `GET /health`. Los healthchecks de los servicios quedan para la red interna y para la futura observabilidad.
@@ -73,9 +80,15 @@ Antes de buscar en la allowlist se rechazan segmentos `.` y `..`, porcentajes (i
 
 Contrato requerido para integrar el frontend (pendiente en los repositorios de servicios):
 
-- Identity debe emitir `/identity/media/default-avatar.svg` y `/identity/media/{key}` en `UserProfileResponse`.
-- Post debe emitir `/posts/media/{storageKey}` en `post-image.ts`.
-- Los avatares de `feed-card.ts` deben usar `/identity/media/...`, incluso el avatar por defecto.
+- Identity debe emitir `/api/identity/media/default-avatar.svg` y `/api/identity/media/{key}` en `UserProfileResponse`.
+- Post debe emitir `/api/posts/media/{storageKey}` en `post-image.ts`.
+- Los avatares de `feed-card.ts` deben usar `/api/identity/media/...`, incluso el avatar por defecto.
 - Los endpoints privados de almacenamiento siguen atendiendo `/media/...`; el Gateway elimina el prefijo público.
 
 Los servicios deben permitir configurar el prefijo público para conservar su uso directo en desarrollo. No se publica `/media/...` porque no permite identificar al servicio dueño. Antes de mergear, coordinar los cambios de servicios y verificar desde el frontend que las URLs devueltas por perfil/feed, uploads y defaults responden 200 a través del Gateway.
+
+## Migración coordinada
+
+Base pública prevista: `http://localhost:8088/api` en desarrollo. Identity usa `/identity`, Social `/social` y Post conserva `/posts` y `/profiles` relativos a esa base. No cambiar todavía la configuración de los clientes desplegados: coordinar la migración de Mobile/Backoffice y la emisión de media (#191). Las URLs de media que comienzan con `/api/` se resuelven contra el origen del Gateway, sin volver a agregar `/api` ni el prefijo del servicio.
+
+La búsqueda de usuarios se enruta sin composición ni cambios de resultados; el filtrado de bloqueos pendiente sigue en #198.

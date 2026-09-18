@@ -29,6 +29,13 @@ export const PUBLIC_ROUTES: readonly PublicRoute[] = [
     description: 'Identity email verification link',
   },
   {
+    methods: ['GET'],
+    publicPattern: /^\/identity\/users\/search\/?$/,
+    service: 'identity',
+    rewrite: stripIdentity,
+    description: 'Search users',
+  },
+  {
     methods: ['GET', 'PATCH', 'DELETE'],
     publicPattern: /^\/identity\/users\/me\/?$/,
     service: 'identity',
@@ -145,16 +152,18 @@ export function matchPublicRoute(method: string, path: string): RouteMatch | nul
   // Reject ambiguous encodings before any upstream can normalize the path.
   if (!path.startsWith('/') || /[%\\;]/.test(path) || [...path].some((character) => character.charCodeAt(0) <= 32 || character.charCodeAt(0) === 127) ||
       path.split('/').some((segment) => segment === '.' || segment === '..')) return null;
+  if (!path.startsWith('/api/')) return null;
+  const servicePath = path.slice(4);
   const normalizedMethod = method.toUpperCase();
   const route = PUBLIC_ROUTES.find(
     (candidate) =>
       candidate.methods.includes(normalizedMethod) &&
-      candidate.publicPattern.test(path),
+      candidate.publicPattern.test(servicePath),
   );
   return route
     ? {
         service: route.service,
-        upstreamPath: route.rewrite(path),
+        upstreamPath: route.rewrite(servicePath),
         description: route.description,
       }
     : null;
