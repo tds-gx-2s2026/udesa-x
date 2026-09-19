@@ -9,7 +9,7 @@ Punto de entrada público y delgado para Identity, Post y Social. Vive dentro de
 - Preservar `Authorization`, `Content-Type`, `Accept` y el cuerpo de la solicitud.
 - Descartar headers privilegiados provistos por el cliente (`X-Internal-Api-Key`, `X-Forwarded-*`, `X-Served-By`).
 - Aplicar CORS configurable, rate limiting por IP y timeout de upstream.
-- Responder `GET /health` sin depender de los backends.
+- Responder `GET /api/health` sin depender de los backends.
 
 El Gateway **no autoriza reglas de negocio**. Identity, Post y Social continúan autenticando y autorizando cada operación. La allowlist reduce la superficie publicada, pero no protege un backend que también sea accesible directamente.
 
@@ -56,6 +56,6 @@ El despliegue cloud, las réplicas y un eventual load balancer quedan fuera de e
 
 Con un único balanceador, configurar `TRUST_PROXY_HOPS=1` y permitir acceso al Gateway únicamente desde ese balanceador. Todas las rutas de acceso deben tener la misma cantidad de saltos; el balanceador debe administrar `X-Forwarded-For`. El Gateway usa esa IP para la cuota antes de eliminar los headers de forwarding al enviar al backend.
 
-Los preflights CORS y OPTIONS inválidos consumen cuota. `GET /health` y `OPTIONS /health` quedan exentos.
+Los preflights CORS y OPTIONS inválidos consumen cuota. `GET /api/health` y `OPTIONS /api/health` quedan exentos.
 
 **Integración de media pendiente antes de mergear:** los backends deben emitir URLs públicas con los prefijos documentados en [el contrato](docs/public-routes.md#urls-de-media). Las URLs actuales `/media/...` todavía dan 404 al resolverlas contra el Gateway.

@@ -29,7 +29,7 @@ function fakeProxies(spy = vi.fn()): Record<ServiceName, RequestHandler> {
 
 describe('gateway app', () => {
   it('reports its own health without contacting an upstream', async () => {
-    const response = await request(createApp(config, { proxies: fakeProxies() })).get('/health');
+    const response = await request(createApp(config, { proxies: fakeProxies() })).get('/api/health');
     expect(response.status).toBe(200);
     expect(response.body).toEqual({ status: 'ok', service: 'api-gateway' });
   });
@@ -37,8 +37,8 @@ describe('gateway app', () => {
   it('returns the same 404 for internal and unknown routes', async () => {
     const app = createApp(config, { proxies: fakeProxies() });
     const [internal, unknown] = await Promise.all([
-      request(app).get('/internal/feed-authors'),
-      request(app).get('/unknown'),
+      request(app).get('/api/internal/feed-authors'),
+      request(app).get('/api/unknown'),
     ]);
     expect(internal.status).toBe(404);
     expect(unknown.status).toBe(404);
@@ -49,7 +49,7 @@ describe('gateway app', () => {
     const spy = vi.fn();
     const app = createApp(config, { proxies: fakeProxies(spy), hostname: 'gateway-test' });
     const response = await request(app)
-      .get('/posts/feed?cursor=abc')
+      .get('/api/posts/feed?cursor=abc')
       .set('Authorization', 'Bearer token')
       .set('X-Internal-Api-Key', 'attacker-key')
       .set('X-Forwarded-For', 'spoofed')
@@ -85,7 +85,7 @@ describe('gateway app', () => {
         postUrl: `http://127.0.0.1:${address.port}`,
       };
       const response = await request(createApp(realProxyConfig, { hostname: 'gateway-test' }))
-        .get('/posts/feed?cursor=abc')
+        .get('/api/posts/feed?cursor=abc')
         .set('Authorization', 'Bearer token')
         .set('X-Internal-Api-Key', 'attacker-key')
         .set('X-Forwarded-For', 'spoofed')
@@ -124,9 +124,9 @@ describe('gateway app', () => {
     try {
       const app = createApp({ ...config, postUrl: `http://127.0.0.1:${(upstream.address() as AddressInfo).port}` });
       if (partial) {
-        await expect(request(app).get('/posts/media/image.png')).rejects.toThrow();
+        await expect(request(app).get('/api/posts/media/image.png')).rejects.toThrow();
       } else {
-        const response = await request(app).get('/posts/feed');
+        const response = await request(app).get('/api/posts/feed');
         expect(response.status).toBe(502);
         expect(response.body).toEqual({ error: 'Upstream service unavailable' });
       }
@@ -157,19 +157,19 @@ describe('gateway app', () => {
 
   it('limits valid and malformed OPTIONS and supports health OPTIONS', async () => {
     const app = createApp({ ...config, rateLimitMax: 1 }, { proxies: fakeProxies() });
-    expect((await request(app).options('/posts/feed')).status).toBe(404);
-    expect((await request(app).options('/posts').set('Access-Control-Request-Method', 'POST')).status).toBe(429);
-    expect((await request(app).options('/health')).status).toBe(204);
+    expect((await request(app).options('/api/posts/feed')).status).toBe(404);
+    expect((await request(app).options('/api/posts').set('Access-Control-Request-Method', 'POST')).status).toBe(429);
+    expect((await request(app).options('/api/health')).status).toBe(204);
     const preflightApp = createApp({ ...config, rateLimitMax: 1 }, { proxies: fakeProxies() });
-    expect((await request(preflightApp).options('/posts').set('Origin', 'https://mobile.example').set('Access-Control-Request-Method', 'POST')).status).toBe(204);
-    expect((await request(preflightApp).get('/posts/feed')).status).toBe(429);
+    expect((await request(preflightApp).options('/api/posts').set('Origin', 'https://mobile.example').set('Access-Control-Request-Method', 'POST')).status).toBe(204);
+    expect((await request(preflightApp).get('/api/posts/feed')).status).toBe(429);
   });
 
   it('uses the configured proxy hop for separate client quotas', async () => {
     const app = createApp({ ...config, rateLimitMax: 1, trustProxyHops: 1 }, { proxies: fakeProxies() });
-    expect((await request(app).get('/posts/feed').set('X-Forwarded-For', '198.51.100.1')).status).toBe(200);
-    expect((await request(app).get('/posts/feed').set('X-Forwarded-For', '198.51.100.2')).status).toBe(200);
-    expect((await request(app).get('/posts/feed').set('X-Forwarded-For', '198.51.100.1')).status).toBe(429);
+    expect((await request(app).get('/api/posts/feed').set('X-Forwarded-For', '198.51.100.1')).status).toBe(200);
+    expect((await request(app).get('/api/posts/feed').set('X-Forwarded-For', '198.51.100.2')).status).toBe(200);
+    expect((await request(app).get('/api/posts/feed').set('X-Forwarded-For', '198.51.100.1')).status).toBe(429);
   });
 
   it('supports native clients without CORS and paths without a query string', async () => {
@@ -177,7 +177,7 @@ describe('gateway app', () => {
     const nativeConfig = { ...config, corsOrigins: [] };
     const response = await request(
       createApp(nativeConfig, { proxies: fakeProxies(spy) }),
-    ).post('/identity/auth/login');
+    ).post('/api/identity/auth/login');
 
     expect(response.status).toBe(200);
     expect(response.headers['access-control-allow-origin']).toBeUndefined();
@@ -188,11 +188,11 @@ describe('gateway app', () => {
   it('applies configured CORS only to an allowed origin', async () => {
     const app = createApp(config, { proxies: fakeProxies() });
     const allowed = await request(app)
-      .options('/posts')
+      .options('/api/posts')
       .set('Origin', 'https://mobile.example')
       .set('Access-Control-Request-Method', 'POST');
     const denied = await request(app)
-      .options('/posts')
+      .options('/api/posts')
       .set('Origin', 'https://evil.example')
       .set('Access-Control-Request-Method', 'POST');
     expect(allowed.headers['access-control-allow-origin']).toBe('https://mobile.example');
@@ -203,12 +203,12 @@ describe('gateway app', () => {
     const app = createApp(config, { proxies: fakeProxies() });
     const [unknownRoute, unknownMethod, malformed] = await Promise.all([
       request(app)
-        .options('/internal/feed-authors')
+        .options('/api/internal/feed-authors')
         .set('Access-Control-Request-Method', 'GET'),
       request(app)
-        .options('/posts/feed')
+        .options('/api/posts/feed')
         .set('Access-Control-Request-Method', 'POST'),
-      request(app).options('/posts/feed'),
+      request(app).options('/api/posts/feed'),
     ]);
     expect(unknownRoute.status).toBe(404);
     expect(unknownMethod.status).toBe(404);
@@ -218,9 +218,31 @@ describe('gateway app', () => {
   it('rate limits public traffic but not health checks', async () => {
     const limited = { ...config, rateLimitMax: 1 };
     const app = createApp(limited, { proxies: fakeProxies() });
-    expect((await request(app).get('/posts/feed')).status).toBe(200);
-    expect((await request(app).get('/posts/feed')).status).toBe(429);
-    expect((await request(app).get('/health')).status).toBe(200);
-    expect((await request(app).get('/health')).status).toBe(200);
+    expect((await request(app).get('/api/posts/feed')).status).toBe(200);
+    expect((await request(app).get('/api/posts/feed')).status).toBe(429);
+    expect((await request(app).get('/api/health')).status).toBe(200);
+    expect((await request(app).get('/api/health')).status).toBe(200);
+  });
+
+  it('serves its health endpoint under the /api prefix', async () => {
+    const response = await request(createApp(config, { proxies: fakeProxies() })).get('/api/health');
+    expect(response.status).toBe(200);
+    expect(response.body).toEqual({ status: 'ok', service: 'api-gateway' });
+  });
+
+  it('routes an allowlisted request under the /api prefix and strips it upstream', async () => {
+    const spy = vi.fn();
+    const app = createApp(config, { proxies: fakeProxies(spy) });
+    const response = await request(app).get('/api/posts/feed?cursor=abc');
+
+    expect(response.status).toBe(200);
+    expect(spy.mock.calls[0]?.[0].url).toBe('/posts/feed?cursor=abc');
+  });
+
+  it('rejects an allowlisted route requested without the /api prefix', async () => {
+    const app = createApp(config, { proxies: fakeProxies() });
+    const response = await request(app).get('/posts/feed');
+    expect(response.status).toBe(404);
+    expect(response.body).toEqual({ error: 'Route not exposed by API Gateway' });
   });
 });

@@ -2,39 +2,41 @@
 
 Toda combinación de método y ruta que no aparece aquí responde `404 Route not exposed by API Gateway`. Se usa `404` también para rutas internas para no revelar su existencia.
 
+Todo el contrato público cuelga del prefijo `/api`, porque el Ingress de la cátedra rutea `/api` hacia el Gateway y el ALB no reescribe el path. El prefijo se remueve antes de llamar al upstream: la columna *Upstream* es lo que recibe el microservicio.
+
 ## Identity
 
 | Método público | Ruta pública | Upstream |
 |---|---|---|
-| POST | `/identity/auth/register` | `/auth/register` |
-| POST, GET | `/identity/auth/verify-email` | `/auth/verify-email` |
-| POST | `/identity/auth/resend-verification` | `/auth/resend-verification` |
-| POST | `/identity/auth/login` | `/auth/login` |
-| POST | `/identity/auth/refresh` | `/auth/refresh` |
-| POST | `/identity/auth/validate` | `/auth/validate` |
-| POST | `/identity/auth/logout` | `/auth/logout` |
-| POST | `/identity/auth/forgot-password` | `/auth/forgot-password` |
-| POST | `/identity/auth/reset-password` | `/auth/reset-password` |
-| GET, PATCH, DELETE | `/identity/users/me` | `/users/me` |
-| PATCH | `/identity/users/me/privacy` | `/users/me/privacy` |
-| PUT | `/identity/users/me/password` | `/users/me/password` |
-| PUT, DELETE | `/identity/users/me/avatar` | `/users/me/avatar` |
-| PUT, DELETE | `/identity/users/me/header` | `/users/me/header` |
-| GET | `/identity/media/**` | `/media/**` |
+| POST | `/api/identity/auth/register` | `/auth/register` |
+| POST, GET | `/api/identity/auth/verify-email` | `/auth/verify-email` |
+| POST | `/api/identity/auth/resend-verification` | `/auth/resend-verification` |
+| POST | `/api/identity/auth/login` | `/auth/login` |
+| POST | `/api/identity/auth/refresh` | `/auth/refresh` |
+| POST | `/api/identity/auth/validate` | `/auth/validate` |
+| POST | `/api/identity/auth/logout` | `/auth/logout` |
+| POST | `/api/identity/auth/forgot-password` | `/auth/forgot-password` |
+| POST | `/api/identity/auth/reset-password` | `/auth/reset-password` |
+| GET, PATCH, DELETE | `/api/identity/users/me` | `/users/me` |
+| PATCH | `/api/identity/users/me/privacy` | `/users/me/privacy` |
+| PUT | `/api/identity/users/me/password` | `/users/me/password` |
+| PUT, DELETE | `/api/identity/users/me/avatar` | `/users/me/avatar` |
+| PUT, DELETE | `/api/identity/users/me/header` | `/users/me/header` |
+| GET | `/api/identity/media/**` | `/media/**` |
 
 ## Post
 
 | Método público | Ruta pública | Upstream |
 |---|---|---|
-| POST | `/posts` | `/posts` |
-| GET | `/posts/search` | Igual |
-| GET, DELETE | `/posts/:id` | Igual |
-| GET | `/posts/feed` | `/posts/feed` |
-| POST, DELETE, GET | `/posts/:id/retweet` | Igual |
-| GET, POST | `/posts/:id/replies` | Igual |
-| PUT, DELETE | `/posts/:id/like` | Igual |
-| GET | `/posts/media/:identifier` | `/media/:identifier` |
-| GET | `/profiles/:userId` | Igual |
+| POST | `/api/posts` | `/posts` |
+| GET | `/api/posts/search` | Igual |
+| GET, DELETE | `/api/posts/:id` | Igual |
+| GET | `/api/posts/feed` | `/posts/feed` |
+| POST, DELETE, GET | `/api/posts/:id/retweet` | Igual |
+| GET, POST | `/api/posts/:id/replies` | Igual |
+| PUT, DELETE | `/api/posts/:id/like` | Igual |
+| GET | `/api/posts/media/:identifier` | `/media/:identifier` |
+| GET | `/api/profiles/:userId` | Igual |
 
 El prefijo `/posts/media` distingue las imágenes de publicaciones de las imágenes de Identity. `/profiles/:userId` compone identidad, grafo social y publicaciones, por eso su dueño público es Post.
 
@@ -42,7 +44,7 @@ El prefijo `/posts/media` distingue las imágenes de publicaciones de las imáge
 
 | Método público | Ruta pública | Upstream |
 |---|---|---|
-| POST, DELETE | `/social/follows/:userId` | `/follows/:userId` |
+| POST, DELETE | `/api/social/follows/:userId` | `/follows/:userId` |
 
 ## Rutas deliberadamente no públicas
 
