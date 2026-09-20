@@ -250,6 +250,11 @@ Determinística y ejecutable. Cada repo corre su suite propia y muestra output r
 
 - README de cada servicio: variables de entorno nuevas (`POST_SERVICE_URL`,
   `DELETION_RECONCILE_INTERVAL_MS`, `DELETION_RECONCILE_ENABLED`) y endpoint interno.
-- ADR pendiente en `identity-service/.ai/decisions.md`: D1, D2 y D3 con alternativas
-  descartadas y enlace a #192 y post-service#5.
+- Registro de decisiones: D1, D2 y D3 quedan documentadas con sus alternativas
+  descartadas en la **sección 2 de este spec**, que es el registro durable. No se crea
+  un ADR en `identity-service/.ai/decisions.md` porque ese directorio no está bajo
+  control de versiones: es estado local y no llegaría a quien revise. Al ser una
+  decisión que cruza tres repos, este spec transversal es su lugar natural.
+- Aporta un caso consolidado a #192 (contrato de autenticación entre servicios):
+  post-service pasa a exponer su primer `/internal` usando `X-Internal-Api-Key`.
 - #9 debe perder la referencia obsoleta a que #201 lo bloquea.
