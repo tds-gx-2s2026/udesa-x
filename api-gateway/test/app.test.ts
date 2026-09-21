@@ -30,11 +30,15 @@ function fakeProxies(spy = vi.fn()): Record<ServiceName, RequestHandler> {
 describe('gateway app', () => {
   it.each([
     ['GET', '/posts/feed'],
+    ['GET', '/health'],
+    ['GET', '/api'],
     ['POST', '/identity/auth/login'],
     ['GET', '/api/api/posts/feed'],
     ['GET', '/API/posts/feed'],
     ['GET', '/api/identity/internal/users/abc'],
     ['GET', '/api/social/internal/feed-authors'],
+    ['POST', '/api/posts/internal/users/550e8400-e29b-41d4-a716-446655440000/deleted'],
+    ['POST', '/api/social/internal/users/550e8400-e29b-41d4-a716-446655440000/deleted'],
   ])('rejects %s %s before proxying', async (method, path) => {
     const spy = vi.fn();
     const app = createApp(config, { proxies: fakeProxies(spy) });
@@ -72,6 +76,10 @@ describe('gateway app', () => {
         .set('Content-Type', 'application/json').send(json);
       expect(login.status).toBe(200);
       expect(login.body).toMatchObject({ method: 'POST', url: '/auth/login', body: Buffer.from(json).toString('base64') });
+      const adminLogin = await request(app).post('/api/identity/auth/admin/login')
+        .set('Content-Type', 'application/json').send(json);
+      expect(adminLogin.status).toBe(200);
+      expect(adminLogin.body).toMatchObject({ method: 'POST', url: '/auth/admin/login', body: Buffer.from(json).toString('base64') });
       const multipart = '--test-boundary\r\nContent-Disposition: form-data; name="image"; filename="test.png"\r\nContent-Type: image/png\r\n\r\nimage-content\r\n--test-boundary--\r\n';
       const upload = await request(app).post('/api/posts')
         .set('Content-Type', 'multipart/form-data; boundary=test-boundary').send(multipart);
@@ -91,7 +99,7 @@ describe('gateway app', () => {
   });
 
   it('reports its own health without contacting an upstream', async () => {
-    const response = await request(createApp(config, { proxies: fakeProxies() })).get('/health');
+    const response = await request(createApp(config, { proxies: fakeProxies() })).get('/api/health');
     expect(response.status).toBe(200);
     expect(response.body).toEqual({ status: 'ok', service: 'api-gateway' });
   });
@@ -221,7 +229,7 @@ describe('gateway app', () => {
     const app = createApp({ ...config, rateLimitMax: 1 }, { proxies: fakeProxies() });
     expect((await request(app).options('/api/posts/feed')).status).toBe(404);
     expect((await request(app).options('/api/posts').set('Access-Control-Request-Method', 'POST')).status).toBe(429);
-    expect((await request(app).options('/health')).status).toBe(204);
+    expect((await request(app).options('/api/health')).status).toBe(204);
     const preflightApp = createApp({ ...config, rateLimitMax: 1 }, { proxies: fakeProxies() });
     expect((await request(preflightApp).options('/api/posts').set('Origin', 'https://mobile.example').set('Access-Control-Request-Method', 'POST')).status).toBe(204);
     expect((await request(preflightApp).get('/api/posts/feed')).status).toBe(429);
@@ -282,7 +290,7 @@ describe('gateway app', () => {
     const app = createApp(limited, { proxies: fakeProxies() });
     expect((await request(app).get('/api/posts/feed')).status).toBe(200);
     expect((await request(app).get('/api/posts/feed')).status).toBe(429);
-    expect((await request(app).get('/health')).status).toBe(200);
-    expect((await request(app).get('/health')).status).toBe(200);
+    expect((await request(app).get('/api/health')).status).toBe(200);
+    expect((await request(app).get('/api/health')).status).toBe(200);
   });
 });

@@ -16,6 +16,13 @@ const postMedia = (path: string): string => path.replace(/^\/posts\/media/, '/me
 export const PUBLIC_ROUTES: readonly PublicRoute[] = [
   {
     methods: ['POST'],
+    publicPattern: /^\/identity\/auth\/admin\/login\/?$/,
+    service: 'identity',
+    rewrite: stripIdentity,
+    description: 'Administrative login',
+  },
+  {
+    methods: ['POST'],
     publicPattern: /^\/identity\/auth\/(register|verify-email|resend-verification|login|refresh|validate|logout|forgot-password|reset-password)\/?$/,
     service: 'identity',
     rewrite: stripIdentity,
@@ -152,18 +159,16 @@ export function matchPublicRoute(method: string, path: string): RouteMatch | nul
   // Reject ambiguous encodings before any upstream can normalize the path.
   if (!path.startsWith('/') || /[%\\;]/.test(path) || [...path].some((character) => character.charCodeAt(0) <= 32 || character.charCodeAt(0) === 127) ||
       path.split('/').some((segment) => segment === '.' || segment === '..')) return null;
-  if (!path.startsWith('/api/')) return null;
-  const servicePath = path.slice(4);
   const normalizedMethod = method.toUpperCase();
   const route = PUBLIC_ROUTES.find(
     (candidate) =>
       candidate.methods.includes(normalizedMethod) &&
-      candidate.publicPattern.test(servicePath),
+      candidate.publicPattern.test(path),
   );
   return route
     ? {
         service: route.service,
-        upstreamPath: route.rewrite(servicePath),
+        upstreamPath: route.rewrite(path),
         description: route.description,
       }
     : null;

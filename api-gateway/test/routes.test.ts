@@ -4,6 +4,7 @@ import { matchPublicRoute, PUBLIC_ROUTES } from '../src/routes.js';
 describe('public route allowlist', () => {
   it.each([
     ['POST', '/identity/auth/login', 'identity', '/auth/login'],
+    ['POST', '/identity/auth/admin/login', 'identity', '/auth/admin/login'],
     ['GET', '/identity/auth/verify-email', 'identity', '/auth/verify-email'],
     ['PATCH', '/identity/users/me/privacy', 'identity', '/users/me/privacy'],
     ['GET', '/identity/media/default-avatar.svg', 'identity', '/media/default-avatar.svg'],
@@ -20,11 +21,15 @@ describe('public route allowlist', () => {
     ['GET', '/profiles/550e8400-e29b-41d4-a716-446655440000', 'post', '/profiles/550e8400-e29b-41d4-a716-446655440000'],
     ['POST', '/social/follows/550e8400-e29b-41d4-a716-446655440000', 'social', '/follows/550e8400-e29b-41d4-a716-446655440000'],
   ])('maps %s %s', (method, path, service, upstreamPath) => {
-    expect(matchPublicRoute(method, `/api${path}`)).toMatchObject({ service, upstreamPath });
+    expect(matchPublicRoute(method, path)).toMatchObject({ service, upstreamPath });
   });
 
   it.each([
     ['GET', '/internal/feed-authors'],
+    ['GET', '/identity/auth/admin/login'],
+    ['POST', '/identity/auth/admin/anything'],
+    ['POST', '/posts/internal/users/550e8400-e29b-41d4-a716-446655440000/deleted'],
+    ['POST', '/social/internal/users/550e8400-e29b-41d4-a716-446655440000/deleted'],
     ['POST', '/identity/internal/users/profiles'],
     ['GET', '/actuator/health'],
     ['GET', '/social/health'],
@@ -38,7 +43,7 @@ describe('public route allowlist', () => {
     ['GET', '/social/profiles/550e8400-e29b-41d4-a716-446655440000/social'],
     ['GET', '/anything-else'],
   ])('rejects non-allowlisted %s %s', (method, path) => {
-    expect(matchPublicRoute(method, `/api${path}`)).toBeNull();
+    expect(matchPublicRoute(method, path)).toBeNull();
   });
 
   it.each([
@@ -51,10 +56,6 @@ describe('public route allowlist', () => {
     '/identity/media/a%5c..%5cactuator/health',
     '/posts/media/..',
   ])('rejects normalization bypass %s', (path) => {
-    expect(matchPublicRoute('GET', `/api${path}`)).toBeNull();
-  });
-
-  it.each(['/posts/feed', '/identity/auth/login', '/social/follows/abc', '/api', '/api/api/posts/feed'])('rejects paths outside the public prefix: %s', (path) => {
     expect(matchPublicRoute('GET', path)).toBeNull();
   });
 

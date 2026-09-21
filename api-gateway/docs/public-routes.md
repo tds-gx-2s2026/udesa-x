@@ -2,7 +2,7 @@
 
 Toda combinación de método y ruta que no aparece aquí responde `404 Route not exposed by API Gateway`. Se usa `404` también para rutas internas para no revelar su existencia.
 
-Las rutas de producto requieren el prefijo `/api/`, sensible a mayúsculas. Los prefijos anteriores responden 404; no hay redirects ni aliases. El proxy elimina `/api` antes de reescribir el prefijo de servicio. `/health` es una excepción operativa para probes, no una ruta de producto. El Ingress debe conservar `/api` al reenviar al Gateway.
+Las rutas de producto requieren el prefijo `/api/`, sensible a mayúsculas. Los prefijos anteriores responden 404; no hay redirects ni aliases. El proxy elimina `/api` antes de reescribir el prefijo de servicio. `/api/health` es la ruta operativa de probes, alineada con #212. Express elimina `/api` una sola vez en el router; el matcher recibe paths de servicio. El Ingress debe conservar `/api` al reenviar al Gateway.
 
 “Pública” significa accesible por el Gateway, no anónima: en esta etapa los servicios siguen autenticando y autorizando. La validación JWT en Gateway sigue pendiente del acuerdo de #202/#192.
 
@@ -14,6 +14,7 @@ Las rutas de producto requieren el prefijo `/api/`, sensible a mayúsculas. Los 
 | POST, GET | `/api/identity/auth/verify-email` | `/auth/verify-email` |
 | POST | `/api/identity/auth/resend-verification` | `/auth/resend-verification` |
 | POST | `/api/identity/auth/login` | `/auth/login` |
+| POST | `/api/identity/auth/admin/login` | `/auth/admin/login` |
 | POST | `/api/identity/auth/refresh` | `/auth/refresh` |
 | POST | `/api/identity/auth/validate` | `/auth/validate` |
 | POST | `/api/identity/auth/logout` | `/auth/logout` |
@@ -58,7 +59,7 @@ El prefijo `/api/posts/media` distingue las imágenes de publicaciones de las im
 - Variantes con `/api/internal/**`, `/api/identity/internal/**` y `/api/social/internal/**`.
 - Cualquier método no enumerado para una ruta pública.
 
-El Gateway expone solamente su propio `GET /health`. Los healthchecks de los servicios quedan para la red interna y para la futura observabilidad.
+El Gateway expone solamente su propio `GET /api/health`. Los healthchecks de los servicios quedan para la red interna y para la futura observabilidad.
 
 ## Headers
 
@@ -92,3 +93,7 @@ Los servicios deben permitir configurar el prefijo público para conservar su us
 Base pública prevista: `http://localhost:8088/api` en desarrollo. Identity usa `/identity`, Social `/social` y Post conserva `/posts` y `/profiles` relativos a esa base. No cambiar todavía la configuración de los clientes desplegados: coordinar la migración de Mobile/Backoffice y la emisión de media (#191). Las URLs de media que comienzan con `/api/` se resuelven contra el origen del Gateway, sin volver a agregar `/api` ni el prefijo del servicio.
 
 La búsqueda de usuarios se enruta sin composición ni cambios de resultados; el filtrado de bloqueos pendiente sigue en #198.
+
+El login administrativo es anónimo: Identity verifica credenciales, rol y lockout. Esta ruta exacta no publica el resto de `/auth/admin/**`. Backoffice podrá usar `VITE_API_BASE_URL=<origen-gateway>/api/identity` después de la migración coordinada.
+
+Las listas followers/following y bloqueos no se publican todavía: Social #14/#17 siguen en revisión. Los endpoints de baja de Post #32 y Social #16 son internos y permanecen rechazados también con prefijos de servicio.
