@@ -1,7 +1,7 @@
 # Autenticación interna: inventario para #192
 
 Relevamiento del 21/09/2026, posterior al merge de Post #32 y Social #16.
-Describe el código integrado; no da por aprobado el nuevo contrato de estado de sesión de #202.
+La tabla distingue el código integrado del nuevo endpoint implementado en Identity #45; el contrato aprobado de #202 se enlaza al final.
 
 | Servicio destino | Método y ruta privada | Credencial actual | Uso |
 |---|---|---|---|
@@ -24,13 +24,13 @@ Social también atiende `GET /profiles/{id}/social` para composición desde Post
 - [Post: guard interno](https://github.com/tds-gx-2s2026/post-service/blob/main/src/auth/internal-api-key.guard.ts) y [cliente de Social](https://github.com/tds-gx-2s2026/post-service/blob/main/src/posts/feed/social-feed.client.ts).
 - Gateway: `test/routes.test.ts` y `test/app.test.ts` comprueban que tampoco se publican los receptores de baja mediante `/api/posts/internal/...` ni `/api/social/internal/...`; los rechazos no invocan al proxy.
 
-## Qué queda por acordar o integrar
+## Estado del acuerdo y la integración
 
-1. Ratificar la distinción entre credencial de servicio e identidad de usuario propagada, y el significado de `/internal`, según la [propuesta](sprint-6-auth-proposal.md).
-2. Acordar la API de estado de sesión Gateway → Identity. No existe todavía: los endpoints de perfil no verifican `sid` ni reemplazan `/auth/validate`.
+1. Acordado: `/internal` define visibilidad privada. Las llamadas sin actor usan credencial de servicio; feed-authors conserva identidad de usuario propagada. Ver el [contrato aprobado](session-state-contract.md).
+2. API de estado implementada en [Identity #45](https://github.com/tds-gx-2s2026/identity-service/pull/45), pendiente de revisión/merge. Verifica `sub`/`sid` y rol vigente; los endpoints de perfil no reemplazan esa consulta ni `/auth/validate`.
 3. Mantener fuera del contrato integrado `GET /internal/users/{id}/blocked-ids` de Social #17 y su consumidor Identity #42 hasta corregirlos y mergearlos.
 4. Garantizar aislamiento de los servicios en la infraestructura (#203): la allowlist es protección de superficie, no sustituye las validaciones de cada backend. Los PRs K8s requieren aprobación de Mati.
-5. Configurar las claves internas sólo en servidores. No usar JWT_SECRET como credencial de servicio ni entregar las claves internas a Mobile/Backoffice. La configuración K8s de Identity #39 aún debe incorporar INTERNAL_API_KEY y SOCIAL_SERVICE_URL.
+5. Configurar las claves internas sólo en servidores. No usar JWT_SECRET como credencial de servicio ni entregar las claves internas a Mobile/Backoffice. Identity #39 ya incorpora INTERNAL_API_KEY y SOCIAL_SERVICE_URL; Gateway #212 incluye JWT_SECRET e INTERNAL_API_KEY. Ambos requieren revisión de Mati antes del merge.
 
 El avance cubre el relevamiento y pruebas de no exposición de #192; no cierra el issue ni da por terminado JWT/authz de #202.
 
