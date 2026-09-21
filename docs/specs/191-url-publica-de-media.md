@@ -42,9 +42,10 @@ registra aquí para que el contrato quede completo en un solo lugar.
 absoluta `http(s)://`. Eso deja a #204 (media durable) pasar a una URL absoluta de storage
 cambiando solo configuración, y los clientes ya dejan pasar URLs absolutas sin tocarlas.
 
-**Nota sobre la estrategia `/api` del Gateway.** #211 exige `/api/` dentro de
-`matchPublicRoute` y #212 monta el router en `/api`. Ambas producen la **misma URL pública**,
-así que este contrato no depende de cuál gane. Esa integración se resuelve en #211/#212, no acá.
+**Nota sobre la estrategia `/api` del Gateway.** #211 y #212 convergieron en la misma
+estrategia: montar el router en `/api` y mantener en `PUBLIC_ROUTES` los paths sin ese
+prefijo. La URL pública es `/api/...` en ambos, así que este contrato no depende del orden
+en que se mergeen. Esa integración se resuelve en #211/#212, no acá.
 
 ---
 
@@ -188,7 +189,7 @@ configuración) la decide la implementación, siguiendo el estilo existente de i
 - Cambios de código en Mobile (→ #202, migración a base única).
 - Backoffice: su código no pudo relevarse (la API devuelve `main` vacío; único PR abierto:
   login administrativo #158). Cuando muestre media, aplica la regla de 3.4.
-- Dónde quita el Gateway el prefijo `/api` (#211 vs #212).
+- Cómo monta el Gateway el prefijo `/api` (ya convergido en #211/#212).
 - Storage durable, URLs firmadas y CDN (→ #204).
 - Supervivencia de imágenes a un redeploy de los pods: #204 ya la exige explícitamente. En
   #191 ese punto se reemplaza por la validación E2E de URLs a través del Gateway (AC.9).
@@ -211,7 +212,9 @@ configuración) la decide la implementación, siguiendo el estilo existente de i
   portadas (`absoluteUrl` concatena la base: duplica `/api` o pide a identity una ruta que no
   sirve) y deja intactas las imágenes de post (`resolvePostImageUrl` usa solo el origen). No
   es una restricción nueva: antes de #202 Mobile tampoco puede hablar con el Gateway, porque
-  sus paths no llevan prefijo de servicio.
+  sus paths no llevan prefijo de servicio. También requieren un Gateway con `/api` (#211 o
+  #212 mergeado): en `main` el Gateway todavía publica `/identity/media/**` sin `/api`, y las
+  URLs `/api/...` darían 404.
 - **Riesgo aceptado (D3).** Olvidar la variable en un ambiente con Gateway produce 404 de
   imágenes, no un error al arrancar. Se mitiga con los valores en los ConfigMaps y con el
   smoke de AC.9.
