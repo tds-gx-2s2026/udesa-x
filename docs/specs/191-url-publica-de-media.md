@@ -188,8 +188,8 @@ configuración) la decide la implementación, siguiendo el estilo existente de i
 ## 6. Fuera de alcance
 
 - Cambios de código en Mobile (→ #202, migración a base única).
-- Backoffice: su código no pudo relevarse (la API devuelve `main` vacío; único PR abierto:
-  login administrativo #158). Cuando muestre media, aplica la regla de 3.4.
+- Backoffice: el login administrativo ya está integrado (backoffice-web#1); todavía no
+  muestra media. Cuando lo haga, aplica la regla de 3.4.
 - Cómo monta el Gateway el prefijo `/api` (ya convergido en #211/#212).
 - Storage durable, URLs firmadas y CDN (→ #204).
 - Supervivencia de imágenes a un redeploy de los pods: #204 ya la exige explícitamente. En
@@ -211,11 +211,12 @@ configuración) la decide la implementación, siguiendo el estilo existente de i
 - **Orden de activación en deploy.** Los valores de despliegue de 3.2 se activan en el mismo
   deploy que la migración de Mobile a base única (#202). Activarlos antes rompe avatares y
   portadas (`absoluteUrl` concatena la base: duplica `/api` o pide a identity una ruta que no
-  sirve) y deja intactas las imágenes de post (`resolvePostImageUrl` usa solo el origen). No
+  sirve). También rompe las imágenes de post si su base todavía apunta al servicio directo:
+  `resolvePostImageUrl` usa ese origen, donde `/api/posts/media/...` no existe. No
   es una restricción nueva: antes de #202 Mobile tampoco puede hablar con el Gateway, porque
   sus paths no llevan prefijo de servicio. También requieren un Gateway con `/api` (#211 o
-  #212 mergeado): en `main` el Gateway todavía publica `/identity/media/**` sin `/api`, y las
-  URLs `/api/...` darían 404.
+  #212 mergeado). #211 ya está integrado en `main` y publica `/api/...`; sigue pendiente
+  activar conjuntamente la configuración de servicios y clientes.
 - **Riesgo aceptado (D3).** Olvidar la variable en un ambiente con Gateway produce 404 de
   imágenes, no un error al arrancar. Se mitiga con los valores en los ConfigMaps y con el
   smoke de AC.9.
