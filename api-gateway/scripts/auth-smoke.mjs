@@ -12,7 +12,7 @@ const server = app.listen(0, '127.0.0.1');
 await new Promise(resolve => server.once('listening', resolve));
 const base = `http://127.0.0.1:${server.address().port}/api/identity`;
 try {
-  const login = await globalThis.fetch(`${base}/auth/login`, {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({identifier:SMOKE_IDENTIFIER,password:SMOKE_PASSWORD})});
+  const login = await globalThis.fetch(`${base}/auth/login`, {method:'POST', headers:{'Content-Type':'application/json',Origin:'http://localhost:5173'}, body:JSON.stringify({identifier:SMOKE_IDENTIFIER,password:SMOKE_PASSWORD})});
   assert.equal(login.status,200,'login');
   const tokens = await login.json();
   const headers = {Authorization:`Bearer ${tokens.accessToken}`};

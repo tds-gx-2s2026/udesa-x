@@ -7,6 +7,8 @@ import type { GatewayConfig } from './config.js';
 import { matchPublicRoute, type ServiceName } from './routes.js';
 
 const CLIENT_CONTROLLED_HEADERS = [
+  // CORS terminates at the gateway; upstream calls are server-to-server.
+  'origin',
   'x-internal-api-key',
   'x-forwarded-for',
   'x-forwarded-host',

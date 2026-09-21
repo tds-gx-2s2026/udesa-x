@@ -41,7 +41,8 @@ async function setup() {
 describe('JWT and session boundary', () => {
   it('verifies JWT, checks live state every time and strips forged context before proxying', async () => {
     const {app, state} = await setup(); const jwt = await token();
-    expect((await request(app).get('/api/posts/feed').set('Authorization', `Bearer ${jwt}`).set('X-Internal-Api-Key','evil').set('X-User-Id','evil').set('X-Role','SUPERADMIN')).status).toBe(200);
+    expect((await request(app).get('/api/posts/feed').set('Authorization', `Bearer ${jwt}`).set('X-Internal-Api-Key','evil').set('X-User-Id','evil').set('X-Role','SUPERADMIN').set('Origin','http://app')).status).toBe(200);
+    expect(state.headers.origin).toBeUndefined();
     expect(state.headers['x-internal-api-key']).toBeUndefined(); expect(state.headers['x-user-id']).toBeUndefined(); expect(state.headers['x-role']).toBeUndefined();
     expect(state.headers.authorization).toBe(`Bearer ${jwt}`);
     state.body = {active:false};

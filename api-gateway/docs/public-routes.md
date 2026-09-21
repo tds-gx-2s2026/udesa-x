@@ -67,6 +67,8 @@ Se preservan los headers HTTP ordinarios y, en particular, `Authorization`, `Con
 
 Antes de enviar al upstream se eliminan todos los valores enviados por el cliente para:
 
+- `Origin` (CORS termina en Gateway; evita que el allowlist CORS de desarrollo de Identity rechace una llamada ya proxificada);
+- `X-User-Id`, `X-Role`, `X-Session-Id`;
 - `X-Internal-Api-Key`;
 - `X-Forwarded-For`, `X-Forwarded-Host`, `X-Forwarded-Port`, `X-Forwarded-Proto`, `X-Forwarded-Server`;
 - `X-Served-By`.
