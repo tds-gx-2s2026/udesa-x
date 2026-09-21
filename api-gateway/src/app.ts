@@ -24,8 +24,13 @@ export function createApp(config: GatewayConfig, dependencies: AppDependencies =
   const app = express();
   app.disable('x-powered-by');
   app.set('trust proxy', config.trustProxyHops || false);
+  app.set('case sensitive routing', true);
 
-  app.use(
+  // One prefix boundary, matching #212: route matching and rewriting use
+  // service paths after Express removes /api.
+  const router = express.Router({ caseSensitive: true });
+
+  router.use(
     rateLimit({
       windowMs: config.rateLimitWindowMs,
       limit: config.rateLimitMax,
@@ -35,7 +40,7 @@ export function createApp(config: GatewayConfig, dependencies: AppDependencies =
     }),
   );
 
-  app.use((request: Request, response: Response, next: NextFunction) => {
+  router.use((request: Request, response: Response, next: NextFunction) => {
     if (request.method !== 'OPTIONS') return next();
     const requestedMethod = request.header('Access-Control-Request-Method');
     if (request.path === '/health' && (!requestedMethod || requestedMethod === 'GET')) {
@@ -46,23 +51,23 @@ export function createApp(config: GatewayConfig, dependencies: AppDependencies =
     }
     return next();
   });
-  app.use(
+  router.use(
     cors({
       origin: config.corsOrigins.length === 0 ? false : config.corsOrigins,
       allowedHeaders: ['Authorization', 'Content-Type', 'Accept'],
       methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
     }),
   );
-  app.options('/health', (_request, response) => {
+  router.options('/health', (_request, response) => {
     response.sendStatus(204);
   });
 
-  app.get('/health', (_request, response) => {
+  router.get('/health', (_request, response) => {
     response.status(200).json({ status: 'ok', service: 'api-gateway' });
   });
 
   const proxies = dependencies.proxies ?? createProxies(config);
-  app.use((request: Request, response: Response, next: NextFunction) => {
+  router.use((request: Request, response: Response, next: NextFunction) => {
     if (request.path.startsWith('/internal')) {
       return notFound(response);
     }
@@ -75,6 +80,9 @@ export function createApp(config: GatewayConfig, dependencies: AppDependencies =
     response.setHeader('X-Served-By', dependencies.hostname ?? process.env.HOSTNAME ?? 'api-gateway');
     return proxies[match.service](request, response, next);
   });
+
+  app.use('/api', router);
+  app.use((_request: Request, response: Response) => notFound(response));
 
   return app;
 }
