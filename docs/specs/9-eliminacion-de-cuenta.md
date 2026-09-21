@@ -14,9 +14,11 @@ atraviesa tres repos y ninguno es dueño del contrato.
 revocados, imágenes borradas) pero **no notifica a nadie**. Como consecuencia, una cuenta
 eliminada sigue apareciendo en el feed, en listas de seguidores y en hilos de conversación.
 
-La lógica de destino **ya existe y está testeada** en `post-service`: filtrado de feed y
-tombstone `[Usuario eliminado]`. El receptor `UserDeletedConsumer` está registrado pero
-**nada invoca `consume()`**: no hay transporte. `social-service` no tiene nada.
+Al iniciar este trabajo, la lógica de destino **ya existía y estaba testeada** en
+`post-service`: filtrado de feed y tombstone `[Usuario eliminado]`. El receptor
+`UserDeletedConsumer` estaba registrado pero **nada invocaba `consume()`**, y
+`social-service` todavía no tenía receptor. Los receptores quedaron integrados en
+`post-service#32` y `social-service#16`; `identity-service#41` completa el transporte.
 
 Resultado esperado: al confirmar la baja, la eliminación se propaga a social y post; si un
 destino está caído, el sistema converge solo sin intervención manual.
@@ -89,8 +91,8 @@ Es el **primer** endpoint `/internal` de post-service. Requiere un guard **inbou
 
 ### 4.1 Fan-out post-commit (identity)
 
-**El precedente `acceptPendingFollows` NO se copia.** Llama HTTP dentro de `updatePrivacy`,
-que es `@Transactional`, y sin `try/catch` (`UserService.java:160-181`): si social está caído,
+**El precedente `acceptPendingFollows` NO se copia.** Llama HTTP dentro de
+`UserService.updatePrivacy`, que es `@Transactional`, y sin `try/catch`: si social está caído,
 la excepción revierte el cambio. Reproducir ese patrón violaría D2.
 
 Estructura exigida:
@@ -112,7 +114,8 @@ No se acepta "última línea dentro del método transaccional".
 - `@Scheduled(fixedDelayString = "${app.deletion.reconcile-interval-ms:60000}")` es un
   **wrapper delgado** en un bean dedicado que solo delega.
 - Ese bean se anula en tests vía `@ConditionalOnProperty(name="app.deletion.reconcile-enabled",
-  havingValue="true", matchIfMissing=true)`, con `false` en properties de test.
+  havingValue="true", matchIfMissing=true)`. Surefire y Failsafe inyectan `false` como
+  system property durante las suites.
   Sin esto los tests de integración quedan flaky.
 - Selección del barrido: usuarios con `status=DELETED` **y** al menos un destino en NULL.
   Reenvía solo a los destinos pendientes.
@@ -123,13 +126,15 @@ identity (`application.properties`), siguiendo el estilo existente:
 
 ```
 app.post-service.base-url=${POST_SERVICE_URL:http://localhost:3000}
+app.http-client.connect-timeout-ms=${HTTP_CLIENT_CONNECT_TIMEOUT_MS:1000}
+app.http-client.read-timeout-ms=${HTTP_CLIENT_READ_TIMEOUT_MS:2000}
 app.deletion.reconcile-interval-ms=${DELETION_RECONCILE_INTERVAL_MS:60000}
 app.deletion.reconcile-enabled=${DELETION_RECONCILE_ENABLED:true}
 ```
 
 Ya existen `internal.api-key` y `app.social-service.base-url`.
 
-### 4.4 Migración (identity, Flyway `V6__add_user_deletion_propagation.sql`)
+### 4.4 Migración (identity, Flyway `V7__add_user_deletion_propagation.sql`)
 
 Agrega a `users`: `deleted_at`, `social_propagated_at`, `post_propagated_at` (todas nullable).
 
@@ -151,9 +156,10 @@ Los `*_propagated_at` quedan NULL para que el barrido los tome una vez.
 
 1. La baja de identity **nunca** se revierte por un fallo de social o post.
 2. **Toda transición a `DELETED` setea `deleted_at`**, garantizado en un solo lugar.
-   Hoy el único escritor es `deleteAccount` (`UserService.java:193`); `changeAccountStatus`
-   (`:223`) no tiene llamadores pero es una segunda vía latente y hay trabajo de admin en
-   curso (#157 ya mergeado, #59 pendiente). Sin esta invariante, un usuario quedaría
+   Hoy el único escritor es `UserService.deleteAccount`; `changeAccountStatus` no tiene
+   llamadores productivos pero es una segunda vía latente y hay trabajo de admin en curso
+   (`identity-service#40` ya mergeado; los trackers #157 y #59 siguen abiertos). Sin esta
+   invariante, un usuario quedaría
    invisible para el barrido de forma permanente.
 3. Toda propagación es idempotente.
 4. Los contadores **no se reparan a mano**: se derivan de `follows` ACCEPTED (social PR#13).
@@ -167,7 +173,7 @@ Los `*_propagated_at` quedan NULL para que el barrido los tome una vez.
 ## 6. Alcance
 
 **identity-service**
-- Migración V6 con backfill.
+- Migración V7 con backfill.
 - Campos nuevos en `User`.
 - Separación transaccional + orquestador con fan-out post-commit.
 - Cliente HTTP a post (el de social ya existe).
@@ -206,8 +212,10 @@ Los `*_propagated_at` quedan NULL para que el barrido los tome una vez.
   La relación es inversa: #9 aporta el CA de eliminación que #201 necesita.
 - El listado paginado de seguidores/seguidos **no está en social `main`** (va en PR#14,
   abierta). CA.2 se verifica por contadores e inspección directa, no contra ese listado.
-- Riesgo: divergencia fuera de la ventana de barrido es permanente y silenciosa. Es el costo
-  aceptado de D3 frente a outbox.
+- Riesgo: mientras un destino siga caído, su propagación permanece pendiente y genera un
+  `WARN` en cada intento. No hay una ventana temporal ni un corte definitivo: el barrido
+  reintenta todos los `DELETED` incompletos en ciclos posteriores. Los timeouts finitos del
+  cliente HTTP evitan que un destino detenido bloquee la baja, el segundo destino o el barrido.
 - Rollback: los tres cambios son aditivos. Revertir el fan-out deja el sistema en el estado
   actual; las columnas nuevas quedan inertes.
 
@@ -222,7 +230,7 @@ Los `*_propagated_at` quedan NULL para que el barrido los tome una vez.
 | AC.3 | Los posts originales del eliminado dejan de aparecer en feed y timeline (CA.4). |
 | AC.4 | Respuestas y reposts muestran `[Usuario eliminado]` (CA.5). |
 | AC.5 | Con un destino caído durante la baja, la respuesta al usuario sigue siendo exitosa y la baja persiste. |
-| AC.6 | Tras el barrido, un destino que había fallado queda consistente **sin intervención manual**, siempre que la falla haya ocurrido dentro de la ventana. |
+| AC.6 | Cuando un destino vuelve a responder, un barrido posterior lo deja consistente **sin intervención manual**, sin límite temporal de reintentos. |
 | AC.7 | Reenviar la notificación no altera el resultado (idempotencia verificada por test). |
 | AC.8 | Los endpoints internos rechazan llamadas sin `X-Internal-Api-Key` válida. |
 | AC.9 | `blocks` sobreviven a la eliminación. |
@@ -234,13 +242,14 @@ Los `*_propagated_at` quedan NULL para que el barrido los tome una vez.
 
 Determinística y ejecutable. Cada repo corre su suite propia y muestra output real.
 
-- **identity**: `./mvnw test`. Tests nuevos: fan-out post-commit (verificar que un fallo de
-  destino no revierte la baja), captura por destino, barrido que selecciona solo pendientes,
-  idempotencia, migración aplicada desde base fresca y desde base con DELETED preexistentes.
+- **identity**: `./mvnw clean verify`. Tests nuevos: fan-out post-commit (verificar que un fallo
+  de destino no revierte la baja), timeouts HTTP reales, captura por destino, barrido que
+  selecciona solo pendientes, idempotencia, migración aplicada desde base fresca y desde base
+  con DELETED preexistentes.
 - **social**: `pytest` unit + integración. Tests nuevos: borrado bidireccional, `blocks`
   intactos, idempotencia, guard 401/503.
-- **post**: `npx jest` (suite actual: 325 tests verdes en `origin/main`) + `npm run test:integration`,
-  `npm run lint`, `npm run build`. Tests nuevos: guard y endpoint delegando al consumer.
+- **post**: `npx jest` + `npm run test:integration`, `npm run lint`, `npm run build`. Tests
+  nuevos: guard y endpoint delegando al consumer.
 - **E2E coordinado**: identity + social + post. Si no entra en Sprint 6, se declara pendiente
   explícito, con el precedente de #23 en Sprint 5. No se cierra la historia en silencio.
 
@@ -257,4 +266,4 @@ Determinística y ejecutable. Cada repo corre su suite propia y muestra output r
   decisión que cruza tres repos, este spec transversal es su lugar natural.
 - Aporta un caso consolidado a #192 (contrato de autenticación entre servicios):
   post-service pasa a exponer su primer `/internal` usando `X-Internal-Api-Key`.
-- #9 debe perder la referencia obsoleta a que #201 lo bloquea.
+- #9 ya registra que #201 no bloquea esta historia y conserva la trazabilidad histórica.
