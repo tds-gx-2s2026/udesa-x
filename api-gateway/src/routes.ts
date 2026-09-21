@@ -16,6 +16,13 @@ const postMedia = (path: string): string => path.replace(/^\/posts\/media/, '/me
 export const PUBLIC_ROUTES: readonly PublicRoute[] = [
   {
     methods: ['POST'],
+    publicPattern: /^\/identity\/auth\/admin\/login\/?$/,
+    service: 'identity',
+    rewrite: stripIdentity,
+    description: 'Administrative login',
+  },
+  {
+    methods: ['POST'],
     publicPattern: /^\/identity\/auth\/(register|verify-email|resend-verification|login|refresh|validate|logout|forgot-password|reset-password)\/?$/,
     service: 'identity',
     rewrite: stripIdentity,
@@ -27,6 +34,13 @@ export const PUBLIC_ROUTES: readonly PublicRoute[] = [
     service: 'identity',
     rewrite: stripIdentity,
     description: 'Identity email verification link',
+  },
+  {
+    methods: ['GET'],
+    publicPattern: /^\/identity\/users\/search\/?$/,
+    service: 'identity',
+    rewrite: stripIdentity,
+    description: 'Search users',
   },
   {
     methods: ['GET', 'PATCH', 'DELETE'],

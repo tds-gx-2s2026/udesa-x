@@ -28,6 +28,21 @@ spec:
             - containerPort: 8088
               name: http
           env:
+            - name: JWT_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: api-gateway-secret
+                  key: jwt-secret
+            - name: INTERNAL_API_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: api-gateway-secret
+                  key: internal-api-key
+            - name: IDENTITY_STATE_TIMEOUT_MS
+              valueFrom:
+                configMapKeyRef:
+                  name: api-gateway-config
+                  key: identity-state-timeout-ms
             - name: PORT
               value: "8088"
             - name: IDENTITY_SERVICE_URL

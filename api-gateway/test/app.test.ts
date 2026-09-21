@@ -28,6 +28,76 @@ function fakeProxies(spy = vi.fn()): Record<ServiceName, RequestHandler> {
 }
 
 describe('gateway app', () => {
+  it.each([
+    ['GET', '/posts/feed'],
+    ['GET', '/health'],
+    ['GET', '/api'],
+    ['POST', '/identity/auth/login'],
+    ['GET', '/api/api/posts/feed'],
+    ['GET', '/API/posts/feed'],
+    ['GET', '/api/identity/internal/users/abc'],
+    ['GET', '/api/social/internal/feed-authors'],
+    ['POST', '/api/posts/internal/users/550e8400-e29b-41d4-a716-446655440000/deleted'],
+    ['POST', '/api/social/internal/users/550e8400-e29b-41d4-a716-446655440000/deleted'],
+  ])('rejects %s %s before proxying', async (method, path) => {
+    const spy = vi.fn();
+    const app = createApp(config, { proxies: fakeProxies(spy) });
+    const response = method === 'POST' ? await request(app).post(path) : await request(app).get(path);
+    expect(response.status).toBe(404);
+    expect(spy).not.toHaveBeenCalled();
+    const preflight = await request(app).options(path).set('Access-Control-Request-Method', method);
+    expect(preflight.status).toBe(404);
+  });
+
+  it('preserves query, JSON and multipart bytes through the real proxy for each service', async () => {
+    const upstream = createServer(async (incoming, response) => {
+      const chunks: Buffer[] = [];
+      for await (const chunk of incoming) chunks.push(Buffer.from(chunk));
+      response.writeHead(200, { 'Content-Type': 'application/json' });
+      response.end(JSON.stringify({
+        method: incoming.method,
+        url: incoming.url,
+        body: Buffer.concat(chunks).toString('base64'),
+        contentType: incoming.headers['content-type'],
+        authorization: incoming.headers.authorization,
+      }));
+    });
+    await new Promise<void>((resolve) => upstream.listen(0, '127.0.0.1', resolve));
+    try {
+      const target = `http://127.0.0.1:${(upstream.address() as AddressInfo).port}`;
+      const app = createApp({ ...config, identityUrl: target, postUrl: target, socialUrl: target });
+      const search = await request(app).get('/api/identity/users/search?q=ana%20lopez&cursor=a%2Fb')
+        .set('Authorization', 'Bearer test-token');
+      expect(search.status).toBe(200);
+      expect(search.body.url).toBe('/users/search?q=ana%20lopez&cursor=a%2Fb');
+      expect(search.body.authorization).toBe('Bearer test-token');
+      const json = '{"identifier":"ana","password":"test-only"}';
+      const login = await request(app).post('/api/identity/auth/login')
+        .set('Content-Type', 'application/json').send(json);
+      expect(login.status).toBe(200);
+      expect(login.body).toMatchObject({ method: 'POST', url: '/auth/login', body: Buffer.from(json).toString('base64') });
+      const adminLogin = await request(app).post('/api/identity/auth/admin/login')
+        .set('Content-Type', 'application/json').send(json);
+      expect(adminLogin.status).toBe(200);
+      expect(adminLogin.body).toMatchObject({ method: 'POST', url: '/auth/admin/login', body: Buffer.from(json).toString('base64') });
+      const multipart = '--test-boundary\r\nContent-Disposition: form-data; name="image"; filename="test.png"\r\nContent-Type: image/png\r\n\r\nimage-content\r\n--test-boundary--\r\n';
+      const upload = await request(app).post('/api/posts')
+        .set('Content-Type', 'multipart/form-data; boundary=test-boundary').send(multipart);
+      expect(upload.status).toBe(200);
+      expect(upload.body).toMatchObject({ method: 'POST', url: '/posts', contentType: 'multipart/form-data; boundary=test-boundary', body: Buffer.from(multipart).toString('base64') });
+      const follow = await request(app).delete('/api/social/follows/550e8400-e29b-41d4-a716-446655440000');
+      expect(follow.status).toBe(200);
+      expect(follow.body).toMatchObject({ method: 'DELETE', url: '/follows/550e8400-e29b-41d4-a716-446655440000' });
+      for (const path of ['/api/identity/media/avatar.png', '/api/posts/media/image.png']) {
+        const media = await request(app).get(path);
+        expect(media.status).toBe(200);
+        expect(media.body.url).toBe(path.includes('identity') ? '/media/avatar.png' : '/media/image.png');
+      }
+    } finally {
+      await new Promise<void>((resolve) => upstream.close(() => resolve()));
+    }
+  });
+
   it('reports its own health without contacting an upstream', async () => {
     const response = await request(createApp(config, { proxies: fakeProxies() })).get('/api/health');
     expect(response.status).toBe(200);
@@ -37,8 +107,8 @@ describe('gateway app', () => {
   it('returns the same 404 for internal and unknown routes', async () => {
     const app = createApp(config, { proxies: fakeProxies() });
     const [internal, unknown] = await Promise.all([
-      request(app).get('/api/internal/feed-authors'),
-      request(app).get('/api/unknown'),
+      request(app).get('/internal/feed-authors'),
+      request(app).get('/unknown'),
     ]);
     expect(internal.status).toBe(404);
     expect(unknown.status).toBe(404);
@@ -140,7 +210,7 @@ describe('gateway app', () => {
     const server = createApp(config, { proxies: fakeProxies(spy) }).listen(0, '127.0.0.1');
     await new Promise<void>((resolve) => server.once('listening', resolve));
     try {
-      for (const path of ['/identity/media/../actuator/health', '/identity/media/%2e%2e%2factuator/health']) {
+      for (const path of ['/api/identity/media/../actuator/health', '/api/identity/media/%2e%2e%2factuator/health']) {
         const status = await new Promise<number | undefined>((resolve, reject) => {
           httpRequest({ hostname: '127.0.0.1', port: (server.address() as AddressInfo).port, path }, (res) => {
             res.resume();
@@ -203,7 +273,7 @@ describe('gateway app', () => {
     const app = createApp(config, { proxies: fakeProxies() });
     const [unknownRoute, unknownMethod, malformed] = await Promise.all([
       request(app)
-        .options('/api/internal/feed-authors')
+        .options('/internal/feed-authors')
         .set('Access-Control-Request-Method', 'GET'),
       request(app)
         .options('/api/posts/feed')
@@ -222,27 +292,5 @@ describe('gateway app', () => {
     expect((await request(app).get('/api/posts/feed')).status).toBe(429);
     expect((await request(app).get('/api/health')).status).toBe(200);
     expect((await request(app).get('/api/health')).status).toBe(200);
-  });
-
-  it('serves its health endpoint under the /api prefix', async () => {
-    const response = await request(createApp(config, { proxies: fakeProxies() })).get('/api/health');
-    expect(response.status).toBe(200);
-    expect(response.body).toEqual({ status: 'ok', service: 'api-gateway' });
-  });
-
-  it('routes an allowlisted request under the /api prefix and strips it upstream', async () => {
-    const spy = vi.fn();
-    const app = createApp(config, { proxies: fakeProxies(spy) });
-    const response = await request(app).get('/api/posts/feed?cursor=abc');
-
-    expect(response.status).toBe(200);
-    expect(spy.mock.calls[0]?.[0].url).toBe('/posts/feed?cursor=abc');
-  });
-
-  it('rejects an allowlisted route requested without the /api prefix', async () => {
-    const app = createApp(config, { proxies: fakeProxies() });
-    const response = await request(app).get('/posts/feed');
-    expect(response.status).toBe(404);
-    expect(response.body).toEqual({ error: 'Route not exposed by API Gateway' });
   });
 });

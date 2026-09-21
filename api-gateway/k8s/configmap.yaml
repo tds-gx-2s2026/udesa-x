@@ -16,4 +16,6 @@ data:
   rate-limit-max: "100"
   upstream-timeout-ms: "30000"
 
-  trust-proxy-hops: "2"
+  trust-proxy-hops: "1"
+
+  identity-state-timeout-ms: "2000"

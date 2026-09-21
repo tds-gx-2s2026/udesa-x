@@ -24,12 +24,11 @@ export function createApp(config: GatewayConfig, dependencies: AppDependencies =
   const app = express();
   app.disable('x-powered-by');
   app.set('trust proxy', config.trustProxyHops || false);
+  app.set('case sensitive routing', true);
 
-  // El Ingress de la catedra rutea /api hacia el Gateway y el ALB no reescribe el
-  // path, asi que el contrato publico entero vive bajo /api. Dentro del router los
-  // paths llegan ya sin el prefijo, que es la forma en la que PUBLIC_ROUTES los
-  // describe y en la que viajan hacia los upstreams.
-  const router = express.Router();
+  // One prefix boundary, matching #212: route matching and rewriting use
+  // service paths after Express removes /api.
+  const router = express.Router({ caseSensitive: true });
 
   router.use(
     rateLimit({
@@ -83,9 +82,6 @@ export function createApp(config: GatewayConfig, dependencies: AppDependencies =
   });
 
   app.use('/api', router);
-
-  // Cualquier cosa fuera de /api responde el mismo 404 del allowlist, para no
-  // filtrar el 404 HTML por defecto de Express.
   app.use((_request: Request, response: Response) => notFound(response));
 
   return app;

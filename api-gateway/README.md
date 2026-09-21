@@ -4,7 +4,7 @@ Punto de entrada público y delgado para Identity, Post y Social. Vive dentro de
 
 ## Responsabilidades
 
-- Exponer únicamente la allowlist de [rutas públicas](docs/public-routes.md).
+- Exponer bajo `/api/*` únicamente la allowlist de [rutas públicas](docs/public-routes.md).
 - Reescribir los prefijos públicos antes de enviar la solicitud al servicio dueño.
 - Preservar `Authorization`, `Content-Type`, `Accept` y el cuerpo de la solicitud.
 - Descartar headers privilegiados provistos por el cliente (`X-Internal-Api-Key`, `X-Forwarded-*`, `X-Served-By`).
@@ -12,6 +12,14 @@ Punto de entrada público y delgado para Identity, Post y Social. Vive dentro de
 - Responder `GET /api/health` sin depender de los backends.
 
 El Gateway **no autoriza reglas de negocio**. Identity, Post y Social continúan autenticando y autorizando cada operación. La allowlist reduce la superficie publicada, pero no protege un backend que también sea accesible directamente.
+
+## Estado de Sprint 6
+
+Este cambio cubre ruteo de #202: prefijo obligatorio `/api`, búsqueda de usuarios, login administrativo y contrato de rutas. JWT, roles y el nuevo contrato interno de #192 siguen pendientes de acuerdo e implementación. Los backends conservan la autenticación actual.
+
+Ejemplos: `/api/identity/auth/login`, `/api/identity/users/search`, `/api/posts/feed` y `/api/social/follows/:userId`. Las rutas anteriores sin `/api` responden 404. `/api/health` sigue disponible para probes. El Ingress debe enviar el path completo, sin quitar `/api`.
+
+La migración es incompatible con las URLs anteriores: coordinar clientes y emisión de media antes del despliegue. Véase [migración coordinada](docs/public-routes.md#migración-coordinada).
 
 ## Desarrollo
 
@@ -59,3 +67,5 @@ Con un único balanceador, configurar `TRUST_PROXY_HOPS=1` y permitir acceso al 
 Los preflights CORS y OPTIONS inválidos consumen cuota. `GET /api/health` y `OPTIONS /api/health` quedan exentos.
 
 **Integración de media pendiente antes de mergear:** los backends deben emitir URLs públicas con los prefijos documentados en [el contrato](docs/public-routes.md#urls-de-media). Las URLs actuales `/media/...` todavía dan 404 al resolverlas contra el Gateway.
+
+El [inventario de autenticación interna](docs/internal-auth-inventory.md) documenta el estado integrado de #192 y lo separa de la [propuesta JWT pendiente de acuerdo](docs/sprint-6-auth-proposal.md).
