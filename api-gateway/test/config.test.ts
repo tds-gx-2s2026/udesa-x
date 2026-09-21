@@ -3,7 +3,8 @@ import { loadConfig } from '../src/config.js';
 
 describe('gateway config', () => {
   it('provides container-friendly defaults', () => {
-    expect(loadConfig({})).toEqual({
+    expect(loadConfig({ JWT_SECRET: 'a'.repeat(32), INTERNAL_API_KEY: 'test-key' })).toEqual({
+      jwtSecret: 'a'.repeat(32), internalApiKey: 'test-key', identityStateTimeoutMs: 2000,
       port: 8088,
       trustProxyHops: 0,
       identityUrl: 'http://identity-service:8080',
@@ -19,6 +20,7 @@ describe('gateway config', () => {
   it('loads explicit environment configuration', () => {
     expect(
       loadConfig({
+        JWT_SECRET: 'a'.repeat(32), INTERNAL_API_KEY: 'test-key',
         PORT: '9000',
         TRUST_PROXY_HOPS: '1',
         IDENTITY_SERVICE_URL: 'https://identity.example/',
@@ -53,4 +55,8 @@ describe('gateway config', () => {
   it.each(['ftp://service', 'not-a-url'])('rejects invalid service URLs: %s', (value) => {
     expect(() => loadConfig({ IDENTITY_SERVICE_URL: value })).toThrow();
   });
+});
+
+it.each([{}, {JWT_SECRET:'short',INTERNAL_API_KEY:'key'}, {JWT_SECRET:'a'.repeat(32)}])('fails startup without valid server credentials: %j', env => {
+  expect(() => loadConfig(env)).toThrow(/JWT_SECRET|INTERNAL_API_KEY/);
 });

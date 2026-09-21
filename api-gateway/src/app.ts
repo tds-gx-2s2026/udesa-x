@@ -1,3 +1,4 @@
+import { AuthenticationError, createAuthenticator } from './auth.js';
 import cors from 'cors';
 import express, { type NextFunction, type Request, type Response } from 'express';
 import { rateLimit } from 'express-rate-limit';
@@ -13,11 +14,15 @@ const CLIENT_CONTROLLED_HEADERS = [
   'x-forwarded-proto',
   'x-forwarded-server',
   'x-served-by',
+  'x-user-id',
+  'x-role',
+  'x-session-id',
 ] as const;
 
 export interface AppDependencies {
   proxies?: Record<ServiceName, RequestHandler>;
   hostname?: string;
+  authenticate?: ReturnType<typeof createAuthenticator>;
 }
 
 export function createApp(config: GatewayConfig, dependencies: AppDependencies = {}) {
@@ -67,13 +72,20 @@ export function createApp(config: GatewayConfig, dependencies: AppDependencies =
   });
 
   const proxies = dependencies.proxies ?? createProxies(config);
-  router.use((request: Request, response: Response, next: NextFunction) => {
+  const authenticate = dependencies.authenticate ?? createAuthenticator(config);
+  router.use(async (request: Request, response: Response, next: NextFunction) => {
     if (request.path.startsWith('/internal')) {
       return notFound(response);
     }
 
     const match = matchPublicRoute(request.method, request.path);
     if (!match) return notFound(response);
+    try { await authenticate(request.header('Authorization'), match); }
+    catch (error) {
+      const status = error instanceof AuthenticationError ? error.status : 503;
+      response.setHeader('Cache-Control', 'no-store');
+      return response.status(status).json({ error: status === 401 ? 'Invalid or expired access token' : status === 403 ? 'Forbidden' : 'Identity service unavailable' });
+    }
 
     for (const header of CLIENT_CONTROLLED_HEADERS) delete request.headers[header];
     request.url = `${match.upstreamPath}${queryOf(request.originalUrl)}`;

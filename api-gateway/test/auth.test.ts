@@ -1,0 +1,93 @@
+import { createServer } from 'node:http';
+import type { AddressInfo } from 'node:net';
+import { SignJWT } from 'jose';
+import request from 'supertest';
+import { afterEach, describe, expect, it } from 'vitest';
+import { createApp } from '../src/app.js';
+import { createAuthenticator } from '../src/auth.js';
+import { loadConfig } from '../src/config.js';
+import { matchPublicRoute } from '../src/routes.js';
+
+const sub = '550e8400-e29b-41d4-a716-446655440000';
+const sid = '550e8400-e29b-41d4-a716-446655440001';
+const secret = 's'.repeat(32);
+const configs = () => loadConfig({JWT_SECRET: secret, INTERNAL_API_KEY: 'internal-test', IDENTITY_STATE_TIMEOUT_MS: '50', CORS_ORIGINS: 'http://app'});
+const claims = () => ({sub, sid, role: 'USER', iat: Math.floor(Date.now()/1000), exp: Math.floor(Date.now()/1000)+60});
+async function token(payload = claims(), key = secret, alg = 'HS256') {
+  return new SignJWT(payload).setProtectedHeader({alg}).sign(new TextEncoder().encode(key));
+}
+const servers: ReturnType<typeof createServer>[] = [];
+afterEach(async () => { for (const server of servers.splice(0)) { server.closeAllConnections(); await new Promise<void>(r => server.close(() => r())); } });
+async function setup() {
+  const state = { body: {active: true, sub, sid, role: 'USER'} as unknown, status: 200, delay: false, lookups: 0, writes: 0, headers: {} as Record<string, unknown> };
+  const server = createServer(async (req, res) => {
+    if (req.url === '/internal/auth/session-state') {
+      state.lookups++;
+      expect(req.headers['x-internal-api-key']).toBe('internal-test');
+      expect(req.headers.authorization).toBeUndefined();
+      let body = ''; for await (const chunk of req) body += chunk;
+      expect(JSON.parse(body)).toEqual({sub, sid});
+      if (state.delay) return;
+      res.writeHead(state.status, {'Content-Type':'application/json'});
+      res.end(JSON.stringify(state.body));
+    } else { state.writes++; state.headers = req.headers; res.end('ok'); }
+  });
+  servers.push(server); await new Promise<void>(r => server.listen(0, '127.0.0.1', r));
+  const base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+  const config = {...configs(), identityUrl: base, postUrl: base};
+  return { state, config, app: createApp(config) };
+}
+
+describe('JWT and session boundary', () => {
+  it('verifies JWT, checks live state every time and strips forged context before proxying', async () => {
+    const {app, state} = await setup(); const jwt = await token();
+    expect((await request(app).get('/api/posts/feed').set('Authorization', `Bearer ${jwt}`).set('X-Internal-Api-Key','evil').set('X-User-Id','evil').set('X-Role','SUPERADMIN')).status).toBe(200);
+    expect(state.headers['x-internal-api-key']).toBeUndefined(); expect(state.headers['x-user-id']).toBeUndefined(); expect(state.headers['x-role']).toBeUndefined();
+    expect(state.headers.authorization).toBe(`Bearer ${jwt}`);
+    state.body = {active:false};
+    expect((await request(app).get('/api/posts/feed').set('Authorization', `Bearer ${jwt}`)).status).toBe(401);
+    expect(state.lookups).toBe(2); expect(state.writes).toBe(1);
+  });
+  it('rejects absent, forged, expired, missing-claim and wrong-algorithm tokens before Identity', async () => {
+    const {app,state} = await setup();
+    const invalid = ['bad', await token(claims(), 'x'.repeat(32)), await token({...claims(), exp:1}), await token({...claims(), sid:''}), await token({...claims(), role:'SERVICE'}), await token({...claims(), sub:'not-uuid'}), await token({...claims(), exp:undefined} as never), await token(claims(), 's'.repeat(64), 'HS512')];
+    expect((await request(app).get('/api/posts/feed')).status).toBe(401);
+    for (const jwt of invalid) expect((await request(app).get('/api/posts/feed').set('Authorization', `Bearer ${jwt}`)).status).toBe(401);
+    expect(state.lookups).toBe(0); expect(state.writes).toBe(0);
+  });
+  it.each([401,403,500,503,302,204])('maps internal status %s to 503, not user logout', async status => {
+    const {app,state} = await setup(); state.status=status;
+    expect((await request(app).post('/api/posts').set('Authorization',`Bearer ${await token()}`).send({content:'hi'})).status).toBe(503);
+    expect(state.writes).toBe(0);
+  });
+  it.each([null, {}, {active:'true'}, {active:true,sub,sid,role:'SERVICE'}, {active:true,sub,sid:sub,role:'USER'}])('fails closed on malformed state %j', async body => {
+    const {app,state} = await setup(); state.body=body;
+    expect((await request(app).get('/api/posts/feed').set('Authorization',`Bearer ${await token()}`)).status).toBe(503);
+    expect(state.writes).toBe(0);
+  });
+  it('times out without writing to the destination', async () => {
+    const {app,state} = await setup(); state.delay=true;
+    expect((await request(app).post('/api/posts').set('Authorization',`Bearer ${await token()}`).send('body')).status).toBe(503);
+    expect(state.writes).toBe(0);
+  });
+  it('checks the current role, not the JWT role, for restricted policies', async () => {
+    const {config,state} = await setup(); const authenticate=createAuthenticator(config);
+    const route={...matchPublicRoute('GET','/posts/feed')!,roles:['SUPERADMIN'] as const};
+    await expect(authenticate(`Bearer ${await token({...claims(),role:'SUPERADMIN'})}`,route)).rejects.toMatchObject({status:403});
+    state.body={active:true,sub,sid,role:'SUPERADMIN'};
+    await expect(authenticate(`Bearer ${await token()}`,route)).resolves.toBeUndefined();
+  });
+  it('allows login, media and valid preflight without state lookup; blocks internal and unknown routes', async () => {
+    const {app,state}=await setup();
+    expect((await request(app).post('/api/identity/auth/admin/login').send({})).status).toBe(200);
+    expect((await request(app).get('/api/posts/media/avatar.png')).status).toBe(200);
+    expect((await request(app).options('/api/posts').set('Access-Control-Request-Method','POST').set('Origin','http://app')).status).toBe(204);
+    expect((await request(app).post('/api/identity/internal/auth/session-state')).status).toBe(404);
+    expect((await request(app).post('/api/identity/auth/logout')).status).toBe(401);
+    expect(state.lookups).toBe(0);
+  });
+  it.each([[32,'HS256'],[48,'HS384'],[64,'HS512']] as const)('accepts existing JJWT algorithm for %s-byte keys', async (bytes,alg) => {
+    const {config}=await setup(); const key='s'.repeat(bytes);
+    await expect(createAuthenticator({...config,jwtSecret:key})(`Bearer ${await token(claims(),key,alg)}`,matchPublicRoute('GET','/posts/feed')!)).resolves.toBeUndefined();
+  });
+});

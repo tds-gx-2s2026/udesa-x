@@ -19,7 +19,8 @@
     "cors": "^2.8.6",
     "express": "^5.2.1",
     "express-rate-limit": "^8.7.0",
-    "http-proxy-middleware": "^3.0.7"
+    "http-proxy-middleware": "^3.0.7",
+    "jose": "^6.2.12"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",

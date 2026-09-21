@@ -1,6 +1,6 @@
 # Propuesta de autenticación para Sprint 6
 
-Estado: borrador para discusión del equipo. No constituye un acuerdo ni cambia todavía el flujo JWT.
+Estado: antecedente histórico. Fran aprobó HMAC compartido y API interna el 21/09/2026. El [contrato de estado](session-state-contract.md) reemplaza los puntos abiertos de este borrador.
 
 ## Antecedentes y alcance
 
