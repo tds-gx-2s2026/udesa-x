@@ -71,6 +71,8 @@ Antes de buscar en la allowlist se rechazan segmentos `.` y `..`, porcentajes (i
 
 ## URLs de media
 
+La fuente de verdad de la emisión y la resolución de URLs de media, con prefijos exactos, variables de entorno y regla para clientes, es el [spec de #191](../../docs/specs/191-url-publica-de-media.md).
+
 Contrato requerido para integrar el frontend (pendiente en los repositorios de servicios):
 
 - Identity debe emitir `/identity/media/default-avatar.svg` y `/identity/media/{key}` en `UserProfileResponse`.
