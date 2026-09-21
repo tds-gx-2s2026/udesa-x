@@ -1,4 +1,7 @@
 export interface GatewayConfig {
+  jwtSecret: string;
+  internalApiKey: string;
+  identityStateTimeoutMs: number;
   port: number;
   trustProxyHops: number;
   identityUrl: string;
@@ -21,6 +24,9 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): GatewayConfig 
     rateLimitWindowMs: integer(env.RATE_LIMIT_WINDOW_MS, 15 * 60 * 1000),
     rateLimitMax: integer(env.RATE_LIMIT_MAX, 100),
     upstreamTimeoutMs: integer(env.UPSTREAM_TIMEOUT_MS, 30_000),
+    jwtSecret: secret(env.JWT_SECRET, "JWT_SECRET", 32),
+    internalApiKey: secret(env.INTERNAL_API_KEY, "INTERNAL_API_KEY", 1),
+    identityStateTimeoutMs: integer(env.IDENTITY_STATE_TIMEOUT_MS, 2000),
   };
 }
 
@@ -55,4 +61,11 @@ function nonNegativeInteger(value: string | undefined): number {
     throw new Error(`Expected a non-negative integer, received: ${value}`);
   }
   return Number(value);
+}
+
+function secret(value: string | undefined, name: string, bytes: number): string {
+  if (!value?.trim() || Buffer.byteLength(value, 'utf8') < bytes) {
+    throw new Error(`${name} must be configured with at least ${bytes} UTF-8 bytes`);
+  }
+  return value;
 }

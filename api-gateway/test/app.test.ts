@@ -3,11 +3,13 @@ import { createServer, request as httpRequest } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import request from 'supertest';
 import { describe, expect, it, vi } from 'vitest';
-import { createApp } from '../src/app.js';
+import { createApp as actualCreateApp } from '../src/app.js';
+const createApp: typeof actualCreateApp = (config, dependencies = {}) => actualCreateApp(config, { authenticate: async () => {}, ...dependencies });
 import type { GatewayConfig } from '../src/config.js';
 import type { ServiceName } from '../src/routes.js';
 
 const config: GatewayConfig = {
+  jwtSecret: 'a'.repeat(32), internalApiKey: 'test-key', identityStateTimeoutMs: 100,
   port: 8088,
   trustProxyHops: 0,
   identityUrl: 'http://identity.invalid',

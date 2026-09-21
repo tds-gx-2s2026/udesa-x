@@ -4,7 +4,7 @@ Toda combinación de método y ruta que no aparece aquí responde `404 Route not
 
 Las rutas de producto requieren el prefijo `/api/`, sensible a mayúsculas. Los prefijos anteriores responden 404; no hay redirects ni aliases. El proxy elimina `/api` antes de reescribir el prefijo de servicio. `/api/health` es la ruta operativa de probes, alineada con #212. Express elimina `/api` una sola vez en el router; el matcher recibe paths de servicio. El Ingress debe conservar `/api` al reenviar al Gateway.
 
-“Pública” significa accesible por el Gateway, no anónima: en esta etapa los servicios siguen autenticando y autorizando. La validación JWT en Gateway sigue pendiente del acuerdo de #202/#192.
+“Pública” significa accesible por el Gateway, no anónima: en esta etapa los servicios siguen autenticando y autorizando. Gateway valida JWT y estado conforme al [contrato #202/#192](session-state-contract.md); los servicios mantienen sus controles.
 
 ## Identity
 
@@ -67,6 +67,8 @@ Se preservan los headers HTTP ordinarios y, en particular, `Authorization`, `Con
 
 Antes de enviar al upstream se eliminan todos los valores enviados por el cliente para:
 
+- `Origin` (CORS termina en Gateway; evita que el allowlist CORS de desarrollo de Identity rechace una llamada ya proxificada);
+- `X-User-Id`, `X-Role`, `X-Session-Id`;
 - `X-Internal-Api-Key`;
 - `X-Forwarded-For`, `X-Forwarded-Host`, `X-Forwarded-Port`, `X-Forwarded-Proto`, `X-Forwarded-Server`;
 - `X-Served-By`.

@@ -1,6 +1,8 @@
 export type ServiceName = 'identity' | 'post' | 'social';
 
+export type Role = 'USER' | 'MODERATOR' | 'SUPERADMIN';
 export interface PublicRoute {
+  roles?: readonly Role[];
   methods: readonly string[];
   publicPattern: RegExp;
   service: ServiceName;
@@ -150,6 +152,8 @@ export const PUBLIC_ROUTES: readonly PublicRoute[] = [
 ];
 
 export interface RouteMatch {
+  anonymous: boolean;
+  roles: readonly Role[];
   service: ServiceName;
   upstreamPath: string;
   description: string;
@@ -167,9 +171,16 @@ export function matchPublicRoute(method: string, path: string): RouteMatch | nul
   );
   return route
     ? {
+        anonymous: isAnonymous(normalizedMethod, path),
+        roles: route.roles ?? ['USER', 'MODERATOR', 'SUPERADMIN'],
         service: route.service,
         upstreamPath: route.rewrite(path),
         description: route.description,
       }
     : null;
+}
+
+function isAnonymous(method: string, path: string): boolean {
+  if (method === 'GET' && /^\/(identity\/media\/.+|posts\/media\/[^/]+\/?|identity\/auth\/verify-email\/?)$/.test(path)) return true;
+  return method === 'POST' && /^\/identity\/auth\/(register|verify-email|resend-verification|login|admin\/login|refresh|forgot-password|reset-password)\/?$/.test(path);
 }

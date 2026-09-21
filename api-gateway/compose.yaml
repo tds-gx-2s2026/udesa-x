@@ -3,6 +3,9 @@ services:
     build: .
     environment:
       PORT: 8088
+      JWT_SECRET: ${JWT_SECRET:?Set the same UTF-8 key used by Identity}
+      INTERNAL_API_KEY: ${INTERNAL_API_KEY:?Set the Identity service credential}
+      IDENTITY_STATE_TIMEOUT_MS: ${IDENTITY_STATE_TIMEOUT_MS:-2000}
       IDENTITY_SERVICE_URL: ${IDENTITY_SERVICE_URL:-http://host.docker.internal:8080}
       POST_SERVICE_URL: ${POST_SERVICE_URL:-http://host.docker.internal:3000}
       SOCIAL_SERVICE_URL: ${SOCIAL_SERVICE_URL:-http://host.docker.internal:8000}
