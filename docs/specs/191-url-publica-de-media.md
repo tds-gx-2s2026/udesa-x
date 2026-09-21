@@ -85,6 +85,7 @@ Reglas de valor, validadas **al iniciar el servicio** (valor inválido = el serv
 con un mensaje que nombra la variable):
 
 - debe empezar con `/` o con `http://` / `https://`;
+- no puede empezar con `//`: sería una URL relativa al protocolo y apuntaría a otro host;
 - no puede estar vacío;
 - una `/` final se normaliza: la URL emitida nunca contiene `//` entre prefijo y clave.
 
