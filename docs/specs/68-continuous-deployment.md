@@ -35,7 +35,7 @@ después de revisar una PR, y el resto lo aplican los pipelines.
 Así llega una request:
 
 ```
-Usuario → https://tds-group-X.tds-linar.udesa.edu.ar
+Usuario → https://tds-group-2.tds-linar.udesa.edu.ar
             ├─ /api/*  → CloudFront → ALB → Ingress → api-gateway → identity / post / social
             └─ /*      → CloudFront → S3 (backoffice)
 ```
@@ -104,7 +104,7 @@ Cómo funciona:
   reinician aunque la imagen sea la misma.
 - **Ver qué versión corre:**
   ```bash
-  kubectl get deploy -n tds-group-X -L app.kubernetes.io/version
+  kubectl get deploy -n tds-group-2 -L app.kubernetes.io/version
   ```
 - En ECR configuramos que se guarden solo las últimas 15 imágenes de cada repo.
 
@@ -189,7 +189,7 @@ Lo revisamos en tres niveles:
    | post | `/health` (**hay que agregarlo**, y que revise la conexión a Mongo) |
 
 2. **Cada pipeline** espera con `kubectl rollout status` a que los pods queden bien y, si
-   no, falla. El del gateway además hace un `curl` a `https://tds-group-X.tds-linar.udesa.edu.ar/api/health`.
+   no, falla. El del gateway además hace un `curl` a `https://tds-group-2.tds-linar.udesa.edu.ar/api/health`.
 
 3. **Smoke tests (#186)** contra la URL pública. Los escribimos una sola vez en
    `udesa-x/.github/workflows/smoke.yml` y cada repo los llama al terminar su deploy:
@@ -218,10 +218,10 @@ hacemos rollback a mano si hace falta.
 
 | Situación | Qué hacer |
 |---|---|
-| El pipeline falló en `rollout status` | Los pods anteriores siguen andando, así que el usuario no nota nada. Revisar con `kubectl get pods -n tds-group-X`, `kubectl describe pod <pod> -n tds-group-X` y `kubectl logs <pod> -n tds-group-X` (si falló la migración, agregar `-c <nombre del initContainer>`). Arreglar y volver a mergear. |
+| El pipeline falló en `rollout status` | Los pods anteriores siguen andando, así que el usuario no nota nada. Revisar con `kubectl get pods -n tds-group-2`, `kubectl describe pod <pod> -n tds-group-2` y `kubectl logs <pod> -n tds-group-2` (si falló la migración, agregar `-c <nombre del initContainer>`). Arreglar y volver a mergear. |
 | El deploy pasó pero la app anda mal o fallaron los smoke tests | Rollback: Actions → Deploy → *Run workflow* con el `sha` del último commit que andaba. Después correr los smoke tests a mano. |
 | Una migración rompió datos | En Postgres, restaurar el branch `production` de Neon a un momento anterior (hasta 6 horas atrás). En Mongo, escribir un script que lo corrija. |
-| Queremos saber qué versión está corriendo | `kubectl get deploy -n tds-group-X -L app.kubernetes.io/version`, o mirar el último run en verde de Actions. |
+| Queremos saber qué versión está corriendo | `kubectl get deploy -n tds-group-2 -L app.kubernetes.io/version`, o mirar el último run en verde de Actions. |
 | Hay que cambiar un secreto | Cambiarlo en GitHub y correr *Run workflow* sin `sha` en cada repo que lo usa. |
 | Primer deploy | 1) el tutor aplica el namespace y el Ingress; 2) identity, post y social; 3) api-gateway; 4) backoffice. |
 
