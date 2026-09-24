@@ -1,0 +1,49 @@
+# Namespace del grupo 2 con sus límites de recursos.
+# Lo aplica mati (necesita permisos de admin del cluster).
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: tds-group-2
+  labels:
+    name: tds-group-2
+    course: tds-2026
+---
+# Techo total para todo el namespace.
+apiVersion: v1
+kind: ResourceQuota
+metadata:
+  name: tds-group-2-quota
+  namespace: tds-group-2
+spec:
+  hard:
+    requests.cpu: "2"
+    requests.memory: "2Gi"
+    limits.cpu: "4"
+    limits.memory: "4Gi"
+    pods: "8"
+    services: "10"
+    configmaps: "10"
+    secrets: "10"
+---
+# Límites por contenedor: valores por defecto si el Deployment no los define,
+# y máximo que puede pedir cada uno.
+apiVersion: v1
+kind: LimitRange
+metadata:
+  name: default-limits
+  namespace: tds-group-2
+spec:
+  limits:
+    - min:
+        cpu: "100m"
+        memory: "128Mi"
+      default:
+        cpu: "500m"
+        memory: "512Mi"
+      defaultRequest:
+        cpu: "100m"
+        memory: "128Mi"
+      max:
+        cpu: "500m"
+        memory: "512Mi"
+      type: Container

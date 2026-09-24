@@ -1,0 +1,33 @@
+# Entrada pública del grupo 2. Solo expone el api-gateway: identity, post y social
+# quedan internos y el gateway los llama por el DNS del cluster.
+# Lo aplica mati (registra reglas en el ALB compartido).
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: tds-group-2-ingress
+  namespace: tds-group-2
+  annotations:
+    alb.ingress.kubernetes.io/scheme: internet-facing
+    alb.ingress.kubernetes.io/target-type: ip
+    alb.ingress.kubernetes.io/listen-ports: '[{"HTTP": 80}, {"HTTPS": 443}]'
+    alb.ingress.kubernetes.io/ssl-redirect: "443"
+    # Certificado wildcard *.tds-linar.udesa.edu.ar de us-east-2 (ACM → Ohio).
+    alb.ingress.kubernetes.io/certificate-arn: ACM_ARN_OHIO
+    alb.ingress.kubernetes.io/group.name: tds-shared
+    alb.ingress.kubernetes.io/group.order: "202"
+    # El gateway responde 404 en "/", así que el ALB tiene que chequear su endpoint de salud.
+    alb.ingress.kubernetes.io/healthcheck-path: /api/health
+spec:
+  ingressClassName: alb
+  rules:
+    - host: tds-group-2.tds-linar.udesa.edu.ar
+      http:
+        paths:
+          # Se reenvía el path completo (con /api), como espera el gateway.
+          - path: /api
+            pathType: Prefix
+            backend:
+              service:
+                name: api-gateway
+                port:
+                  number: 8088
