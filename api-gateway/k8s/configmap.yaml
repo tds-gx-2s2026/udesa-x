@@ -1,11 +1,9 @@
-# Configuración
 apiVersion: v1
 kind: ConfigMap
 metadata:
   name: api-gateway-config
   namespace: tds-group-2
 data:
-  # nombres de service del namespace, que CoreDNS resuelve a <nombre>.tds-group-2.svc.cluster.local.
   identity-service-url: "http://identity-service:8080"
   post-service-url: "http://post-service:3000"
   social-service-url: "http://social-service:8000"
@@ -16,6 +14,6 @@ data:
   rate-limit-max: "100"
   upstream-timeout-ms: "30000"
 
-  trust-proxy-hops: "1"
+  trust-proxy-hops: "2"
 
   identity-state-timeout-ms: "2000"

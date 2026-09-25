@@ -60,9 +60,9 @@ El compose usa `host.docker.internal` para alcanzar esos procesos sin acoplar su
 | `UPSTREAM_TIMEOUT_MS` | `30000` | Timeout de inactividad de sockets del proxy; no es un plazo total ni garantiza que una escritura fallida no se haya persistido. |
 | `TRUST_PROXY_HOPS` | `0` | Cantidad de proxies confiables entre cliente y Gateway; 0 para acceso directo. |
 
-El despliegue cloud, las réplicas y un eventual load balancer quedan fuera de este bootstrap y se resolverán con el trabajo de deployment.
+El Gateway se despliega en EKS (`tds-group-2`) con los manifiestos de [`api-gateway/k8s/`](k8s/); el Ingress que lo expone bajo `/api` vive en [`k8s/`](../k8s/).
 
-Con un único balanceador, configurar `TRUST_PROXY_HOPS=1` y permitir acceso al Gateway únicamente desde ese balanceador. Todas las rutas de acceso deben tener la misma cantidad de saltos; el balanceador debe administrar `X-Forwarded-For`. El Gateway usa esa IP para la cuota antes de eliminar los headers de forwarding al enviar al backend.
+En el cluster el tráfico llega por CloudFront y después por el ALB (dos proxies), así que el deploy usa `TRUST_PROXY_HOPS=2` y el Gateway solo es accesible a través de esa cadena. Todas las rutas de acceso deben tener la misma cantidad de saltos; el balanceador debe administrar `X-Forwarded-For`. El Gateway usa esa IP para la cuota antes de eliminar los headers de forwarding al enviar al backend.
 
 Los preflights CORS y OPTIONS inválidos consumen cuota. `GET /api/health` y `OPTIONS /api/health` quedan exentos.
 

@@ -1,4 +1,3 @@
-# Ingress: la puerta de entrada pública de UdeSA-X.
 apiVersion: networking.k8s.io/v1
 kind: Ingress
 metadata:
@@ -9,7 +8,7 @@ metadata:
     alb.ingress.kubernetes.io/target-type: ip
     alb.ingress.kubernetes.io/listen-ports: '[{"HTTP": 80}, {"HTTPS": 443}]'
     alb.ingress.kubernetes.io/ssl-redirect: "443"
-    alb.ingress.kubernetes.io/certificate-arn: ACM_ARN_OHIO
+    alb.ingress.kubernetes.io/certificate-arn: arn:aws:acm:us-east-2:172786533418:certificate/a13f6422-750b-496d-b907-a1690adfa0a1
     alb.ingress.kubernetes.io/group.name: tds-shared
     alb.ingress.kubernetes.io/group.order: "202"
     alb.ingress.kubernetes.io/healthcheck-path: /api/health
