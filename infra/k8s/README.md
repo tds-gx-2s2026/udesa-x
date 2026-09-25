@@ -1,7 +1,7 @@
 # Manifests del grupo 2 (los aplica el tutor)
 
 Estos archivos necesitan permisos de admin del cluster, así que no los aplica ningún
-pipeline. Los revisa y aplica mati (tutor) (issue #203). Las decisiones están en
+pipeline. Los revisa y aplica el tutor asignado (issue #203). Las decisiones están en
 [`docs/specs/68-continuous-deployment.md`](../../docs/specs/68-continuous-deployment.md).
 
 | Archivo | Qué crea |

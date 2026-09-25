@@ -1,5 +1,5 @@
 # Namespace del grupo 2 con sus límites de recursos.
-# Lo aplica mati (necesita permisos de admin del cluster).
+# Lo aplica el tutor (necesita permisos de admin del cluster).
 apiVersion: v1
 kind: Namespace
 metadata:
