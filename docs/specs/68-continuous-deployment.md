@@ -172,7 +172,7 @@ repositorios públicos.
 | `INTERNAL_API_KEY` (valor compartido) | udesa-x, identity, post, social |
 | `JWT_SECRET` (valor compartido) | udesa-x, identity |
 | `DATABASE_URL`, `DB_USERNAME`, `DB_PASSWORD` | identity |
-| `MAIL_USERNAME`, `MAIL_PASSWORD` | identity (pendiente) |
+| `MAIL_USERNAME`, `MAIL_PASSWORD` | identity |
 | `DATABASE_URL` | social |
 | `MONGODB_URI` | post |
 | `CLOUDFRONT_DISTRIBUTION_ID` | backoffice |
@@ -186,19 +186,41 @@ repositorios públicos.
 - Para rotar un secreto se actualiza en cada repositorio de la tabla y se re-ejecuta su
   pipeline.
 
-### 3.6. Aplicación mobile
+### 3.6. Correo transaccional
+
+**Decisión.** identity envía los correos de verificación de cuenta y de restablecimiento de
+contraseña a través de una cuenta de Gmail del equipo, por SMTP (`smtp.gmail.com:587` con
+STARTTLS). La autenticación usa una contraseña de aplicación de Google, nunca la contraseña de
+la cuenta, y se guarda como secreto.
+
+**Motivación.** En desarrollo identity usa un servidor SMTP local de prueba que no existe en el
+entorno desplegado. Como el registro envía el correo dentro de la misma operación que crea el
+usuario, sin un servidor real ningún registro podría completarse.
+
+**Alternativas evaluadas.** Proveedores transaccionales que requieren verificar un dominio
+propio (el grupo no administra el dominio de la universidad) y servicios gratuitos con cuenta
+adicional, que no aportan ventajas a esta escala.
+
+**Configuración.** `MAIL_HOST`, `MAIL_PORT`, `MAIL_SMTP_AUTH` y `MAIL_STARTTLS` en el
+ConfigMap; `MAIL_USERNAME` y `MAIL_PASSWORD` en el Secret. `APP_BASE_URL` apunta a la URL
+pública del gateway (`/api/identity`) para que el enlace del correo funcione. El health check
+de identity no depende del servidor de correo, de modo que una falla de Gmail no deja al
+servicio fuera de servicio.
+
+### 3.7. Aplicación mobile
 
 La aplicación mobile queda fuera del despliegue continuo, según el requisito de la cátedra.
 Una vez disponible el entorno, solo se actualizan sus variables `EXPO_PUBLIC_*` para apuntar
 a la URL pública.
 
-### 3.7. Verificación del despliegue
+### 3.8. Verificación del despliegue
 
 La verificación se organiza en tres niveles:
 
-1. **Probes de Kubernetes** por servicio: `/api/health` (gateway), `/actuator/health`
-   (identity), `/health` (social, incluye la base) y `/health` en post (a incorporar, con
-   verificación de la conexión a Mongo).
+1. **Probes de Kubernetes** por servicio: `/api/health` (gateway),
+   `/actuator/health/liveness` y `/actuator/health/readiness` (identity), `/health` en social
+   (verifica Postgres) y `/health` en post (verifica la conexión a MongoDB; incorporado para el
+   despliegue con TDD).
 2. **Pipeline:** `kubectl rollout status` con timeout hace fallar el job si los pods no
    quedan listos. El pipeline del gateway verifica además `/api/health` en la URL pública.
 3. **Smoke tests (#186)** contra la URL pública, definidos una vez como *reusable workflow*
@@ -237,11 +259,23 @@ aplican por el tutor tras revisar la PR.
 
 ### 4.3. Pipelines (#219)
 
-El api-gateway es el primer servicio implementado y sirve de modelo para el resto. Su
-workflow (`.github/workflows/api-gateway-deploy.yml`) realiza, en orden: autenticación en AWS
-por OIDC, build y push de la imagen (salvo en rollback), completado de las plantillas,
-`kubectl apply`, `kubectl rollout status` y verificación de la URL pública. La invocación de
-los smoke tests se habilitará cuando exista #186.
+Cada repositorio tiene su propio workflow de despliegue. Los servicios en EKS comparten la
+misma estructura: autenticación en AWS por OIDC, build y push de la imagen (salvo en
+rollback), completado de las plantillas, `kubectl apply`, `kubectl rollout status` y, si
+falla, impresión de los logs del pod. La invocación de los smoke tests se habilitará cuando
+exista #186.
+
+| Componente | Workflow | Particularidades |
+|---|---|---|
+| api-gateway | `udesa-x/.github/workflows/api-gateway-deploy.yml` | Se dispara solo ante cambios en `api-gateway/`. Estrategia `RollingUpdate` (sin estado ni migraciones). Verifica `/api/health` en la URL pública |
+| identity-service | `.github/workflows/deploy.yml` | Flyway migra al arrancar. Hasta 3 minutos de margen de arranque (JVM con límite de 512 MiB y `MaxRAMPercentage=75`) |
+| post-service | `.github/workflows/deploy.yml` | initContainer con la imagen oficial de `mongo`, obtenida del mirror público de ECR para evitar el límite de descargas de Docker Hub (la salida del cluster usa una IP compartida por todos los grupos). Los scripts de `migrations/` se envían al pod como ConfigMap |
+| social-service | `.github/workflows/deploy.yml` | Se incorporó un `Dockerfile` productivo (uvicorn, usuario sin privilegios). initContainer con la misma imagen que ejecuta `alembic upgrade head`; verificado localmente contra PostgreSQL 18 |
+| backoffice-web | `.github/workflows/deploy.yml` | Tests, build con la URL pública del gateway, `aws s3 sync` e invalidación de CloudFront. Los assets con hash se cachean de forma permanente e `index.html` sin caché. Publica `version.txt` con el commit y verifica que la URL pública lo sirva. El rollback reconstruye el commit indicado |
+
+**Media.** identity y post guardan las imágenes subidas en el filesystem del pod, montado como
+volumen temporal (`emptyDir`). Las imágenes se pierden al reiniciarse el pod; la persistencia
+fuera del pod corresponde a #204.
 
 ---
 
@@ -260,13 +294,14 @@ los smoke tests se habilitará cuando exista #186.
 
 ## 6. Pendientes
 
-- **Correo de identity.** En desarrollo, identity envía los correos a un servidor SMTP local
-  de prueba. El entorno desplegado requiere un proveedor SMTP real para la verificación de
-  cuentas y el restablecimiento de contraseñas, y la variable `APP_BASE_URL` con la URL
-  pública. Queda por definir junto con el responsable de ese flujo.
-- Dockerfile de producción para social-service (hoy solo existe `Dockerfile.test`).
-- Endpoint `/health` en post-service.
+- Aplicación del namespace y el Ingress por el tutor, requisito para el primer despliegue en
+  EKS.
+- Persistencia de media fuera del filesystem de los pods (#204).
 - Cuenta de prueba y secretos para los smoke tests (#186).
 - Verificar que el plan gratuito de GitHub permita compartir workflows entre repositorios
   privados; en caso contrario, cada repositorio incluirá su propia copia del workflow de
   smoke tests.
+- Actualizar las variables `EXPO_PUBLIC_*` de la aplicación mobile a la URL pública.
+- En social-service, `requirements.txt` incluye dependencias de testing que también se instalan
+  en la imagen productiva; separarlas requiere ajustar el CI.
+- Los workflows de despliegue corren en paralelo con el CI y no dependen de su resultado.
