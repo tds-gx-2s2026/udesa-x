@@ -45,6 +45,23 @@ export const PUBLIC_ROUTES: readonly PublicRoute[] = [
     description: 'Search users',
   },
   {
+    // #162: bloqueo administrativo. Roles explicitos, como exige el contrato de estado.
+    roles: ['MODERATOR', 'SUPERADMIN'],
+    methods: ['GET'],
+    publicPattern: /^\/identity\/admin\/users\/lookup\/?$/,
+    service: 'identity',
+    rewrite: stripIdentity,
+    description: 'Admin exact user lookup',
+  },
+  {
+    roles: ['MODERATOR', 'SUPERADMIN'],
+    methods: ['POST'],
+    publicPattern: /^\/identity\/admin\/users\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\/(suspend|reactivate)\/?$/i,
+    service: 'identity',
+    rewrite: stripIdentity,
+    description: 'Admin suspend and reactivate account',
+  },
+  {
     methods: ['GET', 'PATCH', 'DELETE'],
     publicPattern: /^\/identity\/users\/me\/?$/,
     service: 'identity',

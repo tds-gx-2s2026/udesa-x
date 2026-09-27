@@ -78,6 +78,21 @@ describe('JWT and session boundary', () => {
     state.body={active:true,sub,sid,role:'SUPERADMIN'};
     await expect(authenticate(`Bearer ${await token()}`,route)).resolves.toBeUndefined();
   });
+  it('admin block routes return 403 for USER without proxying and pass for MODERATOR and SUPERADMIN', async () => {
+    const {app,state} = await setup(); const jwt = await token();
+    const suspend = () => request(app).post(`/api/identity/admin/users/${sub}/suspend`).set('Authorization',`Bearer ${jwt}`).send({reason:'Spam'});
+    expect((await suspend()).status).toBe(403);
+    expect((await request(app).get('/api/identity/admin/users/lookup?q=@ana').set('Authorization',`Bearer ${jwt}`)).status).toBe(403);
+    expect(state.writes).toBe(0);
+    for (const role of ['MODERATOR','SUPERADMIN']) {
+      state.body={active:true,sub,sid,role};
+      expect((await suspend()).status).toBe(200);
+    }
+    expect(state.writes).toBe(2);
+    state.body={active:false};
+    expect((await suspend()).status).toBe(401);
+    expect(state.writes).toBe(2);
+  });
   it('allows login, media and valid preflight without state lookup; blocks internal and unknown routes', async () => {
     const {app,state}=await setup();
     expect((await request(app).post('/api/identity/auth/admin/login').send({})).status).toBe(200);

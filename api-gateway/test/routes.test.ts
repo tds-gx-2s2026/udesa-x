@@ -20,6 +20,9 @@ describe('public route allowlist', () => {
     ['GET', '/posts/media/image.jpg', 'post', '/media/image.jpg'],
     ['GET', '/profiles/550e8400-e29b-41d4-a716-446655440000', 'post', '/profiles/550e8400-e29b-41d4-a716-446655440000'],
     ['POST', '/social/follows/550e8400-e29b-41d4-a716-446655440000', 'social', '/follows/550e8400-e29b-41d4-a716-446655440000'],
+    ['GET', '/identity/admin/users/lookup', 'identity', '/admin/users/lookup'],
+    ['POST', '/identity/admin/users/550e8400-e29b-41d4-a716-446655440000/suspend', 'identity', '/admin/users/550e8400-e29b-41d4-a716-446655440000/suspend'],
+    ['POST', '/identity/admin/users/550e8400-e29b-41d4-a716-446655440000/reactivate', 'identity', '/admin/users/550e8400-e29b-41d4-a716-446655440000/reactivate'],
   ])('maps %s %s', (method, path, service, upstreamPath) => {
     expect(matchPublicRoute(method, path)).toMatchObject({ service, upstreamPath });
   });
@@ -42,6 +45,12 @@ describe('public route allowlist', () => {
     ['POST', '/identity/users/search'],
     ['GET', '/social/profiles/550e8400-e29b-41d4-a716-446655440000/social'],
     ['GET', '/anything-else'],
+    ['GET', '/identity/admin/users'],
+    ['POST', '/identity/admin/users/lookup'],
+    ['GET', '/identity/admin/users/550e8400-e29b-41d4-a716-446655440000/suspend'],
+    ['POST', '/identity/admin/users/550e8400-e29b-41d4-a716-446655440000/delete'],
+    ['POST', '/identity/admin/users/not-a-uuid/suspend'],
+    ['POST', '/identity/admin/anything'],
   ])('rejects non-allowlisted %s %s', (method, path) => {
     expect(matchPublicRoute(method, path)).toBeNull();
   });
@@ -61,5 +70,15 @@ describe('public route allowlist', () => {
 
   it('documents every rule with at least one method', () => {
     expect(PUBLIC_ROUTES.every((route) => route.description && route.methods.length > 0)).toBe(true);
+  });
+
+  it.each([
+    ['GET', '/identity/admin/users/lookup'],
+    ['POST', '/identity/admin/users/550e8400-e29b-41d4-a716-446655440000/suspend'],
+    ['POST', '/identity/admin/users/550e8400-e29b-41d4-a716-446655440000/reactivate'],
+  ])('restricts %s %s to administrative roles', (method, path) => {
+    const match = matchPublicRoute(method, path);
+    expect(match?.anonymous).toBe(false);
+    expect(match?.roles).toEqual(['MODERATOR', 'SUPERADMIN']);
   });
 });
