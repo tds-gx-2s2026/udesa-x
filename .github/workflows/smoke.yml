@@ -1,0 +1,96 @@
+name: Smoke tests
+
+# Gate post-deploy
+# - Al final de cada deploy: job que llama a este workflow con `secrets: inherit`.
+# - A mano: Actions → Smoke tests → Run workflow (con URL configurable).
+# - Programado: una vez por día, para detectar un entorno roto sin deploys de por medio.
+on:
+  workflow_call:
+    inputs:
+      component:
+        description: 'Componente que se acaba de desplegar (solo para el reporte).'
+        type: string
+        default: ''
+      sha:
+        description: 'SHA que se acaba de desplegar (solo para el reporte).'
+        type: string
+        default: ''
+  workflow_dispatch:
+    inputs:
+      base_url:
+        description: 'URL del entorno a verificar.'
+        required: false
+        default: 'https://tds-group-2.tds-linar.udesa.edu.ar'
+  schedule:
+    - cron: '0 12 * * *' # 9:00 en Argentina
+
+permissions:
+  id-token: write # OIDC: leer las versiones desplegadas en EKS
+  contents: read
+
+jobs:
+  smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      NAMESPACE: tds-group-2
+      SMOKE_BASE_URL: ${{ inputs.base_url || 'https://tds-group-2.tds-linar.udesa.edu.ar' }}
+      SMOKE_RUN_ID: ${{ github.run_id }}-${{ github.run_attempt }}
+      SMOKE_TRIGGER: >-
+        ${{ github.repository }} (${{ github.event_name }})${{ inputs.component && format(' · {0} {1}', inputs.component, inputs.sha) || '' }}
+    steps:
+      # Si lo llama otro repo, su GITHUB_TOKEN no puede leer udesa-x (privado): se usa la
+      # deploy key de solo lectura y la suite de main. En udesa-x el secreto no existe: se usa
+      # el token normal y el mismo commit del workflow.
+      - name: Checkout de la suite (udesa-x)
+        uses: actions/checkout@v4
+        with:
+          repository: tds-gx-2s2026/udesa-x
+          ref: ${{ github.repository == 'tds-gx-2s2026/udesa-x' && github.sha || 'main' }}
+          ssh-key: ${{ secrets.SMOKE_REPO_KEY }}
+          sparse-checkout: smoke
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      # El SHA de cada componente va al reporte. Si no se puede leer (por ejemplo, fuera de
+      # main el rol de AWS no se puede asumir), el reporte lo indica pero el gate no falla.
+      - name: Configurar credenciales de AWS (OIDC)
+        id: aws
+        continue-on-error: true
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ secrets.AWS_ROLE_ARN }}
+          role-session-name: gha-tds-group-2-smoke
+          aws-region: ${{ secrets.AWS_REGION }}
+
+      - name: Instalar kubectl
+        if: steps.aws.outcome == 'success'
+        continue-on-error: true
+        uses: azure/setup-kubectl@v4
+
+      - name: Leer versiones desplegadas
+        if: steps.aws.outcome == 'success'
+        continue-on-error: true
+        run: |
+          aws eks update-kubeconfig --region "${{ secrets.AWS_REGION }}" --name "${{ secrets.EKS_CLUSTER_NAME }}" > /dev/null
+          VERSIONS=$(kubectl get deploy -n "$NAMESPACE" \
+            -o jsonpath='{range .items[*]}{.metadata.name}={.metadata.labels.app\.kubernetes\.io/version}{"\n"}{end}')
+          printf 'SMOKE_VERSIONS<<EOF\n%s\nEOF\n' "$VERSIONS" >> "$GITHUB_ENV"
+
+      - name: Correr smoke tests
+        env:
+          SMOKE_REPORT_FILE: ${{ runner.temp }}/smoke-report.json
+          SMOKE_IDENTIFIER: ${{ secrets.SMOKE_IDENTIFIER }}
+          SMOKE_PASSWORD: ${{ secrets.SMOKE_PASSWORD }}
+        run: node smoke/smoke.mjs
+
+      - name: Subir reporte
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: smoke-report-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/smoke-report.json
+          if-no-files-found: warn
+          retention-days: 30
