@@ -1,0 +1,18 @@
+name: Smoke tests UdeSA-X
+description: >-
+  Corre smoke/smoke.mjs contra el entorno desplegado (#186). Se configura con las mismas
+  variables de entorno que una ejecución local (SMOKE_BASE_URL, SMOKE_IDENTIFIER,
+  SMOKE_PASSWORD, etc.; ver smoke/README.md), pasadas en el `env` del step que usa la action.
+
+# Es una action (y no un checkout) porque así los otros repositorios de la organización pueden
+# ejecutar el script de udesa-x, que es privado, sin tokens ni claves adicionales.
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-node@v4
+      with:
+        node-version: 22
+
+    - name: Correr smoke tests
+      shell: bash
+      run: node "$GITHUB_ACTION_PATH/smoke.mjs"

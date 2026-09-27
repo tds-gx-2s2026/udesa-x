@@ -39,21 +39,6 @@ jobs:
       SMOKE_TRIGGER: >-
         ${{ github.repository }} (${{ github.event_name }})${{ inputs.component && format(' · {0} {1}', inputs.component, inputs.sha) || '' }}
     steps:
-      # Si lo llama otro repo, su GITHUB_TOKEN no puede leer udesa-x (privado): se usa la
-      # deploy key de solo lectura y la suite de main. En udesa-x el secreto no existe: se usa
-      # el token normal y el mismo commit del workflow.
-      - name: Checkout de la suite (udesa-x)
-        uses: actions/checkout@v4
-        with:
-          repository: tds-gx-2s2026/udesa-x
-          ref: ${{ github.repository == 'tds-gx-2s2026/udesa-x' && github.sha || 'main' }}
-          ssh-key: ${{ secrets.SMOKE_REPO_KEY }}
-          sparse-checkout: smoke
-
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 22
-
       # El SHA de cada componente va al reporte. Si no se puede leer (por ejemplo, fuera de
       # main el rol de AWS no se puede asumir), el reporte lo indica pero el gate no falla.
       - name: Configurar credenciales de AWS (OIDC)
@@ -79,12 +64,14 @@ jobs:
             -o jsonpath='{range .items[*]}{.metadata.name}={.metadata.labels.app\.kubernetes\.io/version}{"\n"}{end}')
           printf 'SMOKE_VERSIONS<<EOF\n%s\nEOF\n' "$VERSIONS" >> "$GITHUB_ENV"
 
+      # La suite es una action de udesa-x (smoke/action.yml): GitHub la descarga aunque el
+      # workflow lo haya llamado otro repositorio, sin checkout ni claves. Siempre corre la de main.
       - name: Correr smoke tests
+        uses: tds-gx-2s2026/udesa-x/smoke@main
         env:
           SMOKE_REPORT_FILE: ${{ runner.temp }}/smoke-report.json
           SMOKE_IDENTIFIER: ${{ secrets.SMOKE_IDENTIFIER }}
           SMOKE_PASSWORD: ${{ secrets.SMOKE_PASSWORD }}
-        run: node smoke/smoke.mjs
 
       - name: Subir reporte
         if: always()

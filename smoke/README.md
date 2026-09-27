@@ -145,23 +145,18 @@ volver a correr los smoke tests.
    para no bloquear la cuenta.
 2. **Acceso al workflow desde otros repositorios.** En udesa-x: Settings → Actions → General →
    Access → "Accessible from repositories in the organization".
-3. **Deploy key.** La suite vive en udesa-x, que es privado, y el token de los otros
-   repositorios no puede leerlo. Se genera un par de claves sin passphrase:
-
-   ```bash
-   ssh-keygen -t ed25519 -N "" -C "smoke-tests udesa-x" -f smoke_repo_key
-   ```
-
-   La pública (`smoke_repo_key.pub`) se agrega en udesa-x → Settings → Deploy keys, **sin**
-   permiso de escritura. La privada (`smoke_repo_key`) se carga como secreto `SMOKE_REPO_KEY`
-   en identity-service, post-service, social-service y backoffice-web. Después se borran los
-   dos archivos locales.
+   Esto permite que los otros repositorios llamen a `smoke.yml` y usen la action
+   `smoke/action.yml`, que es la que ejecuta el script.
 
 ## Decisiones
 
-- **Un solo script en udesa-x, con un workflow reutilizable.** Evita tener cinco copias que se
-  desincronizan. Para que los otros repositorios lean el script se eligió una deploy key de
-  solo lectura antes que un token personal (que depende de la cuenta de una persona y vence).
+- **Un solo script en udesa-x, con un workflow reutilizable y una composite action.** Evita
+  tener cinco copias que se desincronizan. Como udesa-x es privado, el token de los otros
+  repositorios no puede hacer checkout del script. En cambio, GitHub sí descarga una action de
+  un repositorio privado de la organización si está habilitado el acceso del paso 2. Se
+  descartaron una deploy key (la organización las tiene deshabilitadas) y un token personal
+  (depende de la cuenta de una persona y vence). La contra es que siempre corre la suite de
+  `main`; como verifica el entorno desplegado y no el código de una rama, no es un problema.
 - **Node sin dependencias**, igual que `api-gateway/scripts/auth-smoke.mjs`. Bash con curl era
   difícil de mantener para 15 pasos con reporte, y Postman/Newman o Playwright agregan
   dependencias y acercan la suite a un E2E.
