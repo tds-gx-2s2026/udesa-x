@@ -14,6 +14,8 @@ const keep = (path: string): string => path;
 const stripIdentity = (path: string): string => path.replace(/^\/identity/, '');
 const stripSocial = (path: string): string => path.replace(/^\/social/, '');
 const postMedia = (path: string): string => path.replace(/^\/posts\/media/, '/media');
+// Canonical UUID: Social rejects anything else with 422, so fail earlier with 404.
+const UUID = '[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}';
 
 export const PUBLIC_ROUTES: readonly PublicRoute[] = [
   {
@@ -148,6 +150,27 @@ export const PUBLIC_ROUTES: readonly PublicRoute[] = [
     service: 'social',
     rewrite: stripSocial,
     description: 'Follow commands',
+  },
+  {
+    methods: ['GET'],
+    publicPattern: /^\/social\/blocks\/?$/,
+    service: 'social',
+    rewrite: stripSocial,
+    description: 'Blocked users of the current user',
+  },
+  {
+    methods: ['POST', 'DELETE'],
+    publicPattern: new RegExp(`^/social/blocks/${UUID}/?$`, 'i'),
+    service: 'social',
+    rewrite: stripSocial,
+    description: 'Block commands',
+  },
+  {
+    methods: ['GET'],
+    publicPattern: new RegExp(`^/social/profiles/${UUID}/(followers|following)/?$`, 'i'),
+    service: 'social',
+    rewrite: stripSocial,
+    description: 'Followers and following lists',
   },
 ];
 

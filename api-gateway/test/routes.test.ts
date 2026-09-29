@@ -20,6 +20,11 @@ describe('public route allowlist', () => {
     ['GET', '/posts/media/image.jpg', 'post', '/media/image.jpg'],
     ['GET', '/profiles/550e8400-e29b-41d4-a716-446655440000', 'post', '/profiles/550e8400-e29b-41d4-a716-446655440000'],
     ['POST', '/social/follows/550e8400-e29b-41d4-a716-446655440000', 'social', '/follows/550e8400-e29b-41d4-a716-446655440000'],
+    ['GET', '/social/blocks', 'social', '/blocks'],
+    ['POST', '/social/blocks/550e8400-e29b-41d4-a716-446655440000', 'social', '/blocks/550e8400-e29b-41d4-a716-446655440000'],
+    ['DELETE', '/social/blocks/550E8400-E29B-41D4-A716-446655440000', 'social', '/blocks/550E8400-E29B-41D4-A716-446655440000'],
+    ['GET', '/social/profiles/550e8400-e29b-41d4-a716-446655440000/followers', 'social', '/profiles/550e8400-e29b-41d4-a716-446655440000/followers'],
+    ['GET', '/social/profiles/550e8400-e29b-41d4-a716-446655440000/following', 'social', '/profiles/550e8400-e29b-41d4-a716-446655440000/following'],
   ])('maps %s %s', (method, path, service, upstreamPath) => {
     expect(matchPublicRoute(method, path)).toMatchObject({ service, upstreamPath });
   });
@@ -41,6 +46,19 @@ describe('public route allowlist', () => {
     ['DELETE', '/posts/feed'],
     ['POST', '/identity/users/search'],
     ['GET', '/social/profiles/550e8400-e29b-41d4-a716-446655440000/social'],
+    ['POST', '/social/blocks'],
+    ['DELETE', '/social/blocks'],
+    ['GET', '/social/blocks/550e8400-e29b-41d4-a716-446655440000'],
+    ['PUT', '/social/blocks/550e8400-e29b-41d4-a716-446655440000'],
+    ['POST', '/social/blocks/not-a-uuid'],
+    ['POST', '/social/blocks/----'],
+    ['DELETE', '/social/blocks/550e8400e29b41d4a716446655440000'],
+    ['POST', '/social/blocks/550e8400-e29b-41d4-a716-446655440000/extra'],
+    ['GET', '/social/blocks/internal'],
+    ['POST', '/social/profiles/550e8400-e29b-41d4-a716-446655440000/followers'],
+    ['GET', '/social/profiles/not-a-uuid/followers'],
+    ['GET', '/social/profiles/550e8400-e29b-41d4-a716-446655440000/blocked'],
+    ['GET', '/social/internal/users/550e8400-e29b-41d4-a716-446655440000/blocked-ids'],
     ['GET', '/anything-else'],
   ])('rejects non-allowlisted %s %s', (method, path) => {
     expect(matchPublicRoute(method, path)).toBeNull();

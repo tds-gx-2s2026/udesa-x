@@ -49,6 +49,12 @@ El prefijo `/api/posts/media` distingue las imágenes de publicaciones de las im
 | Método público | Ruta pública | Upstream |
 |---|---|---|
 | POST, DELETE | `/api/social/follows/:userId` | `/follows/:userId` |
+| GET | `/api/social/blocks` | `/blocks` |
+| POST, DELETE | `/api/social/blocks/:userId` | `/blocks/:userId` |
+| GET | `/api/social/profiles/:userId/followers` | `/profiles/:userId/followers` |
+| GET | `/api/social/profiles/:userId/following` | `/profiles/:userId/following` |
+
+En bloqueos y listados, `:userId` debe ser un UUID canónico; otro valor responde 404 sin llegar a Social. El query (`cursor`) se reenvía sin cambios.
 
 ## Rutas deliberadamente no públicas
 

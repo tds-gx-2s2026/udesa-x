@@ -34,7 +34,7 @@ async function setup() {
   });
   servers.push(server); await new Promise<void>(r => server.listen(0, '127.0.0.1', r));
   const base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
-  const config = {...configs(), identityUrl: base, postUrl: base};
+  const config = {...configs(), identityUrl: base, postUrl: base, socialUrl: base};
   return { state, config, app: createApp(config) };
 }
 
@@ -86,6 +86,21 @@ describe('JWT and session boundary', () => {
     expect((await request(app).post('/api/identity/internal/auth/session-state')).status).toBe(404);
     expect((await request(app).post('/api/identity/auth/logout')).status).toBe(401);
     expect(state.lookups).toBe(0);
+  });
+  it.each([
+    ['get', '/api/social/blocks'],
+    ['post', `/api/social/blocks/${sub}`],
+    ['delete', `/api/social/blocks/${sub}`],
+    ['get', `/api/social/profiles/${sub}/followers`],
+    ['get', `/api/social/profiles/${sub}/following`],
+  ] as const)('requires a live session for %s %s', async (method, path) => {
+    const {app,state}=await setup();
+    expect((await request(app)[method](path)).status).toBe(401);
+    expect(state.writes).toBe(0);
+    expect((await request(app)[method](path).set('Authorization',`Bearer ${await token()}`)).status).toBe(200);
+    state.body={active:false};
+    expect((await request(app)[method](path).set('Authorization',`Bearer ${await token()}`)).status).toBe(401);
+    expect(state.lookups).toBe(2); expect(state.writes).toBe(1);
   });
   it.each([[32,'HS256'],[48,'HS384'],[64,'HS512']] as const)('accepts existing JJWT algorithm for %s-byte keys', async (bytes,alg) => {
     const {config}=await setup(); const key='s'.repeat(bytes);
