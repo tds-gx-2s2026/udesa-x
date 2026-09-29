@@ -13,6 +13,7 @@ describe('gateway config', () => {
       corsOrigins: [],
       rateLimitWindowMs: 900_000,
       rateLimitMax: 100,
+      mediaRateLimitMax: 1000,
       upstreamTimeoutMs: 30_000,
     });
   });
@@ -29,6 +30,7 @@ describe('gateway config', () => {
         CORS_ORIGINS: 'https://app.example, https://admin.example ',
         RATE_LIMIT_WINDOW_MS: '60000',
         RATE_LIMIT_MAX: '25',
+        MEDIA_RATE_LIMIT_MAX: '400',
         UPSTREAM_TIMEOUT_MS: '2500',
       }),
     ).toMatchObject({
@@ -40,6 +42,7 @@ describe('gateway config', () => {
       corsOrigins: ['https://app.example', 'https://admin.example'],
       rateLimitWindowMs: 60_000,
       rateLimitMax: 25,
+      mediaRateLimitMax: 400,
       upstreamTimeoutMs: 2_500,
     });
   });

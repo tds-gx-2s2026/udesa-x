@@ -10,6 +10,7 @@ export interface GatewayConfig {
   corsOrigins: string[];
   rateLimitWindowMs: number;
   rateLimitMax: number;
+  mediaRateLimitMax: number;
   upstreamTimeoutMs: number;
 }
 
@@ -23,6 +24,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): GatewayConfig 
     corsOrigins: csv(env.CORS_ORIGINS),
     rateLimitWindowMs: integer(env.RATE_LIMIT_WINDOW_MS, 15 * 60 * 1000),
     rateLimitMax: integer(env.RATE_LIMIT_MAX, 100),
+    mediaRateLimitMax: integer(env.MEDIA_RATE_LIMIT_MAX, 1000),
     upstreamTimeoutMs: integer(env.UPSTREAM_TIMEOUT_MS, 30_000),
     jwtSecret: secret(env.JWT_SECRET, "JWT_SECRET", 32),
     internalApiKey: secret(env.INTERNAL_API_KEY, "INTERNAL_API_KEY", 1),
