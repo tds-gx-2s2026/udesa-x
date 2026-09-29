@@ -18,6 +18,7 @@ const config: GatewayConfig = {
   corsOrigins: ['https://mobile.example'],
   rateLimitWindowMs: 60_000,
   rateLimitMax: 100,
+  mediaRateLimitMax: 1000,
   upstreamTimeoutMs: 100,
 };
 
@@ -307,5 +308,22 @@ describe('gateway app', () => {
     expect((await request(app).get('/api/posts/feed')).status).toBe(429);
     expect((await request(app).get('/api/health')).status).toBe(200);
     expect((await request(app).get('/api/health')).status).toBe(200);
+  });
+
+  it('gives media reads their own quota separate from the API quota', async () => {
+    const app = createApp({ ...config, rateLimitMax: 1, mediaRateLimitMax: 2 }, { proxies: fakeProxies() });
+    expect((await request(app).get('/api/identity/media/avatars/a.jpg')).status).toBe(200);
+    expect((await request(app).get('/api/posts/media/b.jpg')).status).toBe(200);
+    expect((await request(app).get('/api/posts/feed')).status).toBe(200);
+    expect((await request(app).get('/api/posts/media/c.jpg')).status).toBe(429);
+    expect((await request(app).get('/api/posts/feed')).status).toBe(429);
+  });
+
+  it('keeps media uploads and non-media reads on the API quota', async () => {
+    const app = createApp({ ...config, rateLimitMax: 1, mediaRateLimitMax: 100 }, { proxies: fakeProxies() });
+    expect((await request(app).get('/api/posts/media/a.jpg')).status).toBe(200);
+    expect((await request(app).put('/api/identity/users/me/avatar')).status).toBe(200);
+    expect((await request(app).get('/api/posts/media/b.jpg')).status).toBe(200);
+    expect((await request(app).put('/api/identity/users/me/avatar')).status).toBe(429);
   });
 });

@@ -203,7 +203,13 @@ export function matchPublicRoute(method: string, path: string): RouteMatch | nul
     : null;
 }
 
+// Anonymous media reads; the gateway gives them their own rate-limit quota.
+export function isMediaRead(method: string, path: string): boolean {
+  return method.toUpperCase() === 'GET' && /^\/(identity\/media\/.+|posts\/media\/[^/]+\/?)$/.test(path);
+}
+
 function isAnonymous(method: string, path: string): boolean {
-  if (method === 'GET' && /^\/(identity\/media\/.+|posts\/media\/[^/]+\/?|identity\/auth\/verify-email\/?)$/.test(path)) return true;
+  if (isMediaRead(method, path)) return true;
+  if (method === 'GET' && /^\/identity\/auth\/verify-email\/?$/.test(path)) return true;
   return method === 'POST' && /^\/identity\/auth\/(register|verify-email|resend-verification|login|admin\/login|refresh|forgot-password|reset-password)\/?$/.test(path);
 }

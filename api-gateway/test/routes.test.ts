@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { matchPublicRoute, PUBLIC_ROUTES } from '../src/routes.js';
+import { isMediaRead, matchPublicRoute, PUBLIC_ROUTES } from '../src/routes.js';
 
 describe('public route allowlist', () => {
   it.each([
@@ -79,5 +79,17 @@ describe('public route allowlist', () => {
 
   it('documents every rule with at least one method', () => {
     expect(PUBLIC_ROUTES.every((route) => route.description && route.methods.length > 0)).toBe(true);
+  });
+
+  it.each([
+    ['GET', '/identity/media/avatars/a.jpg', true],
+    ['GET', '/posts/media/a.jpg', true],
+    ['get', '/posts/media/a.jpg', true],
+    ['PUT', '/identity/media/avatars/a.jpg', false],
+    ['GET', '/posts/media/a/b.jpg', false],
+    ['GET', '/identity/users/me/avatar', false],
+    ['GET', '/posts/feed', false],
+  ])('classifies %s %s as media read: %s', (method, path, expected) => {
+    expect(isMediaRead(method, path)).toBe(expected);
   });
 });
