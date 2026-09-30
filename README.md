@@ -11,4 +11,4 @@ UdeSA-X - repositorio de producto (Product Backlog) y componentes transversales.
 
 ## Cobertura
 
-El badge muestra el porcentaje de líneas del api-gateway que cubren sus tests unitarios en `main`. Es el mismo número que controla el umbral del 85% de Vitest en `API Gateway CI`. El job `coverage-badge` lo publica en la rama `badges` en cada push a `main` que toca el Gateway; los PRs no lo actualizan. El script está en `.github/scripts/coverage-badge.sh` (udesa-x#220).
+El badge muestra el porcentaje de líneas del api-gateway que cubren sus tests unitarios en `main`. Es el mismo número que controla el umbral del 85% de Vitest en `API Gateway CI`. El job `coverage-badge` lo publica en la rama `badges` en cada push a `main` que toca el Gateway; los PRs no lo actualizan. El script está en `.github/scripts/coverage-badge.sh` y sus tests (`coverage-badge.test.sh`) corren en cada PR que toca el Gateway (udesa-x#220).
