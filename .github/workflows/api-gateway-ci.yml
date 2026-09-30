@@ -5,13 +5,13 @@ on:
     paths:
       - 'api-gateway/**'
       - '.github/workflows/api-gateway-ci.yml'
-      - '.github/scripts/coverage-badge.sh'
+      - '.github/scripts/coverage-badge*.sh'
   push:
     branches: [main]
     paths:
       - 'api-gateway/**'
       - '.github/workflows/api-gateway-ci.yml'
-      - '.github/scripts/coverage-badge.sh'
+      - '.github/scripts/coverage-badge*.sh'
 
 permissions:
   contents: read
@@ -36,6 +36,10 @@ jobs:
       - run: npm run lint
       - run: npm run build
       - run: npm run test:coverage
+      - name: Test the badge script
+        if: matrix.node-version == 24
+        working-directory: .
+        run: .github/scripts/coverage-badge.test.sh
       # El badge sale de una sola pata de la matriz: el código medido es el mismo.
       - name: Upload coverage summary for the badge
         if: matrix.node-version == 24
