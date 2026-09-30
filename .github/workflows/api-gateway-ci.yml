@@ -38,7 +38,7 @@ jobs:
       - run: npm run test:coverage
       # El badge sale de una sola pata de la matriz: el código medido es el mismo.
       - name: Upload coverage summary for the badge
-        if: github.event_name == 'push' && matrix.node-version == 24
+        if: matrix.node-version == 24
         uses: actions/upload-artifact@v4
         with:
           name: coverage-summary
