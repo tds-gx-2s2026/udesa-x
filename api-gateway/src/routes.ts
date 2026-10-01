@@ -27,6 +27,30 @@ export const PUBLIC_ROUTES: readonly PublicRoute[] = [
   },
   {
     methods: ['POST'],
+    publicPattern: /^\/identity\/auth\/admin\/first-password\/?$/,
+    service: 'identity',
+    rewrite: stripIdentity,
+    description: 'Mandatory change of an administrator temporary password (#50)',
+  },
+  {
+    // Identity re-checks the actor against its database; this is the first barrier.
+    roles: ['SUPERADMIN'],
+    methods: ['GET', 'POST'],
+    publicPattern: /^\/identity\/admin\/admins\/?$/,
+    service: 'identity',
+    rewrite: stripIdentity,
+    description: 'List and create administrators (#50)',
+  },
+  {
+    roles: ['SUPERADMIN'],
+    methods: ['POST'],
+    publicPattern: new RegExp(`^/identity/admin/admins/${UUID}/temporary-password/?$`, 'i'),
+    service: 'identity',
+    rewrite: stripIdentity,
+    description: 'Regenerate an administrator temporary password (#50)',
+  },
+  {
+    methods: ['POST'],
     publicPattern: /^\/identity\/auth\/(register|verify-email|resend-verification|login|refresh|validate|logout|forgot-password|reset-password)\/?$/,
     service: 'identity',
     rewrite: stripIdentity,
@@ -211,5 +235,5 @@ export function isMediaRead(method: string, path: string): boolean {
 function isAnonymous(method: string, path: string): boolean {
   if (isMediaRead(method, path)) return true;
   if (method === 'GET' && /^\/identity\/auth\/verify-email\/?$/.test(path)) return true;
-  return method === 'POST' && /^\/identity\/auth\/(register|verify-email|resend-verification|login|admin\/login|refresh|forgot-password|reset-password)\/?$/.test(path);
+  return method === 'POST' && /^\/identity\/auth\/(register|verify-email|resend-verification|login|admin\/login|admin\/first-password|refresh|forgot-password|reset-password)\/?$/.test(path);
 }

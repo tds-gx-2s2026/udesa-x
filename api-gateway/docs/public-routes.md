@@ -15,6 +15,7 @@ Las rutas de producto requieren el prefijo `/api/`, sensible a mayúsculas. Los 
 | POST | `/api/identity/auth/resend-verification` | `/auth/resend-verification` |
 | POST | `/api/identity/auth/login` | `/auth/login` |
 | POST | `/api/identity/auth/admin/login` | `/auth/admin/login` |
+| POST | `/api/identity/auth/admin/first-password` | `/auth/admin/first-password` |
 | POST | `/api/identity/auth/refresh` | `/auth/refresh` |
 | POST | `/api/identity/auth/validate` | `/auth/validate` |
 | POST | `/api/identity/auth/logout` | `/auth/logout` |
@@ -27,6 +28,10 @@ Las rutas de producto requieren el prefijo `/api/`, sensible a mayúsculas. Los 
 | PUT, DELETE | `/api/identity/users/me/avatar` | `/users/me/avatar` |
 | PUT, DELETE | `/api/identity/users/me/header` | `/users/me/header` |
 | GET | `/api/identity/media/**` | `/media/**` |
+| GET, POST | `/api/identity/admin/admins` | `/admin/admins` |
+| POST | `/api/identity/admin/admins/:uuid/temporary-password` | `/admin/admins/:uuid/temporary-password` |
+
+Las rutas `/api/identity/admin/admins/**` (#50) solo admiten el rol `SUPERADMIN`, leído del estado de sesión actual; con otro rol el Gateway responde `403` antes de llegar a Identity, que igual vuelve a validar al actor. `first-password` es anónima, como el login administrativo: es el cambio obligatorio de la contraseña temporal y todavía no hay sesión. El resto de `/api/identity/admin/**` sigue sin publicarse.
 
 ## Post
 
