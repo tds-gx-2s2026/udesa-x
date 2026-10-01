@@ -5,11 +5,13 @@ on:
     paths:
       - 'api-gateway/**'
       - '.github/workflows/api-gateway-ci.yml'
+      - '.github/scripts/coverage-badge*.sh'
   push:
     branches: [main]
     paths:
       - 'api-gateway/**'
       - '.github/workflows/api-gateway-ci.yml'
+      - '.github/scripts/coverage-badge*.sh'
 
 permissions:
   contents: read
@@ -34,6 +36,42 @@ jobs:
       - run: npm run lint
       - run: npm run build
       - run: npm run test:coverage
+      # El badge sale de una sola pata de la matriz: el código medido es el mismo.
+      - name: Upload coverage summary for the badge
+        if: matrix.node-version == 24
+        uses: actions/upload-artifact@v4
+        with:
+          name: coverage-summary
+          path: api-gateway/coverage/coverage-summary.json
+      - name: Test the badge script
+        if: matrix.node-version == 24
+        working-directory: .
+        run: .github/scripts/coverage-badge.test.sh
+
+  # Publica en la rama `badges` el porcentaje de lines que acaba de pasar el
+  # umbral de Vitest (udesa-x#220). Solo corre en push a main, así los PRs no
+  # tocan el badge, y es el único job con permiso de escritura.
+  coverage-badge:
+    needs: quality
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    concurrency:
+      group: coverage-badge
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/download-artifact@v4
+        with:
+          name: coverage-summary
+          path: ${{ runner.temp }}/coverage
+      - name: Publish the badge to the badges branch
+        run: |
+          pct=$(jq -e '.total.lines.pct' "$RUNNER_TEMP/coverage/coverage-summary.json")
+          .github/scripts/coverage-badge.sh publish "$pct"
 
   docker:
     runs-on: ubuntu-latest

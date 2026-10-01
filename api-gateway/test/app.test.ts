@@ -18,6 +18,7 @@ const config: GatewayConfig = {
   corsOrigins: ['https://mobile.example'],
   rateLimitWindowMs: 60_000,
   rateLimitMax: 100,
+  mediaRateLimitMax: 1000,
   upstreamTimeoutMs: 100,
 };
 
@@ -90,6 +91,19 @@ describe('gateway app', () => {
       const follow = await request(app).delete('/api/social/follows/550e8400-e29b-41d4-a716-446655440000');
       expect(follow.status).toBe(200);
       expect(follow.body).toMatchObject({ method: 'DELETE', url: '/follows/550e8400-e29b-41d4-a716-446655440000' });
+      const blocks = await request(app).get('/api/social/blocks?cursor=eyJpZCI6MX0%3D').set('Authorization', 'Bearer test-token');
+      expect(blocks.status).toBe(200);
+      expect(blocks.body).toMatchObject({ method: 'GET', url: '/blocks?cursor=eyJpZCI6MX0%3D', authorization: 'Bearer test-token' });
+      for (const method of ['post', 'delete'] as const) {
+        const block = await request(app)[method]('/api/social/blocks/550e8400-e29b-41d4-a716-446655440000');
+        expect(block.status).toBe(200);
+        expect(block.body).toMatchObject({ method: method.toUpperCase(), url: '/blocks/550e8400-e29b-41d4-a716-446655440000' });
+      }
+      for (const list of ['followers', 'following']) {
+        const connections = await request(app).get(`/api/social/profiles/550e8400-e29b-41d4-a716-446655440000/${list}?cursor=abc`);
+        expect(connections.status).toBe(200);
+        expect(connections.body.url).toBe(`/profiles/550e8400-e29b-41d4-a716-446655440000/${list}?cursor=abc`);
+      }
       for (const path of ['/api/identity/media/avatar.png', '/api/posts/media/image.png']) {
         const media = await request(app).get(path);
         expect(media.status).toBe(200);
@@ -294,5 +308,22 @@ describe('gateway app', () => {
     expect((await request(app).get('/api/posts/feed')).status).toBe(429);
     expect((await request(app).get('/api/health')).status).toBe(200);
     expect((await request(app).get('/api/health')).status).toBe(200);
+  });
+
+  it('gives media reads their own quota separate from the API quota', async () => {
+    const app = createApp({ ...config, rateLimitMax: 1, mediaRateLimitMax: 2 }, { proxies: fakeProxies() });
+    expect((await request(app).get('/api/identity/media/avatars/a.jpg')).status).toBe(200);
+    expect((await request(app).get('/api/posts/media/b.jpg')).status).toBe(200);
+    expect((await request(app).get('/api/posts/feed')).status).toBe(200);
+    expect((await request(app).get('/api/posts/media/c.jpg')).status).toBe(429);
+    expect((await request(app).get('/api/posts/feed')).status).toBe(429);
+  });
+
+  it('keeps media uploads and non-media reads on the API quota', async () => {
+    const app = createApp({ ...config, rateLimitMax: 1, mediaRateLimitMax: 100 }, { proxies: fakeProxies() });
+    expect((await request(app).get('/api/posts/media/a.jpg')).status).toBe(200);
+    expect((await request(app).put('/api/identity/users/me/avatar')).status).toBe(200);
+    expect((await request(app).get('/api/posts/media/b.jpg')).status).toBe(200);
+    expect((await request(app).put('/api/identity/users/me/avatar')).status).toBe(429);
   });
 });

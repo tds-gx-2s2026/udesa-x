@@ -1,0 +1,105 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: api-gateway
+  namespace: tds-group-2
+  labels:
+    app: api-gateway
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app: api-gateway
+  template:
+    metadata:
+      labels:
+        app: api-gateway
+    spec:
+      containers:
+        - name: api-gateway
+          image: 172786533418.dkr.ecr.us-east-2.amazonaws.com/tds-group-2/api-gateway:latest
+          imagePullPolicy: Always
+          ports:
+            - containerPort: 8088
+              name: http
+          env:
+            - name: JWT_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: api-gateway-secret
+                  key: jwt-secret
+            - name: INTERNAL_API_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: api-gateway-secret
+                  key: internal-api-key
+            - name: IDENTITY_STATE_TIMEOUT_MS
+              valueFrom:
+                configMapKeyRef:
+                  name: api-gateway-config
+                  key: identity-state-timeout-ms
+            - name: PORT
+              value: "8088"
+            - name: IDENTITY_SERVICE_URL
+              valueFrom:
+                configMapKeyRef:
+                  name: api-gateway-config
+                  key: identity-service-url
+            - name: POST_SERVICE_URL
+              valueFrom:
+                configMapKeyRef:
+                  name: api-gateway-config
+                  key: post-service-url
+            - name: SOCIAL_SERVICE_URL
+              valueFrom:
+                configMapKeyRef:
+                  name: api-gateway-config
+                  key: social-service-url
+            - name: CORS_ORIGINS
+              valueFrom:
+                configMapKeyRef:
+                  name: api-gateway-config
+                  key: cors-origins
+            - name: RATE_LIMIT_WINDOW_MS
+              valueFrom:
+                configMapKeyRef:
+                  name: api-gateway-config
+                  key: rate-limit-window-ms
+            - name: RATE_LIMIT_MAX
+              valueFrom:
+                configMapKeyRef:
+                  name: api-gateway-config
+                  key: rate-limit-max
+            - name: UPSTREAM_TIMEOUT_MS
+              valueFrom:
+                configMapKeyRef:
+                  name: api-gateway-config
+                  key: upstream-timeout-ms
+            - name: TRUST_PROXY_HOPS
+              valueFrom:
+                configMapKeyRef:
+                  name: api-gateway-config
+                  key: trust-proxy-hops
+          livenessProbe:
+            httpGet:
+              path: /api/health
+              port: 8088
+            initialDelaySeconds: 15
+            periodSeconds: 10
+            failureThreshold: 3
+          readinessProbe:
+            httpGet:
+              path: /api/health
+              port: 8088
+            initialDelaySeconds: 5
+            periodSeconds: 5
+            failureThreshold: 3
+          resources:
+            requests:
+              cpu: "100m"
+              memory: "128Mi"
+            limits:
+              cpu: "500m"
+              memory: "512Mi"

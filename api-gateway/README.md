@@ -57,14 +57,15 @@ El compose usa `host.docker.internal` para alcanzar esos procesos sin acoplar su
 | `CORS_ORIGINS` | vacío | Lista CSV de orígenes web permitidos. Las apps nativas no dependen de CORS. |
 | `RATE_LIMIT_WINDOW_MS` | `900000` | Ventana del límite global. |
 | `RATE_LIMIT_MAX` | `100` | Solicitudes máximas por IP y ventana. |
+| `MEDIA_RATE_LIMIT_MAX` | `1000` | Cuota separada, por IP y ventana, para `GET` de media (`/api/identity/media/**`, `/api/posts/media/*`). |
 | `UPSTREAM_TIMEOUT_MS` | `30000` | Timeout de inactividad de sockets del proxy; no es un plazo total ni garantiza que una escritura fallida no se haya persistido. |
 | `TRUST_PROXY_HOPS` | `0` | Cantidad de proxies confiables entre cliente y Gateway; 0 para acceso directo. |
 
-El despliegue cloud, las réplicas y un eventual load balancer quedan fuera de este bootstrap y se resolverán con el trabajo de deployment.
+El Gateway se despliega en EKS (`tds-group-2`) con los manifiestos de [`api-gateway/k8s/`](k8s/); el Ingress que lo expone bajo `/api` vive en [`k8s/`](../k8s/).
 
-Con un único balanceador, configurar `TRUST_PROXY_HOPS=1` y permitir acceso al Gateway únicamente desde ese balanceador. Todas las rutas de acceso deben tener la misma cantidad de saltos; el balanceador debe administrar `X-Forwarded-For`. El Gateway usa esa IP para la cuota antes de eliminar los headers de forwarding al enviar al backend.
+En el cluster el tráfico llega por CloudFront y después por el ALB (dos proxies), así que el deploy usa `TRUST_PROXY_HOPS=2` y el Gateway solo es accesible a través de esa cadena. Todas las rutas de acceso deben tener la misma cantidad de saltos; el balanceador debe administrar `X-Forwarded-For`. El Gateway usa esa IP para la cuota antes de eliminar los headers de forwarding al enviar al backend.
 
-Los preflights CORS y OPTIONS inválidos consumen cuota. `GET /api/health` y `OPTIONS /api/health` quedan exentos.
+Los preflights CORS y OPTIONS inválidos consumen cuota. `GET /api/health` y `OPTIONS /api/health` quedan exentos. Las lecturas de media usan su propia cuota (`MEDIA_RATE_LIMIT_MAX`): una página del feed carga muchas imágenes y, con la cuota general, agotaría el límite de la API para todos los clientes detrás de la misma IP. Las subidas de media siguen en la cuota general.
 
 **Integración de media pendiente antes de mergear:** los backends deben emitir URLs públicas con los prefijos documentados en [el contrato](docs/public-routes.md#urls-de-media). Las URLs actuales `/media/...` todavía dan 404 al resolverlas contra el Gateway.
 

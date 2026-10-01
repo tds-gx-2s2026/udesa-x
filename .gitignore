@@ -3,3 +3,8 @@ node_modules/
 dist/
 coverage/
 .env
+
+# Secret de Kubernetes renderizado por el pipeline desde
+# k8s/secret.template.yaml. Tiene credenciales reales: NUNCA se commitea.
+k8s/secret.yaml
+api-gateway/k8s/secret.yaml

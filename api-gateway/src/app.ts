@@ -4,7 +4,7 @@ import express, { type NextFunction, type Request, type Response } from 'express
 import { rateLimit } from 'express-rate-limit';
 import { createProxyMiddleware, type RequestHandler } from 'http-proxy-middleware';
 import type { GatewayConfig } from './config.js';
-import { matchPublicRoute, type ServiceName } from './routes.js';
+import { isMediaRead, matchPublicRoute, type ServiceName } from './routes.js';
 
 const CLIENT_CONTROLLED_HEADERS = [
   // CORS terminates at the gateway; upstream calls are server-to-server.
@@ -37,13 +37,26 @@ export function createApp(config: GatewayConfig, dependencies: AppDependencies =
   // service paths after Express removes /api.
   const router = express.Router({ caseSensitive: true });
 
+  // Media reads get a separate, larger quota: one feed page loads many images,
+  // which would otherwise exhaust the API quota shared by the same client IP.
+  const mediaRead = (request: Request) => isMediaRead(request.method, request.path);
   router.use(
     rateLimit({
       windowMs: config.rateLimitWindowMs,
       limit: config.rateLimitMax,
       standardHeaders: 'draft-8',
       legacyHeaders: false,
-      skip: (request) => request.path === '/health' && ['GET', 'HEAD', 'OPTIONS'].includes(request.method),
+      skip: (request) =>
+        mediaRead(request) || (request.path === '/health' && ['GET', 'HEAD', 'OPTIONS'].includes(request.method)),
+    }),
+  );
+  router.use(
+    rateLimit({
+      windowMs: config.rateLimitWindowMs,
+      limit: config.mediaRateLimitMax,
+      standardHeaders: 'draft-8',
+      legacyHeaders: false,
+      skip: (request) => !mediaRead(request),
     }),
   );
 

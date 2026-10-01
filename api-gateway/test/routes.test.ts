@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { matchPublicRoute, PUBLIC_ROUTES } from '../src/routes.js';
+import { isMediaRead, matchPublicRoute, PUBLIC_ROUTES } from '../src/routes.js';
 
 describe('public route allowlist', () => {
   it.each([
@@ -23,6 +23,11 @@ describe('public route allowlist', () => {
     ['GET', '/identity/admin/users/lookup', 'identity', '/admin/users/lookup'],
     ['POST', '/identity/admin/users/550e8400-e29b-41d4-a716-446655440000/suspend', 'identity', '/admin/users/550e8400-e29b-41d4-a716-446655440000/suspend'],
     ['POST', '/identity/admin/users/550e8400-e29b-41d4-a716-446655440000/reactivate', 'identity', '/admin/users/550e8400-e29b-41d4-a716-446655440000/reactivate'],
+    ['GET', '/social/blocks', 'social', '/blocks'],
+    ['POST', '/social/blocks/550e8400-e29b-41d4-a716-446655440000', 'social', '/blocks/550e8400-e29b-41d4-a716-446655440000'],
+    ['DELETE', '/social/blocks/550E8400-E29B-41D4-A716-446655440000', 'social', '/blocks/550E8400-E29B-41D4-A716-446655440000'],
+    ['GET', '/social/profiles/550e8400-e29b-41d4-a716-446655440000/followers', 'social', '/profiles/550e8400-e29b-41d4-a716-446655440000/followers'],
+    ['GET', '/social/profiles/550e8400-e29b-41d4-a716-446655440000/following', 'social', '/profiles/550e8400-e29b-41d4-a716-446655440000/following'],
   ])('maps %s %s', (method, path, service, upstreamPath) => {
     expect(matchPublicRoute(method, path)).toMatchObject({ service, upstreamPath });
   });
@@ -44,6 +49,19 @@ describe('public route allowlist', () => {
     ['DELETE', '/posts/feed'],
     ['POST', '/identity/users/search'],
     ['GET', '/social/profiles/550e8400-e29b-41d4-a716-446655440000/social'],
+    ['POST', '/social/blocks'],
+    ['DELETE', '/social/blocks'],
+    ['GET', '/social/blocks/550e8400-e29b-41d4-a716-446655440000'],
+    ['PUT', '/social/blocks/550e8400-e29b-41d4-a716-446655440000'],
+    ['POST', '/social/blocks/not-a-uuid'],
+    ['POST', '/social/blocks/----'],
+    ['DELETE', '/social/blocks/550e8400e29b41d4a716446655440000'],
+    ['POST', '/social/blocks/550e8400-e29b-41d4-a716-446655440000/extra'],
+    ['GET', '/social/blocks/internal'],
+    ['POST', '/social/profiles/550e8400-e29b-41d4-a716-446655440000/followers'],
+    ['GET', '/social/profiles/not-a-uuid/followers'],
+    ['GET', '/social/profiles/550e8400-e29b-41d4-a716-446655440000/blocked'],
+    ['GET', '/social/internal/users/550e8400-e29b-41d4-a716-446655440000/blocked-ids'],
     ['GET', '/anything-else'],
     ['GET', '/identity/admin/users'],
     ['POST', '/identity/admin/users/lookup'],
@@ -80,5 +98,17 @@ describe('public route allowlist', () => {
     const match = matchPublicRoute(method, path);
     expect(match?.anonymous).toBe(false);
     expect(match?.roles).toEqual(['MODERATOR', 'SUPERADMIN']);
+  });
+
+  it.each([
+    ['GET', '/identity/media/avatars/a.jpg', true],
+    ['GET', '/posts/media/a.jpg', true],
+    ['get', '/posts/media/a.jpg', true],
+    ['PUT', '/identity/media/avatars/a.jpg', false],
+    ['GET', '/posts/media/a/b.jpg', false],
+    ['GET', '/identity/users/me/avatar', false],
+    ['GET', '/posts/feed', false],
+  ])('classifies %s %s as media read: %s', (method, path, expected) => {
+    expect(isMediaRead(method, path)).toBe(expected);
   });
 });
