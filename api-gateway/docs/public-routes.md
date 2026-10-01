@@ -27,7 +27,12 @@ Las rutas de producto requieren el prefijo `/api/`, sensible a mayúsculas. Los 
 | PUT, DELETE | `/api/identity/users/me/avatar` | `/users/me/avatar` |
 | PUT, DELETE | `/api/identity/users/me/header` | `/users/me/header` |
 | GET | `/api/identity/media/**` | `/media/**` |
+| GET | `/api/identity/admin/users/lookup` | `/admin/users/lookup` |
+| POST | `/api/identity/admin/users/:id/suspend` | `/admin/users/:id/suspend` |
+| POST | `/api/identity/admin/users/:id/reactivate` | `/admin/users/:id/reactivate` |
 | GET | `/api/identity/admin/users/export` | `/admin/users/export` |
+
+Las rutas de bloqueo (`lookup`, `suspend`, `reactivate`) quedan restringidas a `MODERATOR` y `SUPERADMIN`, según el rol actual que devuelve `session-state`. Un `USER` recibe `403` sin que el request llegue a Identity. `:id` tiene que ser un UUID. Las reglas de quién puede suspender a quién las aplica Identity (#162).
 
 `/api/identity/admin/users/export` es exclusiva de `SUPERADMIN`, según el rol actual que devuelve `session-state` (#169). Un `USER` o `MODERATOR` recibe `403` sin que el request llegue a Identity, que igual vuelve a exigir el rol.
 
