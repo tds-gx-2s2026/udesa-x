@@ -47,6 +47,15 @@ export const PUBLIC_ROUTES: readonly PublicRoute[] = [
     description: 'Search users',
   },
   {
+    // #169: exportacion CSV de usuarios, exclusiva de SUPERADMIN (CA.2 de #57).
+    roles: ['SUPERADMIN'],
+    methods: ['GET'],
+    publicPattern: /^\/identity\/admin\/users\/export\/?$/,
+    service: 'identity',
+    rewrite: stripIdentity,
+    description: 'Admin users CSV export',
+  },
+  {
     methods: ['GET', 'PATCH', 'DELETE'],
     publicPattern: /^\/identity\/users\/me\/?$/,
     service: 'identity',

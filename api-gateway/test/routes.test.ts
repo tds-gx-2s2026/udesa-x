@@ -25,6 +25,7 @@ describe('public route allowlist', () => {
     ['DELETE', '/social/blocks/550E8400-E29B-41D4-A716-446655440000', 'social', '/blocks/550E8400-E29B-41D4-A716-446655440000'],
     ['GET', '/social/profiles/550e8400-e29b-41d4-a716-446655440000/followers', 'social', '/profiles/550e8400-e29b-41d4-a716-446655440000/followers'],
     ['GET', '/social/profiles/550e8400-e29b-41d4-a716-446655440000/following', 'social', '/profiles/550e8400-e29b-41d4-a716-446655440000/following'],
+    ['GET', '/identity/admin/users/export', 'identity', '/admin/users/export'],
   ])('maps %s %s', (method, path, service, upstreamPath) => {
     expect(matchPublicRoute(method, path)).toMatchObject({ service, upstreamPath });
   });
@@ -60,6 +61,9 @@ describe('public route allowlist', () => {
     ['GET', '/social/profiles/550e8400-e29b-41d4-a716-446655440000/blocked'],
     ['GET', '/social/internal/users/550e8400-e29b-41d4-a716-446655440000/blocked-ids'],
     ['GET', '/anything-else'],
+    ['POST', '/identity/admin/users/export'],
+    ['GET', '/identity/admin/users/export/all'],
+    ['GET', '/identity/admin/users/EXPORT'],
   ])('rejects non-allowlisted %s %s', (method, path) => {
     expect(matchPublicRoute(method, path)).toBeNull();
   });
@@ -91,5 +95,11 @@ describe('public route allowlist', () => {
     ['GET', '/posts/feed', false],
   ])('classifies %s %s as media read: %s', (method, path, expected) => {
     expect(isMediaRead(method, path)).toBe(expected);
+  });
+
+  it('restricts the user export to SUPERADMIN (#169)', () => {
+    const match = matchPublicRoute('GET', '/identity/admin/users/export');
+    expect(match?.anonymous).toBe(false);
+    expect(match?.roles).toEqual(['SUPERADMIN']);
   });
 });
