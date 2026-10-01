@@ -5,6 +5,10 @@ describe('public route allowlist', () => {
   it.each([
     ['POST', '/identity/auth/login', 'identity', '/auth/login'],
     ['POST', '/identity/auth/admin/login', 'identity', '/auth/admin/login'],
+    ['POST', '/identity/auth/admin/first-password', 'identity', '/auth/admin/first-password'],
+    ['GET', '/identity/admin/admins', 'identity', '/admin/admins'],
+    ['POST', '/identity/admin/admins', 'identity', '/admin/admins'],
+    ['POST', '/identity/admin/admins/550e8400-e29b-41d4-a716-446655440000/temporary-password', 'identity', '/admin/admins/550e8400-e29b-41d4-a716-446655440000/temporary-password'],
     ['GET', '/identity/auth/verify-email', 'identity', '/auth/verify-email'],
     ['PATCH', '/identity/users/me/privacy', 'identity', '/users/me/privacy'],
     ['GET', '/identity/media/default-avatar.svg', 'identity', '/media/default-avatar.svg'],
@@ -37,6 +41,11 @@ describe('public route allowlist', () => {
     ['GET', '/internal/feed-authors'],
     ['GET', '/identity/auth/admin/login'],
     ['POST', '/identity/auth/admin/anything'],
+    ['GET', '/identity/auth/admin/first-password'],
+    ['DELETE', '/identity/admin/admins'],
+    ['GET', '/identity/admin/admins/550e8400-e29b-41d4-a716-446655440000'],
+    ['GET', '/identity/admin/admins/550e8400-e29b-41d4-a716-446655440000/temporary-password'],
+    ['POST', '/identity/admin/admins/not-a-uuid/temporary-password'],
     ['POST', '/posts/internal/users/550e8400-e29b-41d4-a716-446655440000/deleted'],
     ['POST', '/social/internal/users/550e8400-e29b-41d4-a716-446655440000/deleted'],
     ['POST', '/identity/internal/users/profiles'],
@@ -88,6 +97,15 @@ describe('public route allowlist', () => {
     '/posts/media/..',
   ])('rejects normalization bypass %s', (path) => {
     expect(matchPublicRoute('GET', path)).toBeNull();
+  });
+
+  it('restricts administrator management to SUPERADMIN and keeps the password change anonymous', () => {
+    const id = '550e8400-e29b-41d4-a716-446655440000';
+    expect(matchPublicRoute('POST', '/identity/admin/admins')).toMatchObject({ anonymous: false, roles: ['SUPERADMIN'] });
+    expect(matchPublicRoute('GET', '/identity/admin/admins')).toMatchObject({ anonymous: false, roles: ['SUPERADMIN'] });
+    expect(matchPublicRoute('POST', `/identity/admin/admins/${id}/temporary-password`))
+      .toMatchObject({ anonymous: false, roles: ['SUPERADMIN'] });
+    expect(matchPublicRoute('POST', '/identity/auth/admin/first-password')).toMatchObject({ anonymous: true });
   });
 
   it('documents every rule with at least one method', () => {
