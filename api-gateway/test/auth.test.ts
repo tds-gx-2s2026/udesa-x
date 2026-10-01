@@ -71,12 +71,39 @@ describe('JWT and session boundary', () => {
     expect((await request(app).post('/api/posts').set('Authorization',`Bearer ${await token()}`).send('body')).status).toBe(503);
     expect(state.writes).toBe(0);
   });
+  it('user export returns 403 for USER and MODERATOR without proxying and passes for SUPERADMIN (#169)', async () => {
+    const {app,state} = await setup(); const jwt = await token();
+    const exportCsv = () => request(app).get('/api/identity/admin/users/export?q=ana&status=ACTIVE').set('Authorization',`Bearer ${jwt}`);
+    for (const role of ['USER','MODERATOR']) {
+      state.body={active:true,sub,sid,role};
+      expect((await exportCsv()).status).toBe(403);
+    }
+    expect(state.writes).toBe(0);
+    state.body={active:true,sub,sid,role:'SUPERADMIN'};
+    expect((await exportCsv()).status).toBe(200);
+    expect(state.writes).toBe(1);
+  });
   it('checks the current role, not the JWT role, for restricted policies', async () => {
     const {config,state} = await setup(); const authenticate=createAuthenticator(config);
     const route={...matchPublicRoute('GET','/posts/feed')!,roles:['SUPERADMIN'] as const};
     await expect(authenticate(`Bearer ${await token({...claims(),role:'SUPERADMIN'})}`,route)).rejects.toMatchObject({status:403});
     state.body={active:true,sub,sid,role:'SUPERADMIN'};
     await expect(authenticate(`Bearer ${await token()}`,route)).resolves.toBeUndefined();
+  });
+  it('admin block routes return 403 for USER without proxying and pass for MODERATOR and SUPERADMIN', async () => {
+    const {app,state} = await setup(); const jwt = await token();
+    const suspend = () => request(app).post(`/api/identity/admin/users/${sub}/suspend`).set('Authorization',`Bearer ${jwt}`).send({reason:'Spam'});
+    expect((await suspend()).status).toBe(403);
+    expect((await request(app).get('/api/identity/admin/users/lookup?q=@ana').set('Authorization',`Bearer ${jwt}`)).status).toBe(403);
+    expect(state.writes).toBe(0);
+    for (const role of ['MODERATOR','SUPERADMIN']) {
+      state.body={active:true,sub,sid,role};
+      expect((await suspend()).status).toBe(200);
+    }
+    expect(state.writes).toBe(2);
+    state.body={active:false};
+    expect((await suspend()).status).toBe(401);
+    expect(state.writes).toBe(2);
   });
   it('allows login, media and valid preflight without state lookup; blocks internal and unknown routes', async () => {
     const {app,state}=await setup();
