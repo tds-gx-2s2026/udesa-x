@@ -17,6 +17,8 @@ Identity ya marcaba la cuenta como eliminada, pero no avisaba a nadie. La cuenta
 - Cada 60 segundos, un proceso busca los avisos que quedaron pendientes y los vuelve a mandar. A eso le decimos reconciliación. El intervalo es configurable.
 - Social borra los follows en las dos direcciones y conserva los bloqueos. Post saca los posts del usuario del feed y, en los hilos, muestra al autor como `[Usuario eliminado]`.
 
+Es consistencia eventual: identity confirma la baja enseguida, y social y post quedan al día cuando reciben el aviso.
+
 ## Alternativas descartadas
 
 - Revertir la baja en identity si falla el aviso a otro servicio.

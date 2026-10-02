@@ -6,27 +6,21 @@
 
 ## Contexto
 
-Al principio, la app mobile y el backoffice llamaban directo a cada servicio.
+En la Clase 5 el API Gateway quedó como pieza obligatoria. El primero que armamos era un proxy: reenviaba a cada servicio por prefijo y le pasaba el token, pero no lo validaba ([#188](https://github.com/tds-gx-2s2026/udesa-x/issues/188)). Mientras tanto, la app mobile y el backoffice seguían llamando directo a los servicios.
 
-En la Clase 6 se pidió un API Gateway como único punto de entrada, con todo bajo `/api/*` y validación real del JWT.
+Después de la Clase 6 y la reunión con el tutor se sumaron tres requisitos: todo bajo `/api/*`, el Gateway como única entrada y validación real del JWT ([#202](https://github.com/tds-gx-2s2026/udesa-x/issues/202)).
 
-El problema era que un JWT sigue valiendo hasta que vence. Un usuario bloqueado por un administrador, o que cambió su contraseña, podía seguir operando hasta 15 minutos.
+El problema de fondo era que un JWT sigue valiendo hasta que vence. Un usuario bloqueado por un administrador, o que cambió su contraseña, podía seguir operando hasta 15 minutos.
 
 ## Decisión
 
-- Desde internet solo se llega al Gateway. El Ingress publica únicamente `/api`, y el Gateway reparte por prefijo:
-  - `/api/identity` va a identity;
-  - `/api/posts` y `/api/profiles` van a post;
-  - `/api/social` va a social.
-- El Gateway solo deja pasar las rutas que figuran en `routes.ts`, donde también se define cuáles son anónimas y qué roles exige cada una. Las rutas `/internal/**` no están ahí.
-- En las rutas que requieren sesión, el Gateway verifica la firma del JWT con la misma clave que usa identity. Después le pregunta a identity, sin caché, si la sesión sigue activa (`POST /internal/auth/session-state`).
-- Las respuestas según el caso:
-  - si identity no responde, el Gateway contesta 503: ante la duda rechaza el request, no lo deja pasar;
-  - si la sesión no está activa, 401;
-  - si el rol no alcanza para la ruta, 403.
+- Desde internet solo se llega al Gateway. El Ingress publica únicamente `/api`, y el Gateway reparte por prefijo a identity, post o social.
+- El Gateway solo deja pasar las rutas que tiene declaradas, con su método y el rol que exige cada una. Lo que no está declarado no existe, y las rutas `/internal/**` no están.
+- En las rutas que requieren sesión, el Gateway verifica la firma del JWT con la misma clave que usa identity. Después le pregunta a identity, sin caché, si la sesión sigue activa.
+- Si identity no responde, contesta 503: ante la duda rechaza el request. Si la sesión no está activa, 401. Si el rol no alcanza, 403.
+- Además aplica rate limiting por IP, con una cuota aparte para las imágenes. También maneja CORS para el backoffice, pone timeouts hacia cada servicio y borra los headers que un cliente podría falsificar, como la API key interna.
+- No balancea carga ni cachea respuestas. El balanceo lo hacen el ALB y los Services de Kubernetes.
 - Cada servicio vuelve a validar el token y aplica sus propias reglas de permisos. El Gateway no reemplaza esa validación.
-
-El código está en `api-gateway/src/auth.ts` y `api-gateway/src/routes.ts`.
 
 ## Alternativas descartadas
 
