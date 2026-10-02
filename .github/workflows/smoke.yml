@@ -1,0 +1,91 @@
+name: Smoke tests
+
+# Gate post-deploy
+# - Al final de cada deploy: job que llama a este workflow con `secrets: inherit`.
+# - A mano: Actions → Smoke tests → Run workflow (con URL configurable).
+# - Programado: una vez por día, para detectar un entorno roto sin deploys de por medio.
+on:
+  workflow_call:
+    inputs:
+      component:
+        description: 'Componente que se acaba de desplegar (solo para el reporte).'
+        type: string
+        default: ''
+      sha:
+        description: 'SHA que se acaba de desplegar (solo para el reporte).'
+        type: string
+        default: ''
+  workflow_dispatch:
+    inputs:
+      base_url:
+        description: 'URL del entorno a verificar.'
+        required: false
+        default: 'https://tds-group-2.tds-linar.udesa.edu.ar'
+  schedule:
+    - cron: '0 12 * * *' # 9:00 en Argentina
+
+permissions:
+  id-token: write # OIDC: leer las versiones desplegadas en EKS
+  contents: read
+
+jobs:
+  smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      NAMESPACE: tds-group-2
+      SMOKE_BASE_URL: ${{ inputs.base_url || 'https://tds-group-2.tds-linar.udesa.edu.ar' }}
+      SMOKE_RUN_ID: ${{ github.run_id }}-${{ github.run_attempt }}
+      SMOKE_TRIGGER: >-
+        ${{ github.repository }} (${{ github.event_name }})${{ inputs.component && format(' · {0} {1}', inputs.component, inputs.sha) || '' }}
+    steps:
+      # El SHA de cada componente va al reporte. Si no se puede leer (por ejemplo, fuera de
+      # main el rol de AWS no se puede asumir), el reporte lo indica pero el gate no falla.
+      - name: Configurar credenciales de AWS (OIDC)
+        id: aws
+        continue-on-error: true
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ secrets.AWS_ROLE_ARN }}
+          role-session-name: gha-tds-group-2-smoke
+          aws-region: ${{ secrets.AWS_REGION }}
+
+      - name: Instalar kubectl
+        if: steps.aws.outcome == 'success'
+        continue-on-error: true
+        uses: azure/setup-kubectl@v4
+
+      - name: Leer versiones desplegadas
+        id: versions
+        if: steps.aws.outcome == 'success'
+        continue-on-error: true
+        run: |
+          aws eks update-kubeconfig --region "${{ secrets.AWS_REGION }}" --name "${{ secrets.EKS_CLUSTER_NAME }}" > /dev/null
+          # Fuente: la etiqueta app.kubernetes.io/version que ponen los pipelines. Si un
+          # Deployment no la tiene, el tag de su imagen (los pipelines despliegan :<sha>).
+          VERSIONS=$(kubectl get deploy -n "$NAMESPACE" \
+            -o jsonpath='{range .items[*]}{.metadata.name}|{.metadata.labels.app\.kubernetes\.io/version}|{.spec.template.spec.containers[0].image}{"\n"}{end}' \
+            | awk -F'|' '{ v = $2; if (v == "") { n = split($3, parts, ":"); v = parts[n] } print $1 "=" v }')
+          printf 'SMOKE_VERSIONS<<EOF\n%s\nEOF\n' "$VERSIONS" >> "$GITHUB_ENV"
+
+      - name: Avisar si no se pudieron leer las versiones
+        if: steps.versions.outcome != 'success'
+        run: echo "::warning::No se pudieron leer las versiones desplegadas en EKS; el reporte solo tendrá la del backoffice."
+
+      # La suite es una action de udesa-x (smoke/action.yml): GitHub la descarga aunque el
+      # workflow lo haya llamado otro repositorio, sin checkout ni claves. Siempre corre la de main.
+      - name: Correr smoke tests
+        uses: tds-gx-2s2026/udesa-x/smoke@main
+        env:
+          SMOKE_REPORT_FILE: ${{ runner.temp }}/smoke-report.json
+          SMOKE_IDENTIFIER: ${{ secrets.SMOKE_IDENTIFIER }}
+          SMOKE_PASSWORD: ${{ secrets.SMOKE_PASSWORD }}
+
+      - name: Subir reporte
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: smoke-report-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/smoke-report.json
+          if-no-files-found: warn
+          retention-days: 30
