@@ -13,7 +13,8 @@
     "start": "node dist/main.js",
     "lint": "eslint .",
     "test": "vitest run",
-    "test:coverage": "vitest run --coverage"
+    "test:unit": "vitest run test/unit --coverage",
+    "test:integration": "vitest run test/integration"
   },
   "dependencies": {
     "cors": "^2.8.6",

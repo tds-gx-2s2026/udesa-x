@@ -34,9 +34,17 @@ Validación:
 ```bash
 npm run lint
 npm run build
-npm run test:coverage
+npm run test:unit         # unit tests + gate de cobertura del 85%
+npm run test:integration  # proxy real contra upstreams HTTP locales
 docker build -t udesa-x-api-gateway .
 ```
+
+Los tests están separados en dos carpetas:
+
+- `test/unit/`: rutas, configuración, la app con proxies y autenticador falsos, y `auth.ts` con `fetch` simulado. No abren conexiones a ningún upstream. El 85% de cobertura se mide sólo sobre estos tests.
+- `test/integration/`: el `http-proxy-middleware` real reenviando a servidores HTTP en `127.0.0.1` que hacen de Identity, Post y Social, y el flujo JWT + consulta de estado contra un Identity de prueba.
+
+En CI, `quality` corre lint, build y `test:unit`; el job `integration` corre `test:integration` después, como en los otros backends.
 
 Con los tres servicios ejecutándose localmente en sus puertos habituales, también puede iniciarse el Gateway mediante:
 

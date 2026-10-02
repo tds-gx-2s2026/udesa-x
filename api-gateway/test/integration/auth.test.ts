@@ -3,10 +3,10 @@ import type { AddressInfo } from 'node:net';
 import { SignJWT } from 'jose';
 import request from 'supertest';
 import { afterEach, describe, expect, it } from 'vitest';
-import { createApp } from '../src/app.js';
-import { createAuthenticator } from '../src/auth.js';
-import { loadConfig } from '../src/config.js';
-import { matchPublicRoute } from '../src/routes.js';
+import { createApp } from '../../src/app.js';
+import { createAuthenticator } from '../../src/auth.js';
+import { loadConfig } from '../../src/config.js';
+import { matchPublicRoute } from '../../src/routes.js';
 
 const sub = '550e8400-e29b-41d4-a716-446655440000';
 const sid = '550e8400-e29b-41d4-a716-446655440001';
