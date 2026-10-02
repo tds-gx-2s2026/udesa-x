@@ -30,7 +30,7 @@ El backend quedó en tres servicios. Cada uno es dueño de un dominio y de sus d
 - admin-service no se creó. Las funciones de administración están en identity-service, bajo `/api/identity/admin/...`. Ya en la propuesta, admin tenía que pedirle a identity cualquier cambio sobre una cuenta, porque identity es el dueño del estado del usuario y de sus sesiones.
 - notification-service todavía no existe. Las historias de notificaciones ([#152](https://github.com/tds-gx-2s2026/udesa-x/issues/152), [#153](https://github.com/tds-gx-2s2026/udesa-x/issues/153) y [#155](https://github.com/tds-gx-2s2026/udesa-x/issues/155)) siguen abiertas.
 - No hay RabbitMQ: los servicios se hablan por HTTP ([ADR 0004](0004-llamadas-internas-por-http-con-api-key.md)).
-- No hay Redis: el rate limiting lo hace el Gateway en memoria.
+- No hay Redis: el rate limiting del Gateway vive en memoria, y los límites de social y de identity (follows por hora, bloqueo de login) se guardan en sus propias bases.
 - No existe un repo platform-infrastructure. Lo compartido vive en `udesa-x`.
 
 ## Consecuencias

@@ -115,7 +115,7 @@ flowchart LR
 
 | Atributo | Cómo lo cubrimos | Qué falta o qué cuesta |
 |---|---|---|
-| Seguridad | Una sola entrada pública. El Gateway valida token, sesión y rol, y si no puede verificar rechaza el request (503). Cada servicio vuelve a validar. Las rutas internas exigen API key. Ni el pipeline ni los pods tienen access keys de AWS (OIDC e IRSA) | El Gateway tiene la clave de firma del JWT ([ADR 0003](adr/0003-gateway-unica-entrada-y-sesion-en-cada-request.md)) |
+| Seguridad | Una sola entrada pública. El Gateway valida token, sesión y rol, y si no puede verificar rechaza el request (503). Cada servicio vuelve a validar. Las rutas internas no se publican y piden credencial: API key, o el token del usuario en la que depende de quién mira. Ni el pipeline ni los pods tienen access keys de AWS (OIDC e IRSA) | El Gateway tiene la clave de firma del JWT ([ADR 0003](adr/0003-gateway-unica-entrada-y-sesion-en-cada-request.md)) |
 | Disponibilidad | Cada Deployment tiene probes: Kubernetes reinicia un pod que no responde y no le manda tráfico hasta que está listo | Una réplica por servicio con estrategia `Recreate`: en cada deploy el servicio no responde hasta que el pod nuevo está listo. Si identity se cae, no anda nada que requiera sesión |
 | Performance | El feed se pagina por cursor y pide los perfiles de una página en un solo request. Hay un benchmark del feed ([#190](https://github.com/tds-gx-2s2026/post-service/blob/main/benchmarks/results/issue-190-mongodb-8.0.29-macos-arm64.md)) | |
 | Protección ante abuso | Rate limiting por IP en el Gateway, y como máximo 50 solicitudes de follow por hora en social | El límite del Gateway vive en memoria: alcanza con un solo pod, no con varios |
