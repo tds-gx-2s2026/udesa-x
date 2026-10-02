@@ -23,13 +23,25 @@ Requisitos de la cátedra:
 La implementación sigue la "Guía para Deployar Aplicaciones en AWS - TDS", con las
 diferencias que se justifican en cada sección.
 
+**Dónde está implementado cada parte.**
+
+| Parte | Dónde |
+|---|---|
+| Namespace, Ingress y ServiceAccount | `udesa-x/k8s/` (#212), aplicados por el tutor |
+| Manifests de cada servicio | `k8s/` de cada repo (`udesa-x/api-gateway/k8s/` para el gateway), PRs de #203 |
+| Pipelines de deploy | `.github/workflows/` de cada repo, PRs de #219 |
+| Recursos de AWS | consola de AWS (#218) |
+
+Los mecanismos descritos en §3.2 y §3.3 (imagen por SHA, etiqueta de versión, rollback sin
+migraciones) viven en los pipelines de #219. Los manifests del repositorio no cambian.
+
 ## 2. Arquitectura de despliegue
 
 | Componente | Repositorio | Destino | Persistencia |
 |---|---|---|---|
 | api-gateway | `udesa-x` (`api-gateway/`) | EKS | - |
 | identity-service | `identity-service` | EKS | PostgreSQL (Neon) |
-| post-service | `post-service` | EKS | MongoDB (Atlas) |
+| post-service | `post-service` | EKS | MongoDB (Atlas) e imágenes en S3 |
 | social-service | `social-service` | EKS | PostgreSQL (Neon) |
 | backoffice-web | `backoffice-web` | S3 + CloudFront | - |
 | mobile | `udesa-x-mobile` | fuera del alcance del CD | - |
@@ -44,8 +56,8 @@ Cliente → https://tds-group-2.tds-linar.udesa.edu.ar
 
 La cátedra provee el cluster EKS `tds-cluster` (región us-east-2), la red, el balanceador
 compartido, los certificados y la zona DNS. Cada grupo tiene permisos de solo lectura sobre
-el cluster: el namespace y el Ingress los aplica el tutor a partir de una PR revisada, y el
-resto de los recursos de Kubernetes los aplican los pipelines del grupo.
+el cluster: los recursos de `udesa-x/k8s/` los aplica el tutor a partir de una PR revisada, y
+los recursos de cada servicio los aplica su pipeline.
 
 ---
 
@@ -89,40 +101,59 @@ parámetro; se incorporará una vez verificado.
 
 ### 3.2. Versionado de imágenes por commit y rollback
 
-**Decisión.** Cada imagen se publica en ECR con un único tag, el SHA del commit, y los
-repositorios de ECR son **inmutables**. El Deployment referencia ese tag.
+**Decisión.** Cada versión se publica en ECR con el tag del SHA del commit y el cluster corre
+exactamente esa imagen. Los manifests del repositorio usan `:latest` con
+`imagePullPolicy: Always`, como la guía; el pipeline reemplaza esa imagen por `:<sha>` en una
+copia temporal del `deployment.yaml` antes de aplicarla.
 
-**Alternativa evaluada.** La guía utiliza el tag `latest`. Con ese esquema no es posible
-identificar qué commit está desplegado, y un rollback vuelve a descargar `latest`, es decir,
-la versión que falló. Tampoco es posible revertir manualmente con `kubectl`, porque el grupo
-no tiene permisos de escritura sobre el cluster.
+**Alternativas evaluadas.**
+- *Desplegar `:latest` con `rollout restart`* (la guía). No permite identificar qué commit
+  corre ni volver atrás de forma confiable: un rollback volvería a descargar `latest`. Además
+  `:latest` cambia de contenido en cada deploy.
+- *Escribir el SHA en los manifests del repositorio.* Obligaría a modificar el repositorio en
+  cada deploy. Al completarlo en una copia, los manifests quedan iguales a los de la guía.
+- *Revertir con `kubectl rollout undo`.* El grupo no tiene permisos de escritura sobre el
+  cluster; todo cambio pasa por el pipeline.
 
-**Funcionamiento.**
-- *Despliegue:* un push a `main` construye la imagen, la publica como `:<sha>`, aplica los
-  manifests con ese tag y espera `kubectl rollout status`. Si los pods no quedan listos, el
-  job falla.
-- *Rollback:* el workflow acepta una ejecución manual con el parámetro `sha`. En ese caso no
-  se construye una imagen nueva: se hace checkout de ese commit y se redespliega la imagen
-  existente en ECR.
-- *Cambio de configuración:* el pod lleva una anotación con el hash del ConfigMap y del
-  Secret, de modo que un cambio de configuración provoca el reinicio de los pods aunque la
-  imagen no cambie.
-- *Versión desplegada:* cada Deployment tiene la etiqueta `app.kubernetes.io/version` con el
-  SHA, consultable con permisos de lectura:
+**Funcionamiento.** El pipeline genera la copia del Deployment con `yq`:
+- todas las imágenes (contenedor principal e initContainers) pasan a `:<sha>`;
+- se agrega la etiqueta `app.kubernetes.io/version: <sha>` al Deployment y a los pods;
+- se agrega la anotación `checksum/config` con el hash del ConfigMap y del Secret
+  completados, de modo que un cambio de configuración reinicia el pod aunque la imagen no
+  cambie;
+- en un rollback se eliminan los initContainers (§3.3).
+
+Como cada SHA cambia la especificación del pod, Kubernetes lo recrea sin necesidad de
+`rollout restart`.
+
+- *Despliegue:* un push a `main` construye la imagen y la publica como `:<sha>`. Si esa
+  imagen ya existe en ECR (por ejemplo al re-ejecutar el mismo commit), no se reconstruye.
+- *Rollback:* el workflow acepta una ejecución manual con el parámetro `sha`. No se construye
+  una imagen nueva: se verifica que exista en ECR, se hace checkout de ese commit y se aplica
+  esa versión.
+- *Versión desplegada:* consultable con permisos de lectura y en el resumen de cada ejecución
+  del workflow:
   ```bash
   kubectl get deploy -n tds-group-2 -L app.kubernetes.io/version
   ```
-- Cada repositorio de ECR tiene una regla de ciclo de vida que conserva las últimas 15
-  imágenes.
+- Los repositorios de ECR son *mutables* (necesario mientras exista `:latest` en ECR) y
+  tienen una regla de ciclo de vida que conserva las últimas 15 imágenes. El pipeline nunca
+  vuelve a publicar un tag de SHA existente.
+
+**Disponibilidad durante el deploy.** Los Deployments tienen una réplica y estrategia
+`Recreate`: el pod anterior se elimina antes de crear el nuevo. Cada deploy implica una
+interrupción breve del servicio y, si el pod nuevo no queda listo, el servicio queda sin pods
+hasta corregir o hacer rollback (§5).
 
 ### 3.3. Migraciones de base de datos
 
-**Decisión.** Las migraciones se ejecutan dentro del cluster, inmediatamente antes de que
-arranque cada nueva versión:
-- identity: Flyway se ejecuta al iniciar la aplicación (comportamiento existente).
-- social: un *initContainer* con la misma imagen del servicio ejecuta `alembic upgrade head`.
-- post: un *initContainer* con la imagen oficial de `mongo` ejecuta los scripts de
-  `migrations/`, que son idempotentes.
+**Estado por servicio.**
+- identity: Flyway se ejecuta al iniciar la aplicación. Ignora por defecto las migraciones
+  que el código no conoce, por lo que un rollback no requiere nada adicional.
+- social: un initContainer (`migrate`) con la misma imagen del servicio ejecuta
+  `alembic upgrade head` antes de que arranque la aplicación.
+- post: los manifests actuales **no** ejecutan los scripts de `migrations/` (creación de
+  índices, incluido el de búsqueda). Queda pendiente (§6).
 
 Si una migración falla, el pod no arranca y el pipeline falla. Con una sola réplica y
 estrategia `Recreate` no hay ejecuciones concurrentes.
@@ -130,19 +161,23 @@ estrategia `Recreate` no hay ejecuciones concurrentes.
 **Alternativa evaluada.** Ejecutarlas desde GitHub Actions no es viable porque Atlas solo
 acepta direcciones IP conocidas y los runners de GitHub cambian de IP en cada ejecución.
 
+**Rollback.** Al desplegar un `sha` anterior, el pipeline elimina los initContainers de la
+copia del Deployment, de modo que no se ejecuta `alembic upgrade head` con código que no
+conoce la revisión actual de la base.
+
 **Regla de compatibilidad.** Una migración solo agrega elementos (tablas, columnas, índices).
 Las eliminaciones y los renombres se realizan en un despliegue posterior, cuando ningún código
 desplegado los utiliza. De este modo, la versión anterior del código sigue funcionando con el
-esquema nuevo y el rollback no requiere revertir la base. En un rollback los initContainers
-no ejecutan migraciones (`RUN_MIGRATIONS=false`), ya que Alembic falla si la base se encuentra
-en una revisión que el código anterior no conoce.
+esquema nuevo y el rollback no requiere revertir la base.
 
 ### 3.4. Manifests de Kubernetes y exposición
 
 **Decisión.**
 - Cada servicio mantiene su carpeta `k8s/` en su propio repositorio (`configmap.yaml`,
   `secret.template.yaml`, `deployment.yaml`, `service.yaml`), aplicada por su pipeline.
-- El namespace y el Ingress se ubican en `udesa-x/infra/k8s/` y los aplica el tutor.
+- `udesa-x/k8s/` contiene el namespace (con ResourceQuota y LimitRange), el Ingress y la
+  ServiceAccount `tds-group-2-s3-sa`. Ningún pipeline los aplica: requieren permisos de
+  administración y los aplica el tutor tras revisar la PR.
 - El pipeline del gateway se dispara solo ante cambios en `api-gateway/`.
 
 **Alternativa evaluada.** Centralizar todos los manifests en `udesa-x` acoplaría los
@@ -152,8 +187,13 @@ pipelines entre repositorios, en contra del requisito de pipelines independiente
 servicios `ClusterIP` internos a los que el gateway accede por el DNS del cluster. Exponer un
 servicio directamente permitiría eludir la lista de rutas permitidas del gateway. El Ingress
 reenvía el path completo (con `/api`), como establece `api-gateway/docs/public-routes.md`, y
-configura el health check del balanceador en `/api/health`, ya que el gateway responde 404 en
-`/`.
+configura el health check del balanceador en `/api/health`.
+
+**ServiceAccount e IRSA.** identity y post usan `tds-group-2-s3-sa`, asociada al rol de AWS
+`tds-group-2-s3-role` (con permisos sobre el bucket `tds-group-2-assets`), para guardar
+imágenes en S3 sin credenciales estáticas (#204). Si la ServiceAccount no existiera, los pods
+no se crearían; si faltara el rol, los pods arrancarían igual y solo fallaría la subida de
+imágenes.
 
 ### 3.5. Secretos y configuración
 
@@ -171,8 +211,7 @@ repositorios públicos.
 | `EKS_CLUSTER_NAME` | udesa-x, identity, post, social |
 | `INTERNAL_API_KEY` (valor compartido) | udesa-x, identity, post, social |
 | `JWT_SECRET` (valor compartido) | udesa-x, identity |
-| `DATABASE_URL`, `DB_USERNAME`, `DB_PASSWORD` | identity |
-| `MAIL_USERNAME`, `MAIL_PASSWORD` | identity |
+| `DATABASE_URL`, `DB_USERNAME`, `DB_PASSWORD`, `MAIL_PASSWORD` | identity |
 | `DATABASE_URL` | social |
 | `MONGODB_URI` | post |
 | `CLOUDFRONT_DISTRIBUTION_ID` | backoffice |
@@ -181,17 +220,17 @@ repositorios públicos.
 - Las claves compartidas se generan con `openssl rand -hex 32`.
 - En los repositorios solo existe `secret.template.yaml` con variables `${...}`. El pipeline
   lo completa con `envsubst` en el runner; el archivo resultante no se imprime ni se conserva.
-- La configuración no sensible (URLs internas, puertos, CORS) se versiona en
-  `configmap.yaml`.
+- La configuración no sensible (URLs internas, CORS, servidor de correo, bucket de media) se
+  versiona en `configmap.yaml`.
 - Para rotar un secreto se actualiza en cada repositorio de la tabla y se re-ejecuta su
-  pipeline.
+  pipeline; el cambio de hash de configuración reinicia el pod.
 
 ### 3.6. Correo transaccional
 
 **Decisión.** identity envía los correos de verificación de cuenta y de restablecimiento de
 contraseña a través de una cuenta de Gmail del equipo, por SMTP (`smtp.gmail.com:587` con
 STARTTLS). La autenticación usa una contraseña de aplicación de Google, nunca la contraseña de
-la cuenta, y se guarda como secreto.
+la cuenta.
 
 **Motivación.** En desarrollo identity usa un servidor SMTP local de prueba que no existe en el
 entorno desplegado. Como el registro envía el correo dentro de la misma operación que crea el
@@ -201,11 +240,10 @@ usuario, sin un servidor real ningún registro podría completarse.
 propio (el grupo no administra el dominio de la universidad) y servicios gratuitos con cuenta
 adicional, que no aportan ventajas a esta escala.
 
-**Configuración.** `MAIL_HOST`, `MAIL_PORT`, `MAIL_SMTP_AUTH` y `MAIL_STARTTLS` en el
-ConfigMap; `MAIL_USERNAME` y `MAIL_PASSWORD` en el Secret. `APP_BASE_URL` apunta a la URL
-pública del gateway (`/api/identity`) para que el enlace del correo funcione. El health check
-de identity no depende del servidor de correo, de modo que una falla de Gmail no deja al
-servicio fuera de servicio.
+**Configuración.** Servidor, puerto, autenticación, STARTTLS y usuario en el ConfigMap;
+`MAIL_PASSWORD` en el Secret. `APP_BASE_URL` apunta a la URL pública del gateway
+(`/api/identity`) para que el enlace del correo funcione. El indicador de correo está excluido
+del health check, de modo que una falla de Gmail no saca al pod del Service.
 
 ### 3.7. Aplicación mobile
 
@@ -217,15 +255,23 @@ a la URL pública.
 
 La verificación se organiza en tres niveles:
 
-1. **Probes de Kubernetes** por servicio: `/api/health` (gateway),
-   `/actuator/health/liveness` y `/actuator/health/readiness` (identity), `/health` en social
-   (verifica Postgres) y `/health` en post (verifica la conexión a MongoDB; incorporado para el
-   despliegue con TDD).
-2. **Pipeline:** `kubectl rollout status` con timeout hace fallar el job si los pods no
-   quedan listos. El pipeline del gateway verifica además `/api/health` en la URL pública.
-3. **Smoke tests (#186)** contra la URL pública, definidos una vez como *reusable workflow*
-   en `udesa-x` e invocados por cada pipeline al terminar su despliegue. También pueden
-   ejecutarse manualmente y de forma programada.
+1. **Probes de Kubernetes**, definidas en cada `deployment.yaml`:
+
+   | Servicio | startup | readiness | liveness |
+   |---|---|---|---|
+   | api-gateway | TCP | `/api/health` | `/api/health` |
+   | identity | TCP | `/actuator/health` | TCP |
+   | post | TCP | `/health` (verifica MongoDB) | TCP |
+   | social | TCP | `/health` (verifica PostgreSQL) | TCP |
+
+   La liveness es TCP donde el health consulta la base, para no reiniciar el pod en bucle si
+   la base externa no responde.
+2. **Pipeline:** `kubectl rollout status` con timeout hace fallar el job si el pod nuevo no
+   queda listo; en ese caso se imprimen los logs del pod (y del initContainer en social). El
+   pipeline del gateway verifica además `/api/health` en la URL pública, y el del backoffice
+   que la URL pública sirva el `version.txt` del commit.
+3. **Smoke tests (#186)** contra la URL pública. La invocación desde cada pipeline está
+   preparada y se habilita cuando se integre #186.
 
 Un fallo de los smoke tests deja el pipeline en rojo pero no revierte automáticamente, para
 evitar rollbacks por falsos positivos (por ejemplo, la latencia inicial de Neon).
@@ -240,42 +286,65 @@ Todos los recursos se crearon en us-east-2 con el prefijo `tds-group-2`:
 
 | Recurso | Configuración |
 |---|---|
-| ECR | Repositorios `tds-group-2/api-gateway`, `identity-service`, `post-service` y `social-service`, con tags inmutables, cifrado AES-256 y regla de ciclo de vida de 15 imágenes |
-| S3 | Bucket `tds-group-2-frontend`, con acceso público bloqueado; solo CloudFront puede leerlo |
-| IAM policy | `tds-group-2-deploy-policy`: push a los repositorios ECR del grupo, escritura en el bucket, invalidación de la distribución CloudFront del grupo y `eks:DescribeCluster` |
-| IAM role | `GitHubActions-tds-group-2-Deploy`, asumible por OIDC solo desde la organización de GitHub del proyecto y la rama `main`, con el permissions boundary de la cátedra |
-| EKS access entry | El rol anterior con `AmazonEKSEditPolicy` limitada al namespace `tds-group-2` |
-| CloudFront | Distribución con dos orígenes: el bucket S3 (con Origin Access Control) y el ALB compartido (HTTPS). El comportamiento `/api/*` va al ALB sin caché (`CachingDisabled`, `AllViewer`); el comportamiento por defecto va a S3 |
+| ECR | Repositorios `tds-group-2/api-gateway`, `identity-service`, `post-service` y `social-service`, mutables, cifrado AES-256 y regla de ciclo de vida de 15 imágenes |
+| S3 (frontend) | Bucket `tds-group-2-frontend`, de uso exclusivo del backoffice, con acceso público bloqueado; solo CloudFront puede leerlo. El pipeline sincroniza con `--delete`, por lo que no debe guardarse otro contenido en él |
+| S3 (media) | Bucket `tds-group-2-assets` para imágenes de identity (`identity/`) y post (`posts/`), accedido por IRSA (#204) |
+| IAM policy de deploy | `tds-group-2-deploy-policy`: push a los repositorios ECR del grupo, escritura en el bucket del frontend, invalidación de la distribución CloudFront del grupo y `eks:DescribeCluster` |
+| IAM role de deploy | `GitHubActions-tds-group-2-Deploy`, asumible por OIDC solo desde la organización de GitHub del proyecto y la rama `main`, con el permissions boundary de la cátedra |
+| IAM role de media | `tds-group-2-s3-role`, asociado a la ServiceAccount `tds-group-2-s3-sa` |
+| EKS access entry | El rol de deploy con `AmazonEKSEditPolicy` limitada al namespace `tds-group-2`. Sin este entry el pipeline se autentica en AWS pero el cluster lo rechaza (`the server has asked for the client to provide credentials`) |
+| CloudFront | Distribución con dos orígenes: el bucket del frontend (con Origin Access Control) y el ALB compartido (HTTPS). El comportamiento `/api/*` va al ALB sin caché (`CachingDisabled`, `AllViewer`); el comportamiento por defecto va a S3 |
 | CloudFront Function | `tds-group-2-spa-rewrite`, asociada solo al comportamiento por defecto, que reescribe a `/index.html` las rutas sin extensión del backoffice |
 | Route 53 | Registro A (alias) `tds-group-2.tds-linar.udesa.edu.ar` hacia la distribución, con el certificado wildcard de la cátedra |
+
+**Relación de confianza del rol de deploy.** GitHub envía el `sub` del token OIDC con los IDs
+numéricos de la organización y del repositorio
+(`repo:<org>@<id-org>/<repo>@<id-repo>:ref:refs/heads/main`). La condición del rol acepta ese
+formato y el formato sin IDs, ambos restringidos a `refs/heads/main`. Con solo
+`repo:<org>/*`, AWS rechaza la autenticación (`Not authorized to perform
+sts:AssumeRoleWithWebIdentity`).
 
 El acceso a la consola se realiza con el usuario IAM del grupo y MFA obligatorio.
 
 ### 4.2. Kubernetes (#203)
 
-`infra/k8s/namespace.yaml` define el namespace con su ResourceQuota y LimitRange (valores de
-la guía). `infra/k8s/ingress.yaml` define la regla del grupo en el ALB compartido. Ambos se
-aplican por el tutor tras revisar la PR.
+- `udesa-x/k8s/`: namespace `tds-group-2` con su ResourceQuota y LimitRange (valores de la
+  guía), Ingress del grupo en el ALB compartido y ServiceAccount `tds-group-2-s3-sa`. Aplicados
+  por el tutor.
+- `k8s/` de cada servicio: un Deployment de una réplica con estrategia `Recreate`, Service
+  `ClusterIP`, ConfigMap y plantilla del Secret. Las probes están detalladas en §3.8.
 
 ### 4.3. Pipelines (#219)
 
 Cada repositorio tiene su propio workflow de despliegue. Los servicios en EKS comparten la
-misma estructura: autenticación en AWS por OIDC, build y push de la imagen (salvo en
-rollback), completado de las plantillas, `kubectl apply`, `kubectl rollout status` y, si
-falla, impresión de los logs del pod. La invocación de los smoke tests se habilitará cuando
-exista #186.
+misma estructura:
+
+1. Autenticación en AWS por OIDC y login a ECR.
+2. Build y push de `:<sha>` si no existe (en rollback, verificación de que exista).
+3. Completado del Secret con `envsubst` y generación de la copia del Deployment con `yq`
+   (§3.2).
+4. `kubectl apply` de ConfigMap, Secret, Deployment y Service.
+5. `kubectl rollout status` con timeout; si falla, impresión de los logs.
+6. Resumen de la ejecución con la versión desplegada y si fue rollback.
 
 | Componente | Workflow | Particularidades |
 |---|---|---|
-| api-gateway | `udesa-x/.github/workflows/api-gateway-deploy.yml` | Se dispara solo ante cambios en `api-gateway/`. Estrategia `RollingUpdate` (sin estado ni migraciones). Verifica `/api/health` en la URL pública |
-| identity-service | `.github/workflows/deploy.yml` | Flyway migra al arrancar. Hasta 3 minutos de margen de arranque (JVM con límite de 512 MiB y `MaxRAMPercentage=75`) |
-| post-service | `.github/workflows/deploy.yml` | initContainer con la imagen oficial de `mongo`, obtenida del mirror público de ECR para evitar el límite de descargas de Docker Hub (la salida del cluster usa una IP compartida por todos los grupos). Los scripts de `migrations/` se envían al pod como ConfigMap |
-| social-service | `.github/workflows/deploy.yml` | Se incorporó un `Dockerfile` productivo (uvicorn, usuario sin privilegios). initContainer con la misma imagen que ejecuta `alembic upgrade head`; verificado localmente contra PostgreSQL 18 |
-| backoffice-web | `.github/workflows/deploy.yml` | Tests, build con la URL pública del gateway, `aws s3 sync` e invalidación de CloudFront. Los assets con hash se cachean de forma permanente e `index.html` sin caché. Publica `version.txt` con el commit y verifica que la URL pública lo sirva. El rollback reconstruye el commit indicado |
+| api-gateway | `udesa-x/.github/workflows/api-gateway-deploy.yml` | Se dispara solo ante cambios en `api-gateway/`. Verifica `/api/health` en la URL pública |
+| identity-service | `.github/workflows/deploy.yml` | Flyway migra al arrancar; timeout de rollout de 5 minutos por el arranque de la JVM |
+| post-service | `.github/workflows/deploy.yml` | Build del target `runtime` del Dockerfile |
+| social-service | `.github/workflows/deploy.yml` | Imprime también los logs del initContainer `migrate` |
+| backoffice-web | `.github/workflows/deploy.yml` | Tests, build con la URL pública del gateway, `aws s3 sync --delete` e invalidación de CloudFront. Los assets con hash se cachean de forma permanente e `index.html` sin caché. Publica `version.txt` con el commit y verifica que la URL pública lo sirva. El rollback reconstruye el commit indicado |
 
-**Media.** identity y post guardan las imágenes subidas en el filesystem del pod, montado como
-volumen temporal (`emptyDir`). Las imágenes se pierden al reiniciarse el pod; la persistencia
-fuera del pod corresponde a #204.
+**Primer despliegue verificado** contra la URL pública, con los cinco componentes desplegados
+por sus pipelines:
+
+| Verificación | Resultado |
+|---|---|
+| `/login` | 200, sirve el backoffice; `/version.txt` coincide con el commit desplegado |
+| `/api/health` | 200 `{"status":"ok","service":"api-gateway"}` |
+| `/api/no-existe` | 404 `{"error":"Route not exposed by API Gateway"}`, respuesta del gateway en JSON |
+| `POST /api/identity/auth/login` con credenciales inválidas | 401, respondido por identity a través del gateway |
+| `GET /api/posts/feed` sin token | 401 |
 
 ---
 
@@ -283,25 +352,25 @@ fuera del pod corresponde a #204.
 
 | Situación | Procedimiento |
 |---|---|
-| El pipeline falla en `rollout status` | Los pods anteriores siguen sirviendo tráfico. Diagnóstico con permisos de lectura: `kubectl get pods`, `kubectl describe pod <pod>` y `kubectl logs <pod>` (con `-c <initContainer>` si falló una migración), en el namespace `tds-group-2`. Se corrige y se vuelve a integrar. |
+| El pipeline falla en `rollout status` | Con `Recreate` y una réplica, el pod anterior ya fue eliminado: **el servicio queda sin pods**. Revisar los logs que imprime el pipeline (o, con permisos de lectura, `kubectl get pods`, `kubectl describe pod <pod>` y `kubectl logs <pod>` en `tds-group-2`, con `-c migrate` si falló la migración de social). Si la causa no se corrige de inmediato, hacer rollback al último `sha` estable. |
 | El despliegue termina pero la aplicación falla | Rollback: ejecución manual del workflow con el `sha` del último commit estable y posterior ejecución de los smoke tests. |
 | Una migración daña datos | PostgreSQL: restauración point-in-time del branch en Neon (ventana de 6 horas). MongoDB: script correctivo idempotente. |
-| Consultar la versión desplegada | `kubectl get deploy -n tds-group-2 -L app.kubernetes.io/version`, o el último run exitoso en GitHub Actions. |
+| Consultar la versión desplegada | `kubectl get deploy -n tds-group-2 -L app.kubernetes.io/version`, o el resumen del último run exitoso en GitHub Actions. En el backoffice, `/version.txt`. |
 | Rotar un secreto | Actualizarlo en cada repositorio que lo usa y re-ejecutar su pipeline sin `sha`. |
-| Primer despliegue | 1) aplicación del namespace y el Ingress; 2) identity, post y social; 3) api-gateway; 4) backoffice. |
+| Primer despliegue | 1) aplicación de `udesa-x/k8s/` por el tutor; 2) manifests de cada servicio; 3) pipelines de identity, post y social; 4) pipeline del gateway. El backoffice es independiente. |
 
 ---
 
 ## 6. Pendientes
 
-- Aplicación del namespace y el Ingress por el tutor, requisito para el primer despliegue en
-  EKS.
-- Persistencia de media fuera del filesystem de los pods (#204).
-- Cuenta de prueba y secretos para los smoke tests (#186).
-- Verificar que el plan gratuito de GitHub permita compartir workflows entre repositorios
-  privados; en caso contrario, cada repositorio incluirá su propia copia del workflow de
-  smoke tests.
+- **Migraciones de post:** los manifests no ejecutan `migrations/`. Agregar un initContainer
+  (por ejemplo con la imagen oficial de `mongo` y los scripts montados desde un ConfigMap) o
+  definir otro mecanismo; mientras tanto, los índices deben crearse manualmente.
+- **Disponibilidad durante el deploy:** con `Recreate` y una réplica hay una interrupción en
+  cada despliegue. Evaluar `RollingUpdate` en los servicios sin migraciones (gateway, post),
+  dentro de la cuota del namespace.
+- **Media de identity:** el adaptador S3 de identity (#46) está pendiente; hasta integrarlo,
+  identity guarda las imágenes en el filesystem del pod y se pierden al reiniciarse.
+- Cuenta de prueba, secretos y activación de los smoke tests en cada pipeline (#186).
 - Actualizar las variables `EXPO_PUBLIC_*` de la aplicación mobile a la URL pública.
-- En social-service, `requirements.txt` incluye dependencias de testing que también se instalan
-  en la imagen productiva; separarlas requiere ajustar el CI.
 - Los workflows de despliegue corren en paralelo con el CI y no dependen de su resultado.
