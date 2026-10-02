@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { isMediaRead, matchPublicRoute, PUBLIC_ROUTES } from '../src/routes.js';
+import { isMediaRead, matchPublicRoute, PUBLIC_ROUTES } from '../../src/routes.js';
 
 describe('public route allowlist', () => {
   it.each([
