@@ -4,6 +4,7 @@ import type { AddressInfo } from 'node:net';
 import request from 'supertest';
 import { describe, expect, it, vi } from 'vitest';
 import { createApp as actualCreateApp } from '../../src/app.js';
+import { AuthenticationError } from '../../src/auth.js';
 const createApp: typeof actualCreateApp = (config, dependencies = {}) => actualCreateApp(config, { authenticate: async () => {}, ...dependencies });
 import type { GatewayConfig } from '../../src/config.js';
 import type { ServiceName } from '../../src/routes.js';
@@ -67,6 +68,23 @@ describe('gateway app', () => {
     expect(internal.status).toBe(404);
     expect(unknown.status).toBe(404);
     expect(internal.body).toEqual(unknown.body);
+  });
+
+  it.each([
+    [new AuthenticationError(401), 401, 'Invalid or expired access token'],
+    [new AuthenticationError(403), 403, 'Forbidden'],
+    [new AuthenticationError(503), 503, 'Identity service unavailable'],
+    [new Error('unexpected'), 503, 'Identity service unavailable'],
+  ])('answers %s with %s, no-store and without proxying', async (error, status, message) => {
+    const spy = vi.fn();
+    const authenticate = vi.fn(async () => { throw error; });
+    const response = await request(createApp(config, { proxies: fakeProxies(spy), authenticate }))
+      .get('/api/posts/feed').set('Authorization', 'Bearer token');
+    expect(response.status).toBe(status);
+    expect(response.body).toEqual({ error: message });
+    expect(response.headers['cache-control']).toBe('no-store');
+    expect(authenticate).toHaveBeenCalledWith('Bearer token', expect.objectContaining({ service: 'post', upstreamPath: '/posts/feed' }));
+    expect(spy).not.toHaveBeenCalled();
   });
 
   it('routes an allowlisted request, preserves auth/query and strips privileged headers', async () => {
