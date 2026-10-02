@@ -6,12 +6,14 @@ on:
       - 'api-gateway/**'
       - '.github/workflows/api-gateway-ci.yml'
       - '.github/scripts/coverage-badge*.sh'
+      - '.github/workflows/api-gateway-deploy.yml'
   push:
     branches: [main]
     paths:
       - 'api-gateway/**'
       - '.github/workflows/api-gateway-ci.yml'
       - '.github/scripts/coverage-badge*.sh'
+      - '.github/workflows/api-gateway-deploy.yml'
 
 permissions:
   contents: read

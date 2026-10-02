@@ -1,6 +1,7 @@
 name: API Gateway Deploy
 
-# Deploy normal: merge a main que toque api-gateway/.
+# Deploy normal: cuando API Gateway CI termina bien en un push a main (sólo corre si el merge toca
+# api-gateway/), se despliega ese mismo commit.
 # Rollback: Actions → API Gateway Deploy → Run workflow, con el SHA completo de un commit anterior.
 #
 # Cada versión se publica en ECR como :<sha> y el cluster corre exactamente esa imagen:
@@ -8,11 +9,10 @@ name: API Gateway Deploy
 # agrega la etiqueta app.kubernetes.io/version=<sha> y la aplica. En un rollback además quita
 # los initContainers, para no migrar la base con código anterior.
 on:
-  push:
+  workflow_run:
+    workflows: [API Gateway CI]
+    types: [completed]
     branches: [main]
-    paths:
-      - 'api-gateway/**'
-      - '.github/workflows/api-gateway-deploy.yml'
   workflow_dispatch:
     inputs:
       sha:
@@ -32,13 +32,16 @@ permissions:
 jobs:
   deploy:
     name: Build y deploy a EKS
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push')
     runs-on: ubuntu-latest
     env:
       NAMESPACE: tds-group-2
       DEPLOYMENT: api-gateway
       AWS_REGION: ${{ secrets.AWS_REGION }}
       IMAGE: ${{ secrets.AWS_ACCOUNT_ID }}.dkr.ecr.${{ secrets.AWS_REGION }}.amazonaws.com/tds-group-2/api-gateway
-      IMAGE_TAG: ${{ inputs.sha || github.sha }}
+      IMAGE_TAG: ${{ inputs.sha || github.event.workflow_run.head_sha || github.sha }}
       IS_ROLLBACK: ${{ github.event_name == 'workflow_dispatch' && inputs.sha != '' }}
     steps:
       - name: Validar SHA del rollback
