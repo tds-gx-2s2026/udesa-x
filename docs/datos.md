@@ -1,6 +1,6 @@
 # Bases de datos
 
-Cada servicio tiene su propia base y no lee la de otro. Por qué cada uno usa ese motor está en el [ADR 0002](adr/0002-una-base-por-servicio.md).
+Cada servicio tiene su propia base y no lee la de otro ([ADR 0002](adr/0002-una-base-por-servicio.md)). En cada sección está por qué esa base es relacional o de documentos.
 
 | Servicio | Motor | Dónde corre | Cómo cambia el esquema |
 |---|---|---|---|
@@ -16,6 +16,8 @@ Las imágenes no se guardan en ninguna base: van a S3, y en la base queda la key
 Este es el diagrama de la entrega intermedia, con todas las columnas. Abajo está cada base en texto, más resumida, para poder actualizarla junto con el código.
 
 ## identity-service
+
+**Por qué relacional.** Las cuentas tienen una estructura fija y relaciones: las sesiones y los tokens dependen del usuario. El email y el nombre de usuario tienen que ser únicos aunque lleguen dos registros a la vez, y eso lo garantiza la base con restricciones únicas, no el código.
 
 ```mermaid
 erDiagram
@@ -60,6 +62,8 @@ erDiagram
 
 ## social-service
 
+**Por qué relacional.** Los follows y los bloqueos son relaciones entre usuarios, con reglas que conviene que haga cumplir la base: que no haya follows repetidos, que nadie se siga a sí mismo, y que un bloqueo borre los follows de las dos direcciones en la misma transacción.
+
 ```mermaid
 erDiagram
     follows {
@@ -83,13 +87,13 @@ erDiagram
 ```
 
 - Las tablas no tienen FK entre sí ni hacia identity, porque los usuarios viven en otra base.
-- La base misma controla las reglas de follows y bloqueos:
-  - no hay follows ni bloqueos repetidos (`uq_follow_pair`, `uq_block_pair`);
-  - nadie se sigue ni se bloquea a sí mismo (`ck_no_self_follow`, `ck_no_self_block`).
+- Las reglas son restricciones de las tablas: `uq_follow_pair` y `uq_block_pair` impiden repetidos, y `ck_no_self_follow` y `ck_no_self_block` impiden seguirse o bloquearse a uno mismo.
 - Un follow a una cuenta privada queda `PENDING` hasta que lo aceptan. Los contadores de seguidores se calculan a partir de los follows aceptados.
 - `follow_request_log` sirve para limitar cuántas solicitudes de follow manda alguien en una ventana de tiempo.
 
 ## post-service
+
+**Por qué documentos.** Un post puede ser original, repost o respuesta, puede tener imágenes o no, y guarda sus likes. Todo eso entra en un solo documento, sin que todos los posts tengan los mismos campos. PostgreSQL también podría guardar los posts; elegimos MongoDB porque el modelo de documentos encaja con este dominio y porque el enunciado pide al menos dos tipos de base.
 
 ```mermaid
 erDiagram
