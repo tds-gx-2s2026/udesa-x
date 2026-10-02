@@ -52,6 +52,16 @@ flowchart LR
 
 La app mobile usa una sola URL base, la del Gateway (`EXPO_PUBLIC_GATEWAY_URL`). En el entorno desplegado ningún cliente llama directo a los servicios.
 
+Cada pieza de la entrada cumple un rol distinto:
+
+| Pieza | Rol |
+|---|---|
+| CloudFront | CDN del backoffice: cachea sus archivos de S3. Para `/api/*` funciona como reverse proxy hacia el ALB, sin caché |
+| ALB | Balanceador de capa 7: termina HTTPS y decide por host y path. Lo comparten todos los grupos |
+| Ingress | Las reglas del grupo dentro del ALB: solo `/api`, hacia el Service del Gateway |
+| API Gateway | Ruteo por prefijo, autenticación y autorización, rate limiting, CORS y timeouts ([ADR 0003](adr/0003-gateway-unica-entrada-y-sesion-en-cada-request.md)) |
+| Services de Kubernetes | Un nombre DNS estable para cada servicio, que reparte entre sus pods |
+
 ## Llamadas entre servicios
 
 Dentro del cluster, los servicios se llaman por HTTP con el nombre del Service (por ejemplo `http://identity-service:8080`). Usan rutas `/internal` con API key, salvo dos llamadas de post a social que reenvían el token del usuario ([ADR 0004](adr/0004-llamadas-internas-por-http-con-api-key.md)).
@@ -100,3 +110,14 @@ flowchart LR
 - Rollback: se corre el workflow a mano (`workflow_dispatch`) con el SHA anterior.
 - Backoffice: corre los tests y hace el build con la URL pública del Gateway. Después sube `dist/` al bucket `tds-group-2-frontend`, invalida la caché de CloudFront y verifica la URL pública.
 - App mobile: no tiene deploy automático.
+
+## Atributos de calidad
+
+| Atributo | Cómo lo cubrimos | Qué falta o qué cuesta |
+|---|---|---|
+| Seguridad | Una sola entrada pública. El Gateway valida token, sesión y rol, y si no puede verificar rechaza el request (503). Cada servicio vuelve a validar. Las rutas internas exigen API key. Ni el pipeline ni los pods tienen access keys de AWS (OIDC e IRSA) | El Gateway tiene la clave de firma del JWT ([ADR 0003](adr/0003-gateway-unica-entrada-y-sesion-en-cada-request.md)) |
+| Disponibilidad | Cada Deployment tiene probes: Kubernetes reinicia un pod que no responde y no le manda tráfico hasta que está listo | Una réplica por servicio con estrategia `Recreate`: en cada deploy el servicio no responde hasta que el pod nuevo está listo. Si identity se cae, no anda nada que requiera sesión |
+| Performance | El feed se pagina por cursor y pide los perfiles de una página en un solo request. Hay un benchmark del feed ([#190](https://github.com/tds-gx-2s2026/post-service/blob/main/benchmarks/results/issue-190-mongodb-8.0.29-macos-arm64.md)) | |
+| Protección ante abuso | Rate limiting por IP en el Gateway, y como máximo 50 solicitudes de follow por hora en social | El límite del Gateway vive en memoria: alcanza con un solo pod, no con varios |
+| Testeabilidad | Cada repo corta el CI si la cobertura unitaria baja del 85%. Los tests de integración corren contra PostgreSQL y MongoDB reales en contenedores | |
+| Observabilidad | Healthchecks y logs de cada pod | Faltan métricas y trazas |
