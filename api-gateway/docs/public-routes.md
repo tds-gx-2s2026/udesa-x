@@ -102,21 +102,21 @@ Antes de buscar en la allowlist se rechazan segmentos `.` y `..`, porcentajes (i
 
 La fuente de verdad de la emisión y la resolución de URLs de media, con prefijos exactos, variables de entorno y regla para clientes, es el [spec de #191](../../docs/specs/191-url-publica-de-media.md).
 
-Contrato requerido para integrar el frontend (pendiente en los repositorios de servicios):
+Contrato que cumplen los servicios (identity y post configuran el prefijo con `MEDIA_PUBLIC_PREFIX`):
 
 - Identity debe emitir `/api/identity/media/default-avatar.svg` y `/api/identity/media/{key}` en `UserProfileResponse`.
 - Post debe emitir `/api/posts/media/{storageKey}` en `post-image.ts`.
 - Los avatares de `feed-card.ts` deben usar `/api/identity/media/...`, incluso el avatar por defecto.
 - Los endpoints privados de almacenamiento siguen atendiendo `/media/...`; el Gateway elimina el prefijo público.
 
-Los servicios deben permitir configurar el prefijo público para conservar su uso directo en desarrollo. No se publica `/media/...` porque no permite identificar al servicio dueño. Antes de mergear, coordinar los cambios de servicios y verificar desde el frontend que las URLs devueltas por perfil/feed, uploads y defaults responden 200 a través del Gateway.
+Los servicios deben permitir configurar el prefijo público para conservar su uso directo en desarrollo. No se publica `/media/...` porque no permite identificar al servicio dueño.
 
 ## Migración coordinada
 
-Base pública prevista: `http://localhost:8088/api` en desarrollo. Identity usa `/identity`, Social `/social` y Post conserva `/posts` y `/profiles` relativos a esa base. No cambiar todavía la configuración de los clientes desplegados: coordinar la migración de Mobile/Backoffice y la emisión de media (#191). Las URLs de media que comienzan con `/api/` se resuelven contra el origen del Gateway, sin volver a agregar `/api` ni el prefijo del servicio.
+Base pública prevista: `http://localhost:8088/api` en desarrollo. Identity usa `/identity`, Social `/social` y Post conserva `/posts` y `/profiles` relativos a esa base. Mobile y Backoffice ya usan esta base única (`EXPO_PUBLIC_GATEWAY_URL` y `VITE_GATEWAY_URL`). Las URLs de media que comienzan con `/api/` se resuelven contra el origen del Gateway, sin volver a agregar `/api` ni el prefijo del servicio.
 
-La búsqueda de usuarios se enruta sin composición ni cambios de resultados; el filtrado de bloqueos pendiente sigue en #198.
+La búsqueda de usuarios se enruta sin composición ni cambios de resultados. Identity excluye a los usuarios bloqueados consultando a Social (#198).
 
-El login administrativo es anónimo: Identity verifica credenciales, rol y lockout. Esta ruta exacta no publica el resto de `/auth/admin/**`. Backoffice podrá usar `VITE_API_BASE_URL=<origen-gateway>/api/identity` después de la migración coordinada.
+El login administrativo es anónimo: Identity verifica credenciales, rol y lockout. Esta ruta exacta no publica el resto de `/auth/admin/**`. Backoffice usa `VITE_GATEWAY_URL=<origen>/api`; `VITE_API_BASE_URL` queda solo como opción de desarrollo directo contra identity.
 
-Las listas followers/following y bloqueos no se publican todavía: Social #14/#17 siguen en revisión. Los endpoints de baja de Post #32 y Social #16 son internos y permanecen rechazados también con prefijos de servicio.
+Las listas de followers/following y de bloqueos se publican bajo `/api/social` (ver la tabla de arriba). Los endpoints de baja de Post #32 y Social #16 son internos y permanecen rechazados también con prefijos de servicio.

@@ -1,6 +1,9 @@
 # Autenticación interna: inventario para #192
 
 Relevamiento del 21/09/2026, posterior al merge de Post #32 y Social #16.
+
+> Actualización del 02/10: lo que acá figura como pendiente ya está en `main`: Identity #45, Social #17, Identity #42, Identity #39 y Gateway #212. Cómo quedaron las llamadas internas está en el [ADR 0004](../../docs/adr/0004-llamadas-internas-por-http-con-api-key.md).
+
 La tabla distingue el código integrado del nuevo endpoint implementado en Identity #45; el contrato aprobado de #202 se enlaza al final.
 
 | Servicio destino | Método y ruta privada | Credencial actual | Uso |
