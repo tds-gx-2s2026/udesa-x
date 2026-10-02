@@ -18,27 +18,30 @@ Neon).
 | 2 | SPA | `GET /login` | 200 `text/html` | Ruta directa del backoffice (CloudFront Function) |
 | 3 | Versión del backoffice | `GET /version.txt` | 200 con un SHA | SHA desplegado del backoffice |
 | 4 | Ruta inexistente | `GET /api/no-existe` | 404 JSON | Que `/api/*` llega al gateway y no devuelve `index.html` |
-| 5 | Sin token | `GET /api/identity/users/me` | 401 JSON | Rechazo sin reescritura de CloudFront |
-| 6 | Token inválido | ídem con `Bearer no-es-un-jwt` | 401 JSON | Validación de JWT en el gateway |
-| 7 | Login | `POST /api/identity/auth/login` | 200 con `accessToken` | identity + PostgreSQL |
-| 8 | Ruta protegida | `GET /api/identity/users/me` | 200 | JWT válido, verificación de sesión en identity |
-| 9 | Escritura | `POST /api/posts` | 201 | post + MongoDB |
-| 10 | Lectura | `GET /api/posts/:id` | 200, mismo contenido | Lo escrito quedó persistido |
-| 11 | Integración | `GET /api/profiles/:userId` | 200 | post compone datos de identity y social |
-| 12 | Media | `GET` del `avatarUrl` de `users/me` | 200 `image/*` | Servido de media por el gateway (#191) |
-| 13 | Limpieza | `DELETE /api/posts/:id` | 204 | Deja la cuenta como estaba |
-| 14 | Logout | `POST /api/identity/auth/logout` | 204 | |
-| 15 | Sesión revocada | `GET /api/identity/users/me` con el mismo JWT | 401 | El gateway consulta el estado de la sesión |
+| 5 | Interna de identity | `GET /api/identity/internal/users/<uuid>` | 404 JSON | Aislamiento: lo interno no es público (#192/#202) |
+| 6 | Interna de social | `GET /api/social/internal/feed-authors` | 404 JSON | Ídem, con el prefijo de otro servicio |
+| 7 | Sin token | `GET /api/identity/users/me` | 401 JSON | Rechazo sin reescritura de CloudFront |
+| 8 | Token inválido | ídem con `Bearer no-es-un-jwt` | 401 JSON | Validación de JWT en el gateway |
+| 9 | Login | `POST /api/identity/auth/login` | 200 con `accessToken` | identity + PostgreSQL |
+| 10 | Ruta protegida | `GET /api/identity/users/me` | 200 | JWT válido, verificación de sesión en identity |
+| 11 | Admin con usuario común | `GET /api/identity/admin/users/lookup?q=@x` con el JWT de la cuenta de prueba | 403 JSON | Autorización por rol en el gateway (#162) |
+| 12 | Escritura | `POST /api/posts` | 201 | post + MongoDB |
+| 13 | Lectura | `GET /api/posts/:id` | 200, mismo contenido | Lo escrito quedó persistido |
+| 14 | Integración | `GET /api/profiles/:userId` | 200 | post compone datos de identity y social |
+| 15 | Media | `GET` del `avatarUrl` de `users/me` | 200 `image/*` | Servido de media por el gateway (#191) |
+| 16 | Limpieza | `DELETE /api/posts/:id` | 204 | Deja la cuenta como estaba |
+| 17 | Logout | `POST /api/identity/auth/logout` | 204 | |
+| 18 | Sesión revocada | `GET /api/identity/users/me` con el mismo JWT | 401 | El gateway consulta el estado de la sesión |
 
 Los healthchecks internos de identity, post y social no son públicos (ver
 `api-gateway/docs/public-routes.md`); cada servicio queda cubierto por un paso funcional:
-identity por 7 y 8, post por 9 y 10, social por 11.
+identity por 9 y 10, post por 12 y 13, social por 14.
 
 Un paso fallido no corta la suite: los siguientes corren si tienen los datos que necesitan (si
 no, quedan "omitidos", lo que también cuenta como fallo). La limpieza y el logout corren
 siempre que haya algo que limpiar.
 
-Solo se reintenta ante 502/503/504, timeout o error de red, y solo en los pasos 7 y 9 (primer
+Solo se reintenta ante 502/503/504, timeout o error de red, y solo en los pasos 9 y 12 (primer
 acceso a cada base), con hasta 2 reintentos separados por 5 s. La cantidad de intentos queda en
 el reporte.
 
@@ -115,16 +118,19 @@ Para saber quién respondió:
 | Falla todo, sin status | DNS, CloudFront o red | Consola de CloudFront, Route 53 |
 | 1 falla con 502/503/504 y body html | El ALB no tiene pods sanos del gateway, o el Ingress no está aplicado | `kubectl get pods,ingress -n tds-group-2` |
 | 2 o 3 fallan y lo de `/api` pasa | Deploy del backoffice (S3, CloudFront Function, `version.txt`) | Último run de `backoffice-web` |
-| 4 da 200 `text/html` | El comportamiento `/api/*` de CloudFront no va al ALB, o se aplicó una error page global que reescribe 404 | Comportamientos y páginas de error de CloudFront |
-| 5 o 6 dan 403 o html | CloudFront reescribe respuestas de error de la API | Páginas de error de la distribución |
-| 7 da 401 | Credenciales de prueba mal cargadas, o la cuenta perdió la verificación | Secretos `SMOKE_*`; probar el login a mano |
-| 7 da 502/503 después de los reintentos | identity caído o sin acceso a Neon | `kubectl logs deploy/identity-service -n tds-group-2` |
-| 8 o 15 dan 503 | El gateway no puede consultar el estado de sesión en identity | Logs del gateway y de identity |
-| 9 o 10 fallan | post caído, sin acceso a Atlas o migración fallida | `kubectl logs deploy/post-service -n tds-group-2` (con `-c` para el initContainer) |
-| 9 da 429 | La cuenta de prueba superó 30 posts por hora (muchas corridas seguidas) | Esperar, o revisar si hay posts de smoke sin borrar |
-| 11 falla y 9 pasa | post no llega a identity o social por la red interna | Logs de post y de social |
-| 12 falla | Emisión o servido de media (#191, #204) | Body de 8 (`avatarUrl`) y logs de identity |
-| 13 falla | Quedó un post `smoke <run>` sin borrar | Borrarlo desde la app con la cuenta de prueba |
+| 4, 5 o 6 dan 200 `text/html` | El comportamiento `/api/*` de CloudFront no va al ALB, o se aplicó una error page global que reescribe 404 | Comportamientos y páginas de error de CloudFront |
+| 5 o 6 dan algo distinto de 404 JSON (200, 401, 403) | Una ruta interna quedó publicada en la allowlist del gateway | `api-gateway/src/routes.ts` y `api-gateway/docs/public-routes.md` |
+| 11 da 200 | El gateway no está controlando el rol en las rutas de admin | Rutas de admin en `api-gateway/src/routes.ts` (#162) |
+| 11 da 404 | La versión desplegada del gateway no tiene las rutas de admin | SHA del gateway en el reporte |
+| 7 u 8 dan 403 o html | CloudFront reescribe respuestas de error de la API | Páginas de error de la distribución |
+| 9 da 401 | Credenciales de prueba mal cargadas, o la cuenta perdió la verificación | Secretos `SMOKE_*`; probar el login a mano |
+| 9 da 502/503 después de los reintentos | identity caído o sin acceso a Neon | `kubectl logs deploy/identity-service -n tds-group-2` |
+| 10 o 18 dan 503 | El gateway no puede consultar el estado de sesión en identity | Logs del gateway y de identity |
+| 12 o 13 fallan | post caído, sin acceso a Atlas o migración fallida | `kubectl logs deploy/post-service -n tds-group-2` (con `-c` para el initContainer) |
+| 12 da 429 | La cuenta de prueba superó 30 posts por hora (muchas corridas seguidas) | Esperar, o revisar si hay posts de smoke sin borrar |
+| 14 falla y 12 pasa | post no llega a identity o social por la red interna | Logs de post y de social |
+| 15 falla | Emisión o servido de media (#191, #204) | Body de 10 (`avatarUrl`) y logs de identity |
+| 16 falla | Quedó un post `smoke <run>` sin borrar | Borrarlo desde la app con la cuenta de prueba |
 
 **¿Roto o falso positivo?** Antes de tocar nada, volver a correr la suite a mano (Re-run del
 job, o Run workflow). Si pasa y el fallo anterior fue un timeout o un 503 en el primer acceso a
@@ -168,6 +174,8 @@ volver a correr los smoke tests.
   corresponde a #60.
 - **Escritura en social fuera de la v1.** Seguir a alguien requiere una segunda cuenta. social
   queda cubierto por la lectura del perfil compuesto.
-- **Versiones leídas con kubectl, no por la API.** La etiqueta `app.kubernetes.io/version` de
-  cada Deployment tiene el SHA (#68). Si no se puede leer, el reporte lo indica pero el gate no
-  falla, porque no es una verificación del sistema.
+- **Versiones leídas con kubectl, no por la API.** Los pipelines de gateway, identity, post y
+  social despliegan la imagen `:<sha>` y ponen ese SHA en la etiqueta `app.kubernetes.io/version`
+  de cada Deployment (#68). El workflow lee la etiqueta y, si falta, usa el tag de la imagen. Si
+  no puede leer el cluster, deja un warning en el run y el reporte solo muestra la versión del
+  backoffice, pero el gate no falla, porque no es una verificación del sistema.

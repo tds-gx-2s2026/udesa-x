@@ -64,6 +64,23 @@ const steps = [
       expectJson(res);
     },
   },
+  // Aislamiento (#192/#202): lo interno no se publica, ni con el prefijo de un servicio.
+  {
+    name: 'Ruta interna de identity no es pública (404)',
+    run: async () => {
+      const res = await http('GET', '/api/identity/internal/users/00000000-0000-0000-0000-000000000000');
+      expectStatus(res, 404);
+      expectJson(res);
+    },
+  },
+  {
+    name: 'Ruta interna de social no es pública (404)',
+    run: async () => {
+      const res = await http('GET', '/api/social/internal/feed-authors');
+      expectStatus(res, 404);
+      expectJson(res);
+    },
+  },
   {
     name: 'Ruta protegida sin token da 401 JSON',
     run: async () => {
@@ -102,6 +119,15 @@ const steps = [
       check(typeof res.json?.id === 'string', 'la respuesta no trae id', res);
       ctx.userId = res.json.id;
       ctx.avatarUrl = res.json.avatarUrl ?? null;
+    },
+  },
+  {
+    name: 'Ruta de admin con usuario común da 403 JSON',
+    needs: ['token'],
+    run: async () => {
+      const res = await http('GET', '/api/identity/admin/users/lookup?q=%40x', { token: ctx.token });
+      expectStatus(res, 403);
+      expectJson(res);
     },
   },
   {
