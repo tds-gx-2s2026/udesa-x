@@ -22,7 +22,7 @@ Social también atiende `GET /profiles/{id}/social` para composición desde Post
 - [Identity: filtro de credencial interna](https://github.com/tds-gx-2s2026/identity-service/tree/main/src/main/java/com/udesax/identity_service/config) y [controladores](https://github.com/tds-gx-2s2026/identity-service/tree/main/src/main/java/com/udesax/identity_service/controller).
 - [Social: endpoints internos](https://github.com/tds-gx-2s2026/social-service/blob/main/app/routers/internal.py), [autenticación](https://github.com/tds-gx-2s2026/social-service/blob/main/app/auth.py) y [tests HTTP internos](https://github.com/tds-gx-2s2026/social-service/blob/main/tests/integration/test_internal_auth.py).
 - [Post: guard interno](https://github.com/tds-gx-2s2026/post-service/blob/main/src/auth/internal-api-key.guard.ts) y [cliente de Social](https://github.com/tds-gx-2s2026/post-service/blob/main/src/posts/feed/social-feed.client.ts).
-- Gateway: `test/routes.test.ts` y `test/app.test.ts` comprueban que tampoco se publican los receptores de baja mediante `/api/posts/internal/...` ni `/api/social/internal/...`; los rechazos no invocan al proxy.
+- Gateway: `test/unit/routes.test.ts` y `test/unit/app.test.ts` comprueban que tampoco se publican los receptores de baja mediante `/api/posts/internal/...` ni `/api/social/internal/...`; los rechazos no invocan al proxy.
 
 ## Estado del acuerdo y la integración
 
