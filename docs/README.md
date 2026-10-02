@@ -4,8 +4,8 @@ Este es el índice de la documentación técnica del proyecto. Junta en un solo 
 
 Si recién llegás, leé en este orden:
 
-1. [Arquitectura y despliegue](arquitectura.md): qué piezas hay, cómo llega un request y cómo se despliega.
-2. [Bases de datos](datos.md): qué guarda cada servicio y por qué usa ese motor.
+1. [Arquitectura y despliegue](arquitectura.md): qué piezas hay y qué rol cumple cada una, cómo llega un request, cómo se despliega y qué atributos de calidad cubrimos.
+2. [Bases de datos](datos.md): qué guarda cada servicio y por qué su base es relacional o de documentos.
 3. Los [ADRs](#decisiones-de-arquitectura-adrs), en orden.
 4. El README del repo en el que vayas a trabajar, que explica cómo levantarlo y testearlo.
 
