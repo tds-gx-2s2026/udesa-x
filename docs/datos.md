@@ -11,6 +11,10 @@ Cada servicio tiene su propia base y no lee la de otro. Por qué cada uno usa es
 
 Las imágenes no se guardan en ninguna base: van a S3, y en la base queda la key, que es el nombre del archivo en el bucket ([ADR 0006](adr/0006-media-en-s3-con-irsa.md)).
 
+![Modelo de datos](img/modelo-de-datos.jpeg)
+
+Este es el diagrama de la entrega intermedia, con todas las columnas. Abajo está cada base en texto, más resumida, para poder actualizarla junto con el código.
+
 ## identity-service
 
 ```mermaid
