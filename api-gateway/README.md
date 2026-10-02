@@ -15,7 +15,7 @@ El Gateway **no autoriza reglas de negocio**. Identity, Post y Social continúan
 
 ## Estado de Sprint 6
 
-Este cambio cubre ruteo de #202: prefijo obligatorio `/api`, búsqueda de usuarios, login administrativo y contrato de rutas. JWT y consulta de estado se implementan según el contrato enlazado abajo; el despliegue coordinado sigue pendiente. Los backends conservan la autenticación actual.
+Este cambio cubre ruteo de #202: prefijo obligatorio `/api`, búsqueda de usuarios, login administrativo y contrato de rutas. JWT y consulta de estado se implementan según el contrato enlazado abajo. Está desplegado en el cluster desde el Sprint 7 (udesa-x#219). Los backends conservan su propia validación del token.
 
 Ejemplos: `/api/identity/auth/login`, `/api/identity/users/search`, `/api/posts/feed` y `/api/social/follows/:userId`. Las rutas anteriores sin `/api` responden 404. `/api/health` sigue disponible para probes. El Ingress debe enviar el path completo, sin quitar `/api`.
 
@@ -75,12 +75,12 @@ En el cluster el tráfico llega por CloudFront y después por el ALB (dos proxie
 
 Los preflights CORS y OPTIONS inválidos consumen cuota. `GET /api/health` y `OPTIONS /api/health` quedan exentos. Las lecturas de media usan su propia cuota (`MEDIA_RATE_LIMIT_MAX`): una página del feed carga muchas imágenes y, con la cuota general, agotaría el límite de la API para todos los clientes detrás de la misma IP. Las subidas de media siguen en la cuota general.
 
-**Integración de media pendiente antes de mergear:** los backends deben emitir URLs públicas con los prefijos documentados en [el contrato](docs/public-routes.md#urls-de-media). Las URLs actuales `/media/...` todavía dan 404 al resolverlas contra el Gateway.
+**URLs de media:** identity y post emiten URLs públicas con los prefijos documentados en [el contrato](docs/public-routes.md#urls-de-media). El prefijo se configura por entorno con `MEDIA_PUBLIC_PREFIX`.
 
-El [inventario de autenticación interna](docs/internal-auth-inventory.md) documenta el estado integrado de #192 y lo separa de la [propuesta JWT pendiente de acuerdo](docs/sprint-6-auth-proposal.md).
+El [inventario de autenticación interna](docs/internal-auth-inventory.md) es el relevamiento de #192 del 21/09. La [propuesta JWT del Sprint 6](docs/sprint-6-auth-proposal.md) queda como antecedente; la decisión que se tomó está en el [ADR 0003](../docs/adr/0003-gateway-unica-entrada-y-sesion-en-cada-request.md).
 
 ## JWT y sesiones (#202/#192)
 
 Configurar `JWT_SECRET` (misma cadena UTF-8 que Identity, mínimo 32 bytes), `INTERNAL_API_KEY` e `IDENTITY_STATE_TIMEOUT_MS` (default 2000). El arranque falla sin claves; no hay bypass por entorno. Gateway verifica firma, expiración y claims con jose y consulta estado en cada request, sin caché ni reintentos.
 
-[Contrato y orden de despliegue](docs/session-state-contract.md): integrar Identity primero; hasta entonces las rutas protegidas dan 503. Se conserva validación Bearer en los servicios. 401 significa JWT/sesión inválida; 403 rol actual no permitido; 503 imposibilidad de validar estado, incluso credencial interna rechazada. Login administrativo es anónimo y autoriza las credenciales en Identity. No hay rutas de gestión administrativa en main todavía.
+[Contrato y orden de despliegue](docs/session-state-contract.md): integrar Identity primero; hasta entonces las rutas protegidas dan 503. Se conserva validación Bearer en los servicios. 401 significa JWT/sesión inválida; 403 rol actual no permitido; 503 imposibilidad de validar estado, incluso credencial interna rechazada. Login administrativo es anónimo y autoriza las credenciales en Identity. Las rutas de gestión administrativa (`/api/identity/admin/...`) están en `routes.ts` y en [rutas públicas](docs/public-routes.md), cada una con los roles que admite.
