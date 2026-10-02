@@ -26,7 +26,7 @@ En septiembre convivían tres formas de autenticar esas llamadas: API key en ide
 
 ## Consecuencias
 
-- Todas las llamadas entre servicios se autentican de la misma forma. Cuando la respuesta depende del usuario, se reenvía su token.
+- Todas las rutas `/internal` piden API key, salvo `/internal/feed-authors` de social, que recibe el token del usuario. Ya no depende de qué servicio atiende la llamada.
 - Como las llamadas son sincrónicas, si el servicio llamado está caído o tarda, quien llama recibe el error o el timeout y tiene que decidir qué hacer. Por eso la baja de cuenta necesita reconciliación ([ADR 0005](0005-baja-de-cuenta-con-reconciliacion.md)).
 
 Fuentes: [#192](https://github.com/tds-gx-2s2026/udesa-x/issues/192), [#193](https://github.com/tds-gx-2s2026/udesa-x/issues/193), [#196](https://github.com/tds-gx-2s2026/udesa-x/issues/196), la spec [#9](../specs/9-eliminacion-de-cuenta.md) (decisiones D1 y D5) y la propuesta de arquitectura del 8 de agosto (sección 9).
