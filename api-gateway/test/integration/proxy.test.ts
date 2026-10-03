@@ -51,6 +51,14 @@ describe('gateway proxy', () => {
         .set('Content-Type', 'application/json').send(json);
       expect(adminLogin.status).toBe(200);
       expect(adminLogin.body).toMatchObject({ method: 'POST', url: '/auth/admin/login', body: Buffer.from(json).toString('base64') });
+      const resetPage = await request(app).get('/api/identity/auth/reset-password?token=abc.DEF-_123%2B%3D');
+      expect(resetPage.status).toBe(200);
+      expect(resetPage.body).toMatchObject({ method: 'GET', url: '/auth/reset-password?token=abc.DEF-_123%2B%3D' });
+      const form = 'token=abc.DEF-_123%2B%3D&password=N%C3%BCeva+clave%26123&confirmPassword=N%C3%BCeva+clave%26123';
+      const reset = await request(app).post('/api/identity/auth/reset-password')
+        .set('Content-Type', 'application/x-www-form-urlencoded').send(form);
+      expect(reset.status).toBe(200);
+      expect(reset.body).toMatchObject({ method: 'POST', url: '/auth/reset-password', contentType: 'application/x-www-form-urlencoded', body: Buffer.from(form).toString('base64') });
       const multipart = '--test-boundary\r\nContent-Disposition: form-data; name="image"; filename="test.png"\r\nContent-Type: image/png\r\n\r\nimage-content\r\n--test-boundary--\r\n';
       const upload = await request(app).post('/api/posts')
         .set('Content-Type', 'multipart/form-data; boundary=test-boundary').send(multipart);
