@@ -58,10 +58,10 @@ export const PUBLIC_ROUTES: readonly PublicRoute[] = [
   },
   {
     methods: ['GET'],
-    publicPattern: /^\/identity\/auth\/verify-email\/?$/,
+    publicPattern: /^\/identity\/auth\/(verify-email|reset-password)\/?$/,
     service: 'identity',
     rewrite: stripIdentity,
-    description: 'Identity email verification link',
+    description: 'Identity email links: verification and password reset form',
   },
   {
     methods: ['GET'],
@@ -260,6 +260,6 @@ export function isMediaRead(method: string, path: string): boolean {
 
 function isAnonymous(method: string, path: string): boolean {
   if (isMediaRead(method, path)) return true;
-  if (method === 'GET' && /^\/identity\/auth\/verify-email\/?$/.test(path)) return true;
+  if (method === 'GET' && /^\/identity\/auth\/(verify-email|reset-password)\/?$/.test(path)) return true;
   return method === 'POST' && /^\/identity\/auth\/(register|verify-email|resend-verification|login|admin\/login|admin\/first-password|refresh|forgot-password|reset-password)\/?$/.test(path);
 }

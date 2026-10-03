@@ -10,6 +10,8 @@ describe('public route allowlist', () => {
     ['POST', '/identity/admin/admins', 'identity', '/admin/admins'],
     ['POST', '/identity/admin/admins/550e8400-e29b-41d4-a716-446655440000/temporary-password', 'identity', '/admin/admins/550e8400-e29b-41d4-a716-446655440000/temporary-password'],
     ['GET', '/identity/auth/verify-email', 'identity', '/auth/verify-email'],
+    ['GET', '/identity/auth/reset-password', 'identity', '/auth/reset-password'],
+    ['POST', '/identity/auth/reset-password', 'identity', '/auth/reset-password'],
     ['PATCH', '/identity/users/me/privacy', 'identity', '/users/me/privacy'],
     ['GET', '/identity/media/default-avatar.svg', 'identity', '/media/default-avatar.svg'],
     ['GET', '/identity/users/search', 'identity', '/users/search'],
@@ -42,6 +44,9 @@ describe('public route allowlist', () => {
     ['GET', '/identity/auth/admin/login'],
     ['POST', '/identity/auth/admin/anything'],
     ['GET', '/identity/auth/admin/first-password'],
+    ['GET', '/identity/auth/forgot-password'],
+    ['PUT', '/identity/auth/reset-password'],
+    ['GET', '/identity/auth/reset-password/extra'],
     ['DELETE', '/identity/admin/admins'],
     ['GET', '/identity/admin/admins/550e8400-e29b-41d4-a716-446655440000'],
     ['GET', '/identity/admin/admins/550e8400-e29b-41d4-a716-446655440000/temporary-password'],
@@ -106,6 +111,14 @@ describe('public route allowlist', () => {
     expect(matchPublicRoute('POST', `/identity/admin/admins/${id}/temporary-password`))
       .toMatchObject({ anonymous: false, roles: ['SUPERADMIN'] });
     expect(matchPublicRoute('POST', '/identity/auth/admin/first-password')).toMatchObject({ anonymous: true });
+  });
+
+  it.each([
+    ['GET', '/identity/auth/verify-email'],
+    ['GET', '/identity/auth/reset-password'],
+    ['POST', '/identity/auth/reset-password'],
+  ])('keeps the email link %s %s anonymous', (method, path) => {
+    expect(matchPublicRoute(method, path)).toMatchObject({ anonymous: true, service: 'identity' });
   });
 
   it('documents every rule with at least one method', () => {

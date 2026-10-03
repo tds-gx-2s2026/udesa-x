@@ -109,6 +109,8 @@ describe('JWT and session boundary', () => {
     const {app,state}=await setup();
     expect((await request(app).post('/api/identity/auth/admin/login').send({})).status).toBe(200);
     expect((await request(app).get('/api/posts/media/avatar.png')).status).toBe(200);
+    expect((await request(app).get('/api/identity/auth/reset-password?token=abc')).status).toBe(200);
+    expect((await request(app).post('/api/identity/auth/reset-password').type('form').send('token=abc&password=x')).status).toBe(200);
     expect((await request(app).options('/api/posts').set('Access-Control-Request-Method','POST').set('Origin','http://app')).status).toBe(204);
     expect((await request(app).post('/api/identity/internal/auth/session-state')).status).toBe(404);
     expect((await request(app).post('/api/identity/auth/logout')).status).toBe(401);

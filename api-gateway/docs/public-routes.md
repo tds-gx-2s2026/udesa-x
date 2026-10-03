@@ -20,7 +20,7 @@ Las rutas de producto requieren el prefijo `/api/`, sensible a mayúsculas. Los 
 | POST | `/api/identity/auth/validate` | `/auth/validate` |
 | POST | `/api/identity/auth/logout` | `/auth/logout` |
 | POST | `/api/identity/auth/forgot-password` | `/auth/forgot-password` |
-| POST | `/api/identity/auth/reset-password` | `/auth/reset-password` |
+| POST, GET | `/api/identity/auth/reset-password` | `/auth/reset-password` |
 | GET | `/api/identity/users/search` | `/users/search` |
 | GET, PATCH, DELETE | `/api/identity/users/me` | `/users/me` |
 | PATCH | `/api/identity/users/me/privacy` | `/users/me/privacy` |
@@ -40,6 +40,8 @@ Las rutas de bloqueo (`lookup`, `suspend`, `reactivate`) quedan restringidas a `
 `/api/identity/admin/users/export` es exclusiva de `SUPERADMIN`, según el rol actual que devuelve `session-state` (#169). Un `USER` o `MODERATOR` recibe `403` sin que el request llegue a Identity, que igual vuelve a exigir el rol.
 
 Las rutas `/api/identity/admin/admins/**` (#50) solo admiten el rol `SUPERADMIN`, leído del estado de sesión actual; con otro rol el Gateway responde `403` antes de llegar a Identity, que igual vuelve a validar al actor. `first-password` es anónima, como el login administrativo: es el cambio obligatorio de la contraseña temporal y todavía no hay sesión. Fuera de estas rutas, de las de bloqueo y de `export`, el resto de `/api/identity/admin/**` sigue sin publicarse.
+
+`GET /api/identity/auth/verify-email` y `GET /api/identity/auth/reset-password` son anónimas: son los links del mail, que abren una página HTML servida por Identity. El formulario de nueva contraseña hace `POST` form-urlencoded a `/api/identity/auth/reset-password`; el Gateway no parsea bodies y reenvía el body y el `Content-Type` sin tocarlos.
 
 ## Post
 
