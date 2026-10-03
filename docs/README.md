@@ -33,6 +33,8 @@ Cada spec dice qué se decidió en una issue, qué queda afuera y cómo se valid
 udesa-x (transversales)
 - [#9 Eliminación de cuenta](specs/9-eliminacion-de-cuenta.md)
 - [#191 Contrato de URL pública de media](specs/191-url-publica-de-media.md)
+- [#68 Continuous Deployment](specs/68-continuous-deployment.md): pipelines de deploy por repo, versión por SHA y rollback
+- [#186 Smoke tests del entorno desplegado](../smoke/README.md): qué chequea cada caso y cómo leer un fallo
 
 identity-service
 - [#50 Creación de administradores](https://github.com/tds-gx-2s2026/identity-service/blob/main/docs/specs/50-creacion-de-administradores.md)
@@ -56,8 +58,6 @@ udesa-x-mobile
 - [Fixes de sesión y me gusta (durante #106)](https://github.com/tds-gx-2s2026/udesa-x-mobile/blob/main/docs/specs/106-fixes-sesion-y-me-gusta-mobile.md)
 - [#109 Post con imagen](https://github.com/tds-gx-2s2026/udesa-x-mobile/blob/main/docs/specs/109-post-images-mobile.md)
 - [#123 Perfil público](https://github.com/tds-gx-2s2026/udesa-x-mobile/blob/main/docs/specs/123-public-profile-mobile.md)
-
-En revisión: las specs de Continuous Deployment ([#68](https://github.com/tds-gx-2s2026/udesa-x/issues/68)), en el PR [#223](https://github.com/tds-gx-2s2026/udesa-x/pull/223).
 
 ## Decisiones registradas en issues
 
