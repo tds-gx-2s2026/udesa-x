@@ -21,6 +21,10 @@ const CLIENT_CONTROLLED_HEADERS = [
   'x-session-id',
 ] as const;
 
+// Same JSON `{ error }` body as the gateway's 404/401/502; the limiter still
+// sets the RateLimit and Retry-After headers before sending it.
+const RATE_LIMITED = { error: 'Too many requests, please try again later' };
+
 export interface AppDependencies {
   proxies?: Record<ServiceName, RequestHandler>;
   hostname?: string;
@@ -46,6 +50,7 @@ export function createApp(config: GatewayConfig, dependencies: AppDependencies =
       limit: config.rateLimitMax,
       standardHeaders: 'draft-8',
       legacyHeaders: false,
+      message: RATE_LIMITED,
       skip: (request) =>
         mediaRead(request) || (request.path === '/health' && ['GET', 'HEAD', 'OPTIONS'].includes(request.method)),
     }),
@@ -56,6 +61,7 @@ export function createApp(config: GatewayConfig, dependencies: AppDependencies =
       limit: config.mediaRateLimitMax,
       standardHeaders: 'draft-8',
       legacyHeaders: false,
+      message: RATE_LIMITED,
       skip: (request) => !mediaRead(request),
     }),
   );

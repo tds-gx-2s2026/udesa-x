@@ -206,6 +206,21 @@ describe('gateway app', () => {
     expect((await request(app).get('/api/posts/feed')).status).toBe(429);
   });
 
+  it.each([
+    ['API', '/api/posts/feed', { rateLimitMax: 1 }],
+    ['media', '/api/posts/media/a.jpg', { mediaRateLimitMax: 1 }],
+  ])('answers the %s quota 429 as JSON with RateLimit and Retry-After headers', async (_quota, path, limits) => {
+    const app = createApp({ ...config, ...limits }, { proxies: fakeProxies() });
+    expect((await request(app).get(path)).status).toBe(200);
+    const response = await request(app).get(path);
+    expect(response.status).toBe(429);
+    expect(response.headers['content-type']).toMatch(/^application\/json/);
+    expect(response.body).toEqual({ error: 'Too many requests, please try again later' });
+    expect(response.headers['ratelimit-policy']).toBeTruthy();
+    expect(response.headers['ratelimit']).toMatch(/r=0/);
+    expect(Number(response.headers['retry-after'])).toBeGreaterThan(0);
+  });
+
   it('keeps media uploads and non-media reads on the API quota', async () => {
     const app = createApp({ ...config, rateLimitMax: 1, mediaRateLimitMax: 100 }, { proxies: fakeProxies() });
     expect((await request(app).get('/api/posts/media/a.jpg')).status).toBe(200);

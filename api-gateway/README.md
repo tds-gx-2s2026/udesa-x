@@ -73,7 +73,7 @@ El Gateway se despliega en EKS (`tds-group-2`) con los manifiestos de [`api-gate
 
 En el cluster el tráfico llega por CloudFront y después por el ALB (dos proxies), así que el deploy usa `TRUST_PROXY_HOPS=2` y el Gateway solo es accesible a través de esa cadena. Todas las rutas de acceso deben tener la misma cantidad de saltos; el balanceador debe administrar `X-Forwarded-For`. El Gateway usa esa IP para la cuota antes de eliminar los headers de forwarding al enviar al backend.
 
-Los preflights CORS y OPTIONS inválidos consumen cuota. `GET /api/health` y `OPTIONS /api/health` quedan exentos. Las lecturas de media usan su propia cuota (`MEDIA_RATE_LIMIT_MAX`): una página del feed carga muchas imágenes y, con la cuota general, agotaría el límite de la API para todos los clientes detrás de la misma IP. Las subidas de media siguen en la cuota general.
+Los preflights CORS y OPTIONS inválidos consumen cuota. `GET /api/health` y `OPTIONS /api/health` quedan exentos. Las lecturas de media usan su propia cuota (`MEDIA_RATE_LIMIT_MAX`): una página del feed carga muchas imágenes y, con la cuota general, agotaría el límite de la API para todos los clientes detrás de la misma IP. Las subidas de media siguen en la cuota general. Al agotar cualquiera de las dos cuotas el Gateway responde `429` con `{"error":"Too many requests, please try again later"}` y los headers `RateLimit`, `RateLimit-Policy` y `Retry-After`.
 
 **URLs de media:** identity y post emiten URLs públicas con los prefijos documentados en [el contrato](docs/public-routes.md#urls-de-media). El prefijo se configura por entorno con `MEDIA_PUBLIC_PREFIX`.
 
