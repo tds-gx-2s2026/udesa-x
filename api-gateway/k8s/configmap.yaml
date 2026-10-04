@@ -11,7 +11,7 @@ data:
   cors-origins: "https://tds-group-2.tds-linar.udesa.edu.ar"
 
   rate-limit-window-ms: "900000"
-  rate-limit-max: "100"
+  rate-limit-max: "300"
   upstream-timeout-ms: "30000"
 
   trust-proxy-hops: "2"
