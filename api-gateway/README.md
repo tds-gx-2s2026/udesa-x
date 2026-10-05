@@ -64,7 +64,7 @@ El compose usa `host.docker.internal` para alcanzar esos procesos sin acoplar su
 | `SOCIAL_SERVICE_URL` | `http://social-service:8000` | Origen privado de Social. |
 | `CORS_ORIGINS` | vacío | Lista CSV de orígenes web permitidos. Las apps nativas no dependen de CORS. |
 | `RATE_LIMIT_WINDOW_MS` | `900000` | Ventana del límite global. |
-| `RATE_LIMIT_MAX` | `100` | Solicitudes máximas por IP y ventana. |
+| `RATE_LIMIT_MAX` | `300` | Solicitudes máximas por IP y ventana. |
 | `MEDIA_RATE_LIMIT_MAX` | `1000` | Cuota separada, por IP y ventana, para `GET` de media (`/api/identity/media/**`, `/api/posts/media/*`). |
 | `UPSTREAM_TIMEOUT_MS` | `30000` | Timeout de inactividad de sockets del proxy; no es un plazo total ni garantiza que una escritura fallida no se haya persistido. |
 | `TRUST_PROXY_HOPS` | `0` | Cantidad de proxies confiables entre cliente y Gateway; 0 para acceso directo. |

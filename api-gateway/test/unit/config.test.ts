@@ -12,7 +12,7 @@ describe('gateway config', () => {
       socialUrl: 'http://social-service:8000',
       corsOrigins: [],
       rateLimitWindowMs: 900_000,
-      rateLimitMax: 100,
+      rateLimitMax: 300,
       mediaRateLimitMax: 1000,
       upstreamTimeoutMs: 30_000,
     });
