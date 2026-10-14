@@ -35,6 +35,7 @@ udesa-x (transversales)
 - [#191 Contrato de URL pública de media](specs/191-url-publica-de-media.md)
 - [#68 Continuous Deployment](specs/68-continuous-deployment.md): pipelines de deploy por repo, versión por SHA y rollback
 - [#186 Smoke tests del entorno desplegado](../smoke/README.md): qué chequea cada caso y cómo leer un fallo
+- [#53 Buscador y detalle de usuarios del Backoffice](specs/53-buscador-de-usuarios.md): búsqueda parcial paginada y contadores que aporta cada servicio
 
 identity-service
 - [#50 Creación de administradores](https://github.com/tds-gx-2s2026/identity-service/blob/main/docs/specs/50-creacion-de-administradores.md)

@@ -88,6 +88,24 @@ export const PUBLIC_ROUTES: readonly PublicRoute[] = [
     description: 'Admin suspend and reactivate account',
   },
   {
+    // #160: buscador del Backoffice (parcial por email o handle, paginado).
+    roles: ['MODERATOR', 'SUPERADMIN'],
+    methods: ['GET'],
+    publicPattern: /^\/identity\/admin\/users\/?$/,
+    service: 'identity',
+    rewrite: stripIdentity,
+    description: 'Admin user search',
+  },
+  {
+    // #160: detalle con seguidores y posts. Solo UUID: lookup y export tienen su propia regla.
+    roles: ['MODERATOR', 'SUPERADMIN'],
+    methods: ['GET'],
+    publicPattern: new RegExp(`^/identity/admin/users/${UUID}/?$`, 'i'),
+    service: 'identity',
+    rewrite: stripIdentity,
+    description: 'Admin user detail with counters',
+  },
+  {
     // #169: exportacion CSV de usuarios, exclusiva de SUPERADMIN (CA.2 de #57).
     roles: ['SUPERADMIN'],
     methods: ['GET'],

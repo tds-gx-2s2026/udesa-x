@@ -83,6 +83,20 @@ describe('JWT and session boundary', () => {
     expect((await exportCsv()).status).toBe(200);
     expect(state.writes).toBe(1);
   });
+  it('admin user search and detail return 403 for USER without proxying and pass for MODERATOR and SUPERADMIN (#160)', async () => {
+    const {app,state} = await setup(); const jwt = await token();
+    const search = () => request(app).get('/api/identity/admin/users?q=ana&page=1').set('Authorization',`Bearer ${jwt}`);
+    const detail = () => request(app).get(`/api/identity/admin/users/${sub}`).set('Authorization',`Bearer ${jwt}`);
+    expect((await search()).status).toBe(403);
+    expect((await detail()).status).toBe(403);
+    expect(state.writes).toBe(0);
+    for (const role of ['MODERATOR','SUPERADMIN']) {
+      state.body={active:true,sub,sid,role};
+      expect((await search()).status).toBe(200);
+      expect((await detail()).status).toBe(200);
+    }
+    expect(state.writes).toBe(4);
+  });
   it('checks the current role, not the JWT role, for restricted policies', async () => {
     const {config,state} = await setup(); const authenticate=createAuthenticator(config);
     const route={...matchPublicRoute('GET','/posts/feed')!,roles:['SUPERADMIN'] as const};

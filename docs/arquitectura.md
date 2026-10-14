@@ -71,8 +71,8 @@ Dentro del cluster, los servicios se llaman por HTTP con el nombre del Service (
 | Gateway | identity | Estado de la sesión en cada request autenticado |
 | post, social | identity | Validar el token del usuario, privacidad de una cuenta, perfiles de autores |
 | post | social | Qué autores puede ver el usuario en su feed (`/internal/feed-authors`) y la relación con un perfil (`/profiles/{id}/social`) |
-| identity | social | Los bloqueados de un usuario (para la búsqueda), aceptar los follows pendientes cuando una cuenta pasa a pública, y la baja de cuenta |
-| identity | post | La baja de cuenta ([ADR 0005](adr/0005-baja-de-cuenta-con-reconciliacion.md)) |
+| identity | social | Los bloqueados de un usuario (para la búsqueda), aceptar los follows pendientes cuando una cuenta pasa a pública, la baja de cuenta y la cantidad de seguidores para el detalle del backoffice ([#53](specs/53-buscador-de-usuarios.md)) |
+| identity | post | La baja de cuenta ([ADR 0005](adr/0005-baja-de-cuenta-con-reconciliacion.md)) y la cantidad de posts para el detalle del backoffice ([#53](specs/53-buscador-de-usuarios.md)) |
 
 ## Qué es compartido y qué es del grupo
 

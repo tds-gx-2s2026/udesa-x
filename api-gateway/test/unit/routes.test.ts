@@ -35,6 +35,9 @@ describe('public route allowlist', () => {
     ['GET', '/social/profiles/550e8400-e29b-41d4-a716-446655440000/followers', 'social', '/profiles/550e8400-e29b-41d4-a716-446655440000/followers'],
     ['GET', '/social/profiles/550e8400-e29b-41d4-a716-446655440000/following', 'social', '/profiles/550e8400-e29b-41d4-a716-446655440000/following'],
     ['GET', '/identity/admin/users/export', 'identity', '/admin/users/export'],
+    ['GET', '/identity/admin/users', 'identity', '/admin/users'],
+    ['GET', '/identity/admin/users/', 'identity', '/admin/users/'],
+    ['GET', '/identity/admin/users/550e8400-e29b-41d4-a716-446655440000', 'identity', '/admin/users/550e8400-e29b-41d4-a716-446655440000'],
   ])('maps %s %s', (method, path, service, upstreamPath) => {
     expect(matchPublicRoute(method, path)).toMatchObject({ service, upstreamPath });
   });
@@ -78,7 +81,11 @@ describe('public route allowlist', () => {
     ['GET', '/social/profiles/550e8400-e29b-41d4-a716-446655440000/blocked'],
     ['GET', '/social/internal/users/550e8400-e29b-41d4-a716-446655440000/blocked-ids'],
     ['GET', '/anything-else'],
-    ['GET', '/identity/admin/users'],
+    ['POST', '/identity/admin/users'],
+    ['DELETE', '/identity/admin/users/550e8400-e29b-41d4-a716-446655440000'],
+    ['PATCH', '/identity/admin/users/550e8400-e29b-41d4-a716-446655440000'],
+    ['GET', '/identity/admin/users/not-a-uuid'],
+    ['GET', '/identity/admin/users/550e8400-e29b-41d4-a716-446655440000/extra'],
     ['POST', '/identity/admin/users/lookup'],
     ['GET', '/identity/admin/users/550e8400-e29b-41d4-a716-446655440000/suspend'],
     ['POST', '/identity/admin/users/550e8400-e29b-41d4-a716-446655440000/delete'],
@@ -129,6 +136,8 @@ describe('public route allowlist', () => {
     ['GET', '/identity/admin/users/lookup'],
     ['POST', '/identity/admin/users/550e8400-e29b-41d4-a716-446655440000/suspend'],
     ['POST', '/identity/admin/users/550e8400-e29b-41d4-a716-446655440000/reactivate'],
+    ['GET', '/identity/admin/users'],
+    ['GET', '/identity/admin/users/550e8400-e29b-41d4-a716-446655440000'],
   ])('restricts %s %s to administrative roles', (method, path) => {
     const match = matchPublicRoute(method, path);
     expect(match?.anonymous).toBe(false);
