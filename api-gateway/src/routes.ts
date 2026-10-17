@@ -97,6 +97,15 @@ export const PUBLIC_ROUTES: readonly PublicRoute[] = [
     description: 'Admin users CSV export',
   },
   {
+    // #55: logs de auditoría, solo lectura para SUPERADMIN.
+    roles: ['SUPERADMIN'],
+    methods: ['GET'],
+    publicPattern: /^\/identity\/admin\/audit-logs\/?$/,
+    service: 'identity',
+    rewrite: stripIdentity,
+    description: 'Admin audit logs',
+  },
+  {
     methods: ['GET', 'PATCH', 'DELETE'],
     publicPattern: /^\/identity\/users\/me\/?$/,
     service: 'identity',

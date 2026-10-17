@@ -90,6 +90,36 @@ describe('JWT and session boundary', () => {
     state.body={active:true,sub,sid,role:'SUPERADMIN'};
     await expect(authenticate(`Bearer ${await token()}`,route)).resolves.toBeUndefined();
   });
+  it.each(['USER','MODERATOR'])('audit logs return 403 for %s without proxying (#55)', async role => {
+    const {app,state} = await setup(); state.body={active:true,sub,sid,role};
+    const jwt = await token({...claims(),role:'SUPERADMIN'});
+    const response = await request(app).get('/api/identity/admin/audit-logs').set('Authorization',`Bearer ${jwt}`);
+    expect(response.status).toBe(403);
+    expect(response.body).toEqual({error:'Forbidden'});
+    expect(state.lookups).toBe(1); expect(state.writes).toBe(0);
+  });
+  it.each(['/api/identity/admin/audit-logs','/api/identity/admin/audit-logs/'])('proxies GET %s for SUPERADMIN (#55)', async path => {
+    const {app,state} = await setup(); state.body={active:true,sub,sid,role:'SUPERADMIN'};
+    const response = await request(app).get(`${path}?page=1`).set('Authorization',`Bearer ${await token()}`);
+    expect(response.status).toBe(200);
+    expect(response.text).toBe('ok');
+    expect(state.lookups).toBe(1); expect(state.writes).toBe(1);
+  });
+  it('requires a live session for audit logs (#55)', async () => {
+    const {app,state} = await setup();
+    expect((await request(app).get('/api/identity/admin/audit-logs')).status).toBe(401);
+    expect(state.lookups).toBe(0); expect(state.writes).toBe(0);
+    state.body={active:false};
+    expect((await request(app).get('/api/identity/admin/audit-logs').set('Authorization',`Bearer ${await token({...claims(),role:'SUPERADMIN'})}`)).status).toBe(401);
+    expect(state.lookups).toBe(1); expect(state.writes).toBe(0);
+  });
+  it.each(['post','put','patch','delete','head'] as const)('does not expose %s on audit logs (#55)', async method => {
+    const {app,state} = await setup(); state.body={active:true,sub,sid,role:'SUPERADMIN'};
+    const response = await request(app)[method]('/api/identity/admin/audit-logs').set('Authorization',`Bearer ${await token({...claims(),role:'SUPERADMIN'})}`);
+    expect(response.status).toBe(404);
+    if (method !== 'head') expect(response.body).toEqual({error:'Route not exposed by API Gateway'});
+    expect(state.lookups).toBe(0); expect(state.writes).toBe(0);
+  });
   it('admin block routes return 403 for USER without proxying and pass for MODERATOR and SUPERADMIN', async () => {
     const {app,state} = await setup(); const jwt = await token();
     const suspend = () => request(app).post(`/api/identity/admin/users/${sub}/suspend`).set('Authorization',`Bearer ${jwt}`).send({reason:'Spam'});
