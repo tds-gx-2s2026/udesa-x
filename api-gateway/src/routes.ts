@@ -216,6 +216,23 @@ export const PUBLIC_ROUTES: readonly PublicRoute[] = [
     description: 'Block commands',
   },
   {
+    // #133: denunciar a un usuario.
+    methods: ['POST'],
+    publicPattern: new RegExp(`^/social/reports/${UUID}/?$`, 'i'),
+    service: 'social',
+    rewrite: stripSocial,
+    description: 'Report a user',
+  },
+  {
+    // #133: denuncias pendientes para el backoffice. Social vuelve a chequear el rol.
+    roles: ['MODERATOR', 'SUPERADMIN'],
+    methods: ['GET'],
+    publicPattern: /^\/social\/admin\/reports\/?$/,
+    service: 'social',
+    rewrite: stripSocial,
+    description: 'Admin pending user reports',
+  },
+  {
     methods: ['GET'],
     publicPattern: new RegExp(`^/social/profiles/${UUID}/(followers|following)/?$`, 'i'),
     service: 'social',
