@@ -66,10 +66,13 @@ El prefijo `/api/posts/media` distingue las imágenes de publicaciones de las im
 | POST, DELETE | `/api/social/follows/:userId` | `/follows/:userId` |
 | GET | `/api/social/blocks` | `/blocks` |
 | POST, DELETE | `/api/social/blocks/:userId` | `/blocks/:userId` |
+| GET | `/api/social/follow-requests` | `/follow-requests` |
+| POST | `/api/social/follow-requests/:uuid/approve` | `/follow-requests/:uuid/approve` |
+| DELETE | `/api/social/follow-requests/:uuid` | `/follow-requests/:uuid` |
 | GET | `/api/social/profiles/:userId/followers` | `/profiles/:userId/followers` |
 | GET | `/api/social/profiles/:userId/following` | `/profiles/:userId/following` |
 
-En bloqueos y listados, `:userId` debe ser un UUID canónico; otro valor responde 404 sin llegar a Social. El query (`cursor`) se reenvía sin cambios.
+En bloqueos, solicitudes de seguimiento y listados, `:userId` (o `:uuid` en las solicitudes de seguimiento) debe ser un UUID canónico; otro valor responde 404 sin llegar a Social. El query (`cursor`) se reenvía sin cambios.
 
 ## Rutas deliberadamente no públicas
 
