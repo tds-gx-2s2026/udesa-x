@@ -93,9 +93,21 @@ describe('JWT and session boundary', () => {
     for (const role of ['MODERATOR','SUPERADMIN']) {
       state.body={active:true,sub,sid,role};
       expect((await search()).status).toBe(200);
+      // Identity recibe el path sin /identity y el query string intacto.
+      expect(state.url).toBe('/admin/users?q=ana&page=1');
       expect((await detail()).status).toBe(200);
+      expect(state.url).toBe(`/admin/users/${sub}`);
     }
     expect(state.writes).toBe(4);
+  });
+  it('strips the trailing slash before proxying, keeping the query string', async () => {
+    const {app,state} = await setup(); const jwt = await token();
+    state.body={active:true,sub,sid,role:'MODERATOR'};
+    // Spring Boot 4 no hace coincidir rutas con barra final: sin normalizar, Identity daria 404.
+    expect((await request(app).get('/api/identity/admin/users/?q=ana').set('Authorization',`Bearer ${jwt}`)).status).toBe(200);
+    expect(state.url).toBe('/admin/users?q=ana');
+    expect((await request(app).get('/api/posts/feed/').set('Authorization',`Bearer ${jwt}`)).status).toBe(200);
+    expect(state.url).toBe('/posts/feed');
   });
   it('checks the current role, not the JWT role, for restricted policies', async () => {
     const {config,state} = await setup(); const authenticate=createAuthenticator(config);
@@ -115,7 +127,7 @@ describe('JWT and session boundary', () => {
   });
   it.each([
     ['/api/identity/admin/audit-logs','/admin/audit-logs?page=1'],
-    ['/api/identity/admin/audit-logs/','/admin/audit-logs/?page=1'],
+    ['/api/identity/admin/audit-logs/','/admin/audit-logs?page=1'],
   ])('proxies GET %s for SUPERADMIN to %s (#55)', async (path, upstream) => {
     const {app,state} = await setup(); state.body={active:true,sub,sid,role:'SUPERADMIN'};
     const response = await request(app).get(`${path}?page=1`).set('Authorization',`Bearer ${await token()}`);

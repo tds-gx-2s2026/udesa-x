@@ -318,10 +318,17 @@ export function matchPublicRoute(method: string, path: string): RouteMatch | nul
         anonymous: isAnonymous(normalizedMethod, path),
         roles: route.roles ?? ['USER', 'MODERATOR', 'SUPERADMIN'],
         service: route.service,
-        upstreamPath: route.rewrite(path),
+        upstreamPath: withoutTrailingSlash(route.rewrite(path)),
         description: route.description,
       }
     : null;
+}
+
+// The allowlist accepts an optional trailing slash, but Identity runs Spring Boot 4,
+// which does not match `/admin/users/` to `/admin/users` and answers 404. The
+// upstream always gets the path without it; the root stays `/`.
+function withoutTrailingSlash(path: string): string {
+  return path.length > 1 && path.endsWith('/') ? path.slice(0, -1) : path;
 }
 
 // Anonymous media reads; the gateway gives them their own rate-limit quota.
