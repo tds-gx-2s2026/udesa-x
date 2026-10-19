@@ -97,6 +97,15 @@ export const PUBLIC_ROUTES: readonly PublicRoute[] = [
     description: 'Admin users CSV export',
   },
   {
+    // #55: logs de auditoría, solo lectura para SUPERADMIN.
+    roles: ['SUPERADMIN'],
+    methods: ['GET'],
+    publicPattern: /^\/identity\/admin\/audit-logs\/?$/,
+    service: 'identity',
+    rewrite: stripIdentity,
+    description: 'Admin audit logs',
+  },
+  {
     methods: ['GET', 'PATCH', 'DELETE'],
     publicPattern: /^\/identity\/users\/me\/?$/,
     service: 'identity',
@@ -214,6 +223,50 @@ export const PUBLIC_ROUTES: readonly PublicRoute[] = [
     service: 'social',
     rewrite: stripSocial,
     description: 'Block commands',
+  },
+  {
+    // #133: denunciar a un usuario.
+    methods: ['POST'],
+    publicPattern: new RegExp(`^/social/reports/${UUID}/?$`, 'i'),
+    service: 'social',
+    rewrite: stripSocial,
+    description: 'Report a user',
+  },
+  {
+    // #133: denuncias pendientes para el backoffice. Social vuelve a chequear el rol.
+    roles: ['MODERATOR', 'SUPERADMIN'],
+    methods: ['GET'],
+    publicPattern: /^\/social\/admin\/reports\/?$/,
+    service: 'social',
+    rewrite: stripSocial,
+    description: 'Admin pending user reports',
+  },
+  {
+    // #56: casos de denuncias agrupados por usuario reportado para el backoffice. Social vuelve a chequear el rol.
+    roles: ['MODERATOR', 'SUPERADMIN'],
+    methods: ['GET'],
+    publicPattern: /^\/social\/admin\/reports\/cases\/?$/,
+    service: 'social',
+    rewrite: stripSocial,
+    description: 'Admin report cases',
+  },
+  {
+    // #56: descartar una denuncia individual. Social vuelve a chequear el rol.
+    roles: ['MODERATOR', 'SUPERADMIN'],
+    methods: ['POST'],
+    publicPattern: new RegExp(`^/social/admin/reports/${UUID}/dismiss/?$`, 'i'),
+    service: 'social',
+    rewrite: stripSocial,
+    description: 'Admin dismiss report',
+  },
+  {
+    // #56: resolver el caso de un usuario reportado. Social vuelve a chequear el rol.
+    roles: ['MODERATOR', 'SUPERADMIN'],
+    methods: ['POST'],
+    publicPattern: new RegExp(`^/social/admin/reports/cases/${UUID}/resolve/?$`, 'i'),
+    service: 'social',
+    rewrite: stripSocial,
+    description: 'Admin resolve report case',
   },
   {
     methods: ['GET'],
