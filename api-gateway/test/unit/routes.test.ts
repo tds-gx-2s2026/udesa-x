@@ -39,6 +39,9 @@ describe('public route allowlist', () => {
     ['GET', '/identity/admin/audit-logs/', 'identity', '/admin/audit-logs/'],
     ['POST', '/social/reports/550e8400-e29b-41d4-a716-446655440000', 'social', '/reports/550e8400-e29b-41d4-a716-446655440000'],
     ['GET', '/social/admin/reports', 'social', '/admin/reports'],
+    ['GET', '/social/admin/reports/cases', 'social', '/admin/reports/cases'],
+    ['POST', '/social/admin/reports/550e8400-e29b-41d4-a716-446655440000/dismiss', 'social', '/admin/reports/550e8400-e29b-41d4-a716-446655440000/dismiss'],
+    ['POST', '/social/admin/reports/cases/550e8400-e29b-41d4-a716-446655440000/resolve', 'social', '/admin/reports/cases/550e8400-e29b-41d4-a716-446655440000/resolve'],
   ])('maps %s %s', (method, path, service, upstreamPath) => {
     expect(matchPublicRoute(method, path)).toMatchObject({ service, upstreamPath });
   });
@@ -71,6 +74,10 @@ describe('public route allowlist', () => {
     ['GET', '/social/reports/550e8400-e29b-41d4-a716-446655440000'],
     ['POST', '/social/reports/not-a-uuid'],
     ['POST', '/social/admin/reports'],
+    ['GET', '/social/admin/reports/550e8400-e29b-41d4-a716-446655440000/dismiss'],
+    ['POST', '/social/admin/reports/not-a-uuid/dismiss'],
+    ['POST', '/social/admin/reports/cases'],
+    ['DELETE', '/social/admin/reports/cases/550e8400-e29b-41d4-a716-446655440000/resolve'],
     ['POST', '/social/blocks'],
     ['DELETE', '/social/blocks'],
     ['GET', '/social/blocks/550e8400-e29b-41d4-a716-446655440000'],
@@ -153,6 +160,9 @@ describe('public route allowlist', () => {
     ['POST', '/identity/admin/users/550e8400-e29b-41d4-a716-446655440000/suspend'],
     ['POST', '/identity/admin/users/550e8400-e29b-41d4-a716-446655440000/reactivate'],
     ['GET', '/social/admin/reports'],
+    ['GET', '/social/admin/reports/cases'],
+    ['POST', '/social/admin/reports/550e8400-e29b-41d4-a716-446655440000/dismiss'],
+    ['POST', '/social/admin/reports/cases/550e8400-e29b-41d4-a716-446655440000/resolve'],
   ])('restricts %s %s to administrative roles', (method, path) => {
     const match = matchPublicRoute(method, path);
     expect(match?.anonymous).toBe(false);
