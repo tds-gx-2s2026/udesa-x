@@ -35,6 +35,8 @@ describe('public route allowlist', () => {
     ['GET', '/social/profiles/550e8400-e29b-41d4-a716-446655440000/followers', 'social', '/profiles/550e8400-e29b-41d4-a716-446655440000/followers'],
     ['GET', '/social/profiles/550e8400-e29b-41d4-a716-446655440000/following', 'social', '/profiles/550e8400-e29b-41d4-a716-446655440000/following'],
     ['GET', '/identity/admin/users/export', 'identity', '/admin/users/export'],
+    ['GET', '/identity/admin/audit-logs', 'identity', '/admin/audit-logs'],
+    ['GET', '/identity/admin/audit-logs/', 'identity', '/admin/audit-logs/'],
     ['POST', '/social/reports/550e8400-e29b-41d4-a716-446655440000', 'social', '/reports/550e8400-e29b-41d4-a716-446655440000'],
     ['GET', '/social/admin/reports', 'social', '/admin/reports'],
   ])('maps %s %s', (method, path, service, upstreamPath) => {
@@ -92,6 +94,22 @@ describe('public route allowlist', () => {
     ['POST', '/identity/admin/users/export'],
     ['GET', '/identity/admin/users/export/all'],
     ['GET', '/identity/admin/users/EXPORT'],
+    ['POST', '/identity/admin/audit-logs'],
+    ['PUT', '/identity/admin/audit-logs'],
+    ['PATCH', '/identity/admin/audit-logs'],
+    ['DELETE', '/identity/admin/audit-logs'],
+    ['HEAD', '/identity/admin/audit-logs'],
+    ['POST', '/identity/admin/audit-logs/'],
+    ['PUT', '/identity/admin/audit-logs/'],
+    ['PATCH', '/identity/admin/audit-logs/'],
+    ['DELETE', '/identity/admin/audit-logs/'],
+    ['HEAD', '/identity/admin/audit-logs/'],
+    ['GET', '/identity/admin/audit-logs/42'],
+    ['GET', '/identity/admin/audit-logs/extra'],
+    ['GET', '/identity/admin/audit-logs//'],
+    ['GET', '/identity/admin/audit-logs-extra'],
+    ['GET', '/identity/admin/AUDIT-LOGS'],
+    ['GET', '/identity/ADMIN/audit-logs'],
   ])('rejects non-allowlisted %s %s', (method, path) => {
     expect(matchPublicRoute(method, path)).toBeNull();
   });
@@ -155,6 +173,12 @@ describe('public route allowlist', () => {
 
   it('restricts the user export to SUPERADMIN (#169)', () => {
     const match = matchPublicRoute('GET', '/identity/admin/users/export');
+    expect(match?.anonymous).toBe(false);
+    expect(match?.roles).toEqual(['SUPERADMIN']);
+  });
+
+  it.each(['/identity/admin/audit-logs', '/identity/admin/audit-logs/'])('restricts GET %s to SUPERADMIN (#55)', (path) => {
+    const match = matchPublicRoute('GET', path);
     expect(match?.anonymous).toBe(false);
     expect(match?.roles).toEqual(['SUPERADMIN']);
   });
