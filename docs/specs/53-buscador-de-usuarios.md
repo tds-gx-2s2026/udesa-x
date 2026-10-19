@@ -34,7 +34,8 @@ de #54.
 | D6 | Páginas numeradas de 20, con el total de resultados y de páginas | Cursor opaco como la búsqueda de la app (sin total ni salto de página) |
 | D7 | Orden: registro más reciente primero, con desempate por id | Handle A-Z; relevancia |
 | D8 | La pantalla `/usuarios` pasa a ser buscador, tabla y panel de detalle con las acciones de bloqueo de #54. El endpoint `lookup` se mantiene | Una página aparte (dos buscadores en el panel) |
-| D9 | Pueden buscar `MODERATOR` y `SUPERADMIN`, como en el lookup de #54 | Solo `SUPERADMIN` |
+| D9 | Pueden buscar `MODERATOR` y `SUPERADMIN`, como en el lookup de #54. Identity relee rol y estado del actor desde la base, como en el export | Solo `SUPERADMIN` |
+| D10 | Si el texto es un UUID, se busca esa cuenta por id exacto (agregado en la review de identity-service#67), para pegar un id sacado de un log o de una denuncia | Solo email o handle (se perdía lo que permitía el lookup de #54) |
 
 ---
 
@@ -67,9 +68,11 @@ nuevo por Identity.
 }
 ```
 
-- `q` es opcional; vacío o ausente no filtra. Más de 320 caracteres → `400`.
-- `page` empieza en 0. Negativo, mayor que 500 o no numérico → `400`. El tope de 500 es el
-  mismo offset máximo (10.000 filas) que la búsqueda de la app.
+- `q` es opcional; vacío o ausente no filtra. Un UUID busca esa cuenta por id (D10). Más de
+  320 caracteres → `400`.
+- `page` empieza en 0 y llega hasta 499. Negativo, de 500 en adelante o no numérico → `400`.
+  El tope es el mismo offset máximo (10.000 filas) que la búsqueda de la app.
+- El Gateway saca la barra final antes de reenviar: `/admin/users/?q=ana` funciona igual.
 
 **`GET /api/identity/admin/users/{id}`** → identity `GET /admin/users/{id}`
 
@@ -103,8 +106,10 @@ Con `X-Internal-Api-Key`. No se publican en el Gateway.
 | social | `GET /internal/users/{id}/follow-counts` | `{ "followers": 7, "following": 3 }` | Follows `ACCEPTED`, la misma fuente que el perfil público |
 | post | `GET /internal/users/{id}/posts-count` | `{ "postsCount": 12 }` | `ORIGINAL` y `REPLY` con `deleted != true` (D3) |
 
-Un id sin datos devuelve ceros: si el usuario existe lo decide Identity. Identity usa los
-timeouts de su `RestTemplate` (1 s de conexión, 2 s de lectura) y no reintenta.
+Un id sin datos devuelve ceros: si el usuario existe lo decide Identity. Identity pide los
+dos en paralelo, con los timeouts de su `RestTemplate` (1 s de conexión, 2 s de lectura), y
+no reintenta. Solo acepta contadores enteros y no negativos; cualquier otra cosa cuenta
+como "no respondió".
 
 ---
 
