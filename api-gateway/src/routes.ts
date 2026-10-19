@@ -233,6 +233,33 @@ export const PUBLIC_ROUTES: readonly PublicRoute[] = [
     description: 'Admin pending user reports',
   },
   {
+    // #56: casos de denuncias agrupados por usuario reportado para el backoffice. Social vuelve a chequear el rol.
+    roles: ['MODERATOR', 'SUPERADMIN'],
+    methods: ['GET'],
+    publicPattern: /^\/social\/admin\/reports\/cases\/?$/,
+    service: 'social',
+    rewrite: stripSocial,
+    description: 'Admin report cases',
+  },
+  {
+    // #56: descartar una denuncia individual. Social vuelve a chequear el rol.
+    roles: ['MODERATOR', 'SUPERADMIN'],
+    methods: ['POST'],
+    publicPattern: new RegExp(`^/social/admin/reports/${UUID}/dismiss/?$`, 'i'),
+    service: 'social',
+    rewrite: stripSocial,
+    description: 'Admin dismiss report',
+  },
+  {
+    // #56: resolver el caso de un usuario reportado. Social vuelve a chequear el rol.
+    roles: ['MODERATOR', 'SUPERADMIN'],
+    methods: ['POST'],
+    publicPattern: new RegExp(`^/social/admin/reports/cases/${UUID}/resolve/?$`, 'i'),
+    service: 'social',
+    rewrite: stripSocial,
+    description: 'Admin resolve report case',
+  },
+  {
     methods: ['GET'],
     publicPattern: new RegExp(`^/social/profiles/${UUID}/(followers|following)/?$`, 'i'),
     service: 'social',
