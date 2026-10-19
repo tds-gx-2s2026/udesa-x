@@ -39,6 +39,7 @@ udesa-x (transversales)
 
 identity-service
 - [#50 Creación de administradores](https://github.com/tds-gx-2s2026/identity-service/blob/main/docs/specs/50-creacion-de-administradores.md)
+- [#55 Logs de auditoría](https://github.com/tds-gx-2s2026/identity-service/blob/main/docs/specs/55-logs-de-auditoria.md)
 - [#217 Propagación del cambio de privacidad a social](https://github.com/tds-gx-2s2026/identity-service/blob/main/docs/specs/217-privacy-propagation.md)
 - [#222 Storage S3 de foto de perfil y portada](https://github.com/tds-gx-2s2026/identity-service/blob/main/docs/specs/222-media-s3.md)
 

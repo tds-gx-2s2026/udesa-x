@@ -34,6 +34,7 @@ Las rutas de producto requieren el prefijo `/api/`, sensible a mayúsculas. Los 
 | POST | `/api/identity/admin/users/:id/suspend` | `/admin/users/:id/suspend` |
 | POST | `/api/identity/admin/users/:id/reactivate` | `/admin/users/:id/reactivate` |
 | GET | `/api/identity/admin/users/export` | `/admin/users/export` |
+| GET | `/api/identity/admin/audit-logs` | `/admin/audit-logs` |
 | GET, POST | `/api/identity/admin/admins` | `/admin/admins` |
 | POST | `/api/identity/admin/admins/:uuid/temporary-password` | `/admin/admins/:uuid/temporary-password` |
 
@@ -43,7 +44,7 @@ El buscador (`GET /api/identity/admin/users`) y el detalle (`GET /api/identity/a
 
 `/api/identity/admin/users/export` es exclusiva de `SUPERADMIN`, según el rol actual que devuelve `session-state` (#169). Un `USER` o `MODERATOR` recibe `403` sin que el request llegue a Identity, que igual vuelve a exigir el rol.
 
-Las rutas `/api/identity/admin/admins/**` (#50) solo admiten el rol `SUPERADMIN`, leído del estado de sesión actual; con otro rol el Gateway responde `403` antes de llegar a Identity, que igual vuelve a validar al actor. `first-password` es anónima, como el login administrativo: es el cambio obligatorio de la contraseña temporal y todavía no hay sesión. Fuera de estas rutas, de las de bloqueo, del buscador y de `export`, el resto de `/api/identity/admin/**` sigue sin publicarse.
+Las rutas `/api/identity/admin/admins/**` (#50) solo admiten el rol `SUPERADMIN`, leído del estado de sesión actual; con otro rol el Gateway responde `403` antes de llegar a Identity, que igual vuelve a validar al actor. `first-password` es anónima, como el login administrativo: es el cambio obligatorio de la contraseña temporal y todavía no hay sesión. `GET /api/identity/admin/audit-logs` (#55) es una consulta de solo lectura exclusiva de `SUPERADMIN`, según el rol actual que devuelve `session-state`. Fuera de las rutas enumeradas, el resto de `/api/identity/admin/**` sigue sin publicarse.
 
 `GET /api/identity/auth/verify-email` y `GET /api/identity/auth/reset-password` son anónimas: son los links del mail, que abren una página HTML servida por Identity. El formulario de nueva contraseña hace `POST` form-urlencoded a `/api/identity/auth/reset-password`; el Gateway no parsea bodies y reenvía el body y el `Content-Type` sin tocarlos.
 
@@ -72,8 +73,15 @@ El prefijo `/api/posts/media` distingue las imágenes de publicaciones de las im
 | POST, DELETE | `/api/social/blocks/:userId` | `/blocks/:userId` |
 | GET | `/api/social/profiles/:userId/followers` | `/profiles/:userId/followers` |
 | GET | `/api/social/profiles/:userId/following` | `/profiles/:userId/following` |
+| POST | `/api/social/reports/:userId` | `/reports/:userId` |
+| GET | `/api/social/admin/reports` | `/admin/reports` |
+| GET | `/api/social/admin/reports/cases` | `/admin/reports/cases` |
+| POST | `/api/social/admin/reports/:id/dismiss` | `/admin/reports/:id/dismiss` |
+| POST | `/api/social/admin/reports/cases/:userId/resolve` | `/admin/reports/cases/:userId/resolve` |
 
-En bloqueos y listados, `:userId` debe ser un UUID canónico; otro valor responde 404 sin llegar a Social. El query (`cursor`) se reenvía sin cambios.
+En bloqueos, listados y denuncias, `:userId` y `:id` deben ser UUID canónicos; otro valor responde 404 sin llegar a Social. El query (`cursor`, `page`) se reenvía sin cambios.
+
+Las rutas `/api/social/admin/reports/**` (#133 y #56) quedan restringidas a `MODERATOR` y `SUPERADMIN`, según el rol actual que devuelve `session-state`. Un `USER` recibe `403` sin que el request llegue a Social, que igual vuelve a exigir el rol. Denunciar (`POST /api/social/reports/:userId`, #133) admite cualquier rol.
 
 ## Rutas deliberadamente no públicas
 

@@ -35,6 +35,13 @@ describe('public route allowlist', () => {
     ['GET', '/social/profiles/550e8400-e29b-41d4-a716-446655440000/followers', 'social', '/profiles/550e8400-e29b-41d4-a716-446655440000/followers'],
     ['GET', '/social/profiles/550e8400-e29b-41d4-a716-446655440000/following', 'social', '/profiles/550e8400-e29b-41d4-a716-446655440000/following'],
     ['GET', '/identity/admin/users/export', 'identity', '/admin/users/export'],
+    ['GET', '/identity/admin/audit-logs', 'identity', '/admin/audit-logs'],
+    ['GET', '/identity/admin/audit-logs/', 'identity', '/admin/audit-logs/'],
+    ['POST', '/social/reports/550e8400-e29b-41d4-a716-446655440000', 'social', '/reports/550e8400-e29b-41d4-a716-446655440000'],
+    ['GET', '/social/admin/reports', 'social', '/admin/reports'],
+    ['GET', '/social/admin/reports/cases', 'social', '/admin/reports/cases'],
+    ['POST', '/social/admin/reports/550e8400-e29b-41d4-a716-446655440000/dismiss', 'social', '/admin/reports/550e8400-e29b-41d4-a716-446655440000/dismiss'],
+    ['POST', '/social/admin/reports/cases/550e8400-e29b-41d4-a716-446655440000/resolve', 'social', '/admin/reports/cases/550e8400-e29b-41d4-a716-446655440000/resolve'],
     ['GET', '/identity/admin/users', 'identity', '/admin/users'],
     ['GET', '/identity/admin/users/', 'identity', '/admin/users/'],
     ['GET', '/identity/admin/users/550e8400-e29b-41d4-a716-446655440000', 'identity', '/admin/users/550e8400-e29b-41d4-a716-446655440000'],
@@ -67,6 +74,13 @@ describe('public route allowlist', () => {
     ['DELETE', '/posts/feed'],
     ['POST', '/identity/users/search'],
     ['GET', '/social/profiles/550e8400-e29b-41d4-a716-446655440000/social'],
+    ['GET', '/social/reports/550e8400-e29b-41d4-a716-446655440000'],
+    ['POST', '/social/reports/not-a-uuid'],
+    ['POST', '/social/admin/reports'],
+    ['GET', '/social/admin/reports/550e8400-e29b-41d4-a716-446655440000/dismiss'],
+    ['POST', '/social/admin/reports/not-a-uuid/dismiss'],
+    ['POST', '/social/admin/reports/cases'],
+    ['DELETE', '/social/admin/reports/cases/550e8400-e29b-41d4-a716-446655440000/resolve'],
     ['POST', '/social/blocks'],
     ['DELETE', '/social/blocks'],
     ['GET', '/social/blocks/550e8400-e29b-41d4-a716-446655440000'],
@@ -94,6 +108,22 @@ describe('public route allowlist', () => {
     ['POST', '/identity/admin/users/export'],
     ['GET', '/identity/admin/users/export/all'],
     ['GET', '/identity/admin/users/EXPORT'],
+    ['POST', '/identity/admin/audit-logs'],
+    ['PUT', '/identity/admin/audit-logs'],
+    ['PATCH', '/identity/admin/audit-logs'],
+    ['DELETE', '/identity/admin/audit-logs'],
+    ['HEAD', '/identity/admin/audit-logs'],
+    ['POST', '/identity/admin/audit-logs/'],
+    ['PUT', '/identity/admin/audit-logs/'],
+    ['PATCH', '/identity/admin/audit-logs/'],
+    ['DELETE', '/identity/admin/audit-logs/'],
+    ['HEAD', '/identity/admin/audit-logs/'],
+    ['GET', '/identity/admin/audit-logs/42'],
+    ['GET', '/identity/admin/audit-logs/extra'],
+    ['GET', '/identity/admin/audit-logs//'],
+    ['GET', '/identity/admin/audit-logs-extra'],
+    ['GET', '/identity/admin/AUDIT-LOGS'],
+    ['GET', '/identity/ADMIN/audit-logs'],
   ])('rejects non-allowlisted %s %s', (method, path) => {
     expect(matchPublicRoute(method, path)).toBeNull();
   });
@@ -136,6 +166,10 @@ describe('public route allowlist', () => {
     ['GET', '/identity/admin/users/lookup'],
     ['POST', '/identity/admin/users/550e8400-e29b-41d4-a716-446655440000/suspend'],
     ['POST', '/identity/admin/users/550e8400-e29b-41d4-a716-446655440000/reactivate'],
+    ['GET', '/social/admin/reports'],
+    ['GET', '/social/admin/reports/cases'],
+    ['POST', '/social/admin/reports/550e8400-e29b-41d4-a716-446655440000/dismiss'],
+    ['POST', '/social/admin/reports/cases/550e8400-e29b-41d4-a716-446655440000/resolve'],
     ['GET', '/identity/admin/users'],
     ['GET', '/identity/admin/users/550e8400-e29b-41d4-a716-446655440000'],
   ])('restricts %s %s to administrative roles', (method, path) => {
@@ -158,6 +192,12 @@ describe('public route allowlist', () => {
 
   it('restricts the user export to SUPERADMIN (#169)', () => {
     const match = matchPublicRoute('GET', '/identity/admin/users/export');
+    expect(match?.anonymous).toBe(false);
+    expect(match?.roles).toEqual(['SUPERADMIN']);
+  });
+
+  it.each(['/identity/admin/audit-logs', '/identity/admin/audit-logs/'])('restricts GET %s to SUPERADMIN (#55)', (path) => {
+    const match = matchPublicRoute('GET', path);
     expect(match?.anonymous).toBe(false);
     expect(match?.roles).toEqual(['SUPERADMIN']);
   });
