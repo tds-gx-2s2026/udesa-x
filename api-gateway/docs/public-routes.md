@@ -67,6 +67,9 @@ El prefijo `/api/posts/media` distingue las imágenes de publicaciones de las im
 | POST, DELETE | `/api/social/follows/:userId` | `/follows/:userId` |
 | GET | `/api/social/blocks` | `/blocks` |
 | POST, DELETE | `/api/social/blocks/:userId` | `/blocks/:userId` |
+| GET | `/api/social/follow-requests` | `/follow-requests` |
+| POST | `/api/social/follow-requests/:userId/approve` | `/follow-requests/:userId/approve` |
+| DELETE | `/api/social/follow-requests/:userId` | `/follow-requests/:userId` |
 | GET | `/api/social/profiles/:userId/followers` | `/profiles/:userId/followers` |
 | GET | `/api/social/profiles/:userId/following` | `/profiles/:userId/following` |
 | POST | `/api/social/reports/:userId` | `/reports/:userId` |
@@ -75,7 +78,7 @@ El prefijo `/api/posts/media` distingue las imágenes de publicaciones de las im
 | POST | `/api/social/admin/reports/:id/dismiss` | `/admin/reports/:id/dismiss` |
 | POST | `/api/social/admin/reports/cases/:userId/resolve` | `/admin/reports/cases/:userId/resolve` |
 
-En bloqueos, listados y denuncias, `:userId` y `:id` deben ser UUID canónicos; otro valor responde 404 sin llegar a Social. El query (`cursor`, `page`) se reenvía sin cambios.
+En bloqueos, solicitudes de seguimiento, listados y denuncias, `:userId` y `:id` deben ser UUID canónicos; otro valor responde 404 sin llegar a Social. El query (`cursor`, `page`) se reenvía sin cambios.
 
 Las rutas `/api/social/admin/reports/**` (#133 y #56) quedan restringidas a `MODERATOR` y `SUPERADMIN`, según el rol actual que devuelve `session-state`. Un `USER` recibe `403` sin que el request llegue a Social, que igual vuelve a exigir el rol. Denunciar (`POST /api/social/reports/:userId`, #133) admite cualquier rol.
 

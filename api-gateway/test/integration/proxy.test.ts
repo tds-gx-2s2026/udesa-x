@@ -75,6 +75,15 @@ describe('gateway proxy', () => {
         expect(block.status).toBe(200);
         expect(block.body).toMatchObject({ method: method.toUpperCase(), url: '/blocks/550e8400-e29b-41d4-a716-446655440000' });
       }
+      const requests = await request(app).get('/api/social/follow-requests?cursor=eyJpZCI6MX0%3D').set('Authorization', 'Bearer test-token');
+      expect(requests.status).toBe(200);
+      expect(requests.body).toMatchObject({ method: 'GET', url: '/follow-requests?cursor=eyJpZCI6MX0%3D', authorization: 'Bearer test-token' });
+      const approve = await request(app).post('/api/social/follow-requests/550e8400-e29b-41d4-a716-446655440000/approve');
+      expect(approve.status).toBe(200);
+      expect(approve.body).toMatchObject({ method: 'POST', url: '/follow-requests/550e8400-e29b-41d4-a716-446655440000/approve' });
+      const reject = await request(app).delete('/api/social/follow-requests/550e8400-e29b-41d4-a716-446655440000');
+      expect(reject.status).toBe(200);
+      expect(reject.body).toMatchObject({ method: 'DELETE', url: '/follow-requests/550e8400-e29b-41d4-a716-446655440000' });
       for (const list of ['followers', 'following']) {
         const connections = await request(app).get(`/api/social/profiles/550e8400-e29b-41d4-a716-446655440000/${list}?cursor=abc`);
         expect(connections.status).toBe(200);
