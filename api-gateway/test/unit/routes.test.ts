@@ -37,6 +37,8 @@ describe('public route allowlist', () => {
     ['GET', '/identity/admin/users/export', 'identity', '/admin/users/export'],
     ['GET', '/identity/admin/audit-logs', 'identity', '/admin/audit-logs'],
     ['GET', '/identity/admin/audit-logs/', 'identity', '/admin/audit-logs/'],
+    ['POST', '/social/reports/550e8400-e29b-41d4-a716-446655440000', 'social', '/reports/550e8400-e29b-41d4-a716-446655440000'],
+    ['GET', '/social/admin/reports', 'social', '/admin/reports'],
   ])('maps %s %s', (method, path, service, upstreamPath) => {
     expect(matchPublicRoute(method, path)).toMatchObject({ service, upstreamPath });
   });
@@ -66,6 +68,9 @@ describe('public route allowlist', () => {
     ['DELETE', '/posts/feed'],
     ['POST', '/identity/users/search'],
     ['GET', '/social/profiles/550e8400-e29b-41d4-a716-446655440000/social'],
+    ['GET', '/social/reports/550e8400-e29b-41d4-a716-446655440000'],
+    ['POST', '/social/reports/not-a-uuid'],
+    ['POST', '/social/admin/reports'],
     ['POST', '/social/blocks'],
     ['DELETE', '/social/blocks'],
     ['GET', '/social/blocks/550e8400-e29b-41d4-a716-446655440000'],
@@ -147,6 +152,7 @@ describe('public route allowlist', () => {
     ['GET', '/identity/admin/users/lookup'],
     ['POST', '/identity/admin/users/550e8400-e29b-41d4-a716-446655440000/suspend'],
     ['POST', '/identity/admin/users/550e8400-e29b-41d4-a716-446655440000/reactivate'],
+    ['GET', '/social/admin/reports'],
   ])('restricts %s %s to administrative roles', (method, path) => {
     const match = matchPublicRoute(method, path);
     expect(match?.anonymous).toBe(false);
