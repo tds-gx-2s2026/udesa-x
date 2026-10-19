@@ -55,10 +55,20 @@ erDiagram
         varchar token UK
         boolean used
     }
+    admin_audit_logs {
+        bigint id PK
+        timestamptz created_at
+        uuid actor_id
+        varchar actor_email
+        varchar action
+        uuid target_user_id
+        text detail
+    }
 ```
 
 - `users` también guarda el hash de la contraseña, los intentos fallidos y los bloqueos temporales de login, la suspensión hecha por un admin y en qué estado está el aviso de baja a social y a post ([ADR 0005](adr/0005-baja-de-cuenta-con-reconciliacion.md)).
 - Cada login abre una sesión en `auth_sessions`, y cada refresh token pertenece a una sesión. En cada request autenticado, el Gateway le pregunta a identity si la sesión sigue activa ([ADR 0003](adr/0003-gateway-unica-entrada-y-sesion-en-cada-request.md)).
+- `admin_audit_logs` guarda las acciones administrativas que terminaron bien: ID y email del administrador al momento de la acción, acción, ID de la cuenta afectada (si corresponde), detalle opcional y fecha y hora. Sirve para consultar el historial de cambios sensibles y exportaciones; es de solo agregado: los registros no se modifican ni se borran (#55).
 
 ## social-service
 
