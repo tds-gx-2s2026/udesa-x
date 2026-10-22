@@ -288,6 +288,27 @@ export const PUBLIC_ROUTES: readonly PublicRoute[] = [
   },
   {
     methods: ['GET'],
+    publicPattern: /^\/social\/follow-requests\/?$/,
+    service: 'social',
+    rewrite: stripSocial,
+    description: 'Pending follow requests received by the current user (#242)',
+  },
+  {
+    methods: ['POST'],
+    publicPattern: new RegExp(`^/social/follow-requests/${UUID}/approve/?$`, 'i'),
+    service: 'social',
+    rewrite: stripSocial,
+    description: 'Approve a received follow request (#242)',
+  },
+  {
+    methods: ['DELETE'],
+    publicPattern: new RegExp(`^/social/follow-requests/${UUID}/?$`, 'i'),
+    service: 'social',
+    rewrite: stripSocial,
+    description: 'Reject a received follow request (#242)',
+  },
+  {
+    methods: ['GET'],
     publicPattern: new RegExp(`^/social/profiles/${UUID}/(followers|following)/?$`, 'i'),
     service: 'social',
     rewrite: stripSocial,

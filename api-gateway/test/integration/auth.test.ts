@@ -181,6 +181,9 @@ describe('JWT and session boundary', () => {
     ['get', '/api/social/blocks'],
     ['post', `/api/social/blocks/${sub}`],
     ['delete', `/api/social/blocks/${sub}`],
+    ['get', '/api/social/follow-requests'],
+    ['post', `/api/social/follow-requests/${sub}/approve`],
+    ['delete', `/api/social/follow-requests/${sub}`],
     ['get', `/api/social/profiles/${sub}/followers`],
     ['get', `/api/social/profiles/${sub}/following`],
   ] as const)('requires a live session for %s %s', async (method, path) => {
