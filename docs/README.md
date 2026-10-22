@@ -23,6 +23,7 @@ Un ADR registra una decisión que afecta a más de un servicio o que cuesta reve
 | [0004](adr/0004-llamadas-internas-por-http-con-api-key.md) | Los servicios se llaman por HTTP, en rutas `/internal` con API key |
 | [0005](adr/0005-baja-de-cuenta-con-reconciliacion.md) | La baja de cuenta se propaga con reintentos, no con una transacción entre servicios |
 | [0006](adr/0006-media-en-s3-con-irsa.md) | Las imágenes se guardan en S3, y los pods reciben credenciales temporales de AWS (IRSA) |
+| [0007](adr/0007-notificaciones-en-servicio-propio-con-outbox.md) | *Propuesta:* las notificaciones viven en un servicio propio y reciben los eventos por HTTP con outbox |
 
 Para agregar uno, copiá la estructura del [0002](adr/0002-una-base-por-servicio.md) (Contexto, Decisión, Alternativas descartadas, Consecuencias) y usá el número siguiente.
 
@@ -31,6 +32,7 @@ Para agregar uno, copiá la estructura del [0002](adr/0002-una-base-por-servicio
 Cada spec dice qué se decidió en una issue, qué queda afuera y cómo se valida. Vive en el repo del servicio que la implementa. Si atraviesa varios servicios, vive acá.
 
 udesa-x (transversales)
+- [#65 Base de notificaciones push e in-app](specs/65-base-de-notificaciones.md) *(propuesta)*
 - [#9 Eliminación de cuenta](specs/9-eliminacion-de-cuenta.md)
 - [#191 Contrato de URL pública de media](specs/191-url-publica-de-media.md)
 - [#68 Continuous Deployment](specs/68-continuous-deployment.md): pipelines de deploy por repo, versión por SHA y rollback
