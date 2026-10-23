@@ -24,6 +24,9 @@ describe('public route allowlist', () => {
     ['GET', '/posts/507f1f77bcf86cd799439011/replies', 'post', '/posts/507f1f77bcf86cd799439011/replies'],
     ['POST', '/posts/507f1f77bcf86cd799439011/replies', 'post', '/posts/507f1f77bcf86cd799439011/replies'],
     ['GET', '/posts/media/image.jpg', 'post', '/media/image.jpg'],
+    ['PUT', '/posts/507f1f77bcf86cd799439011/bookmark', 'post', '/posts/507f1f77bcf86cd799439011/bookmark'],
+    ['DELETE', '/posts/507f1f77bcf86cd799439011/bookmark', 'post', '/posts/507f1f77bcf86cd799439011/bookmark'],
+    ['GET', '/posts/bookmarks', 'post', '/posts/bookmarks'],
     ['GET', '/profiles/550e8400-e29b-41d4-a716-446655440000', 'post', '/profiles/550e8400-e29b-41d4-a716-446655440000'],
     ['POST', '/social/follows/550e8400-e29b-41d4-a716-446655440000', 'social', '/follows/550e8400-e29b-41d4-a716-446655440000'],
     ['GET', '/identity/admin/users/lookup', 'identity', '/admin/users/lookup'],
@@ -75,6 +78,9 @@ describe('public route allowlist', () => {
     ['POST', '/profiles/550e8400-e29b-41d4-a716-446655440000'],
     ['DELETE', '/posts/search'],
     ['DELETE', '/posts/feed'],
+    ['GET', '/posts/507f1f77bcf86cd799439011/bookmark'],
+    ['POST', '/posts/bookmarks'],
+    ['DELETE', '/posts/bookmarks'],
     ['POST', '/identity/users/search'],
     ['GET', '/social/profiles/550e8400-e29b-41d4-a716-446655440000/social'],
     ['GET', '/social/reports/550e8400-e29b-41d4-a716-446655440000'],
@@ -151,6 +157,19 @@ describe('public route allowlist', () => {
     '/posts/media/..',
   ])('rejects normalization bypass %s', (path) => {
     expect(matchPublicRoute('GET', path)).toBeNull();
+  });
+
+  it('matches GET /posts/bookmarks with "Bookmarks list" and not "Read or delete post"', () => {
+    expect(matchPublicRoute('GET', '/posts/bookmarks')?.description).toBe('Bookmarks list');
+    expect(matchPublicRoute('GET', '/posts/bookmarks/')?.upstreamPath).toBe('/posts/bookmarks');
+  });
+
+  it.each([
+    ['PUT', '/posts/507f1f77bcf86cd799439011/bookmark'],
+    ['DELETE', '/posts/507f1f77bcf86cd799439011/bookmark'],
+    ['GET', '/posts/bookmarks'],
+  ])('keeps the bookmark route %s %s authenticated', (method, path) => {
+    expect(matchPublicRoute(method, path)?.anonymous).toBe(false);
   });
 
   it('restricts administrator management to SUPERADMIN and keeps the password change anonymous', () => {

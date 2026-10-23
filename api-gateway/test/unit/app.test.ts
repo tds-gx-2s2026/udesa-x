@@ -108,6 +108,16 @@ describe('gateway app', () => {
     expect(forwarded.headers['x-served-by']).toBeUndefined();
   });
 
+  it('forwards GET /api/posts/bookmarks with its query, authenticated', async () => {
+    const spy = vi.fn();
+    const authenticate = vi.fn(async () => ({ userId: 'u', role: 'USER' }));
+    const response = await request(createApp(config, { proxies: fakeProxies(spy), authenticate }))
+      .get('/api/posts/bookmarks?cursor=abc').set('Authorization', 'Bearer token');
+    expect(response.status).toBe(200);
+    expect(authenticate).toHaveBeenCalledWith('Bearer token', expect.objectContaining({ service: 'post', upstreamPath: '/posts/bookmarks' }));
+    expect(spy.mock.calls[0]?.[0].url).toBe('/posts/bookmarks?cursor=abc');
+  });
+
   it('rejects raw traversal paths before invoking a proxy', async () => {
     const spy = vi.fn();
     const server = createApp(config, { proxies: fakeProxies(spy) }).listen(0, '127.0.0.1');
