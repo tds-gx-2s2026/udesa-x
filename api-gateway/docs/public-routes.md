@@ -4,6 +4,8 @@ Toda combinación de método y ruta que no aparece aquí responde `404 Route not
 
 Las rutas de producto requieren el prefijo `/api/`, sensible a mayúsculas. Los prefijos anteriores responden 404; no hay redirects ni aliases. El proxy elimina `/api` antes de reescribir el prefijo de servicio. `/api/health` es la ruta operativa de probes, alineada con #212. Express elimina `/api` una sola vez en el router; el matcher recibe paths de servicio. El Ingress debe conservar `/api` al reenviar al Gateway.
 
+Las rutas aceptan una barra final opcional, pero el Gateway la saca antes de reenviar: `/api/identity/admin/users/?q=ana` llega a Identity como `/admin/users?q=ana`. Identity corre Spring Boot 4, que no hace coincidir rutas con barra final y respondería 404. El query string se reenvía sin cambios.
+
 “Pública” significa accesible por el Gateway, no anónima: en esta etapa los servicios siguen autenticando y autorizando. Gateway valida JWT y estado conforme al [contrato #202/#192](session-state-contract.md); los servicios mantienen sus controles.
 
 ## Identity
@@ -28,6 +30,8 @@ Las rutas de producto requieren el prefijo `/api/`, sensible a mayúsculas. Los 
 | PUT, DELETE | `/api/identity/users/me/avatar` | `/users/me/avatar` |
 | PUT, DELETE | `/api/identity/users/me/header` | `/users/me/header` |
 | GET | `/api/identity/media/**` | `/media/**` |
+| GET | `/api/identity/admin/users` | `/admin/users` |
+| GET | `/api/identity/admin/users/:id` | `/admin/users/:id` |
 | GET | `/api/identity/admin/users/lookup` | `/admin/users/lookup` |
 | POST | `/api/identity/admin/users/:id/suspend` | `/admin/users/:id/suspend` |
 | POST | `/api/identity/admin/users/:id/reactivate` | `/admin/users/:id/reactivate` |
@@ -37,6 +41,8 @@ Las rutas de producto requieren el prefijo `/api/`, sensible a mayúsculas. Los 
 | POST | `/api/identity/admin/admins/:uuid/temporary-password` | `/admin/admins/:uuid/temporary-password` |
 
 Las rutas de bloqueo (`lookup`, `suspend`, `reactivate`) quedan restringidas a `MODERATOR` y `SUPERADMIN`, según el rol actual que devuelve `session-state`. Un `USER` recibe `403` sin que el request llegue a Identity. `:id` tiene que ser un UUID. Las reglas de quién puede suspender a quién las aplica Identity (#162).
+
+El buscador (`GET /api/identity/admin/users`) y el detalle (`GET /api/identity/admin/users/:id`) del Backoffice (#160) tienen los mismos roles que el bloqueo: `MODERATOR` y `SUPERADMIN`. En el detalle `:id` tiene que ser un UUID, así que `lookup` y `export` no lo pisan. Los contadores de seguidores y posts los pide Identity a social y a post por `/internal`; esas rutas no se publican.
 
 `/api/identity/admin/users/export` es exclusiva de `SUPERADMIN`, según el rol actual que devuelve `session-state` (#169). Un `USER` o `MODERATOR` recibe `403` sin que el request llegue a Identity, que igual vuelve a exigir el rol.
 
