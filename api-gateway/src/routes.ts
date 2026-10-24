@@ -181,7 +181,7 @@ export const PUBLIC_ROUTES: readonly PublicRoute[] = [
   },
   {
     methods: ['GET', 'DELETE'],
-    publicPattern: /^\/posts\/(?!feed(?:\/|$)|search(?:\/|$)|media(?:\/|$))[^/]+\/?$/,
+    publicPattern: /^\/posts\/(?!feed(?:\/|$)|search(?:\/|$)|media(?:\/|$)|bookmarks(?:\/|$))[^/]+\/?$/,
     service: 'post',
     rewrite: keep,
     description: 'Read or delete post',
@@ -206,6 +206,20 @@ export const PUBLIC_ROUTES: readonly PublicRoute[] = [
     service: 'post',
     rewrite: keep,
     description: 'Like commands',
+  },
+  {
+    methods: ['PUT', 'DELETE'],
+    publicPattern: /^\/posts\/[^/]+\/bookmark\/?$/,
+    service: 'post',
+    rewrite: keep,
+    description: 'Bookmark commands',
+  },
+  {
+    methods: ['GET'],
+    publicPattern: /^\/posts\/bookmarks\/?$/,
+    service: 'post',
+    rewrite: keep,
+    description: 'Bookmarks list',
   },
   {
     methods: ['GET'],
