@@ -1,0 +1,70 @@
+# Job de un solo uso que corre preparar-bases.sql contra la instancia RDS del
+# grupo. La instancia es privada: solo se llega desde los pods del cluster.
+# Lo crea .github/workflows/rds-preparar.yml, que antes crea el Secret y el
+# ConfigMap con el mismo nombre (${JOB}) y los borra al terminar.
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: ${JOB}
+  namespace: tds-group-2
+  labels:
+    app.kubernetes.io/name: rds-preparar
+spec:
+  backoffLimit: 0
+  activeDeadlineSeconds: 300
+  ttlSecondsAfterFinished: 600
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: rds-preparar
+    spec:
+      restartPolicy: Never
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 999 # usuario postgres de la imagen
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: psql
+          image: postgres:18
+          command: ["psql", "-X", "-f", "/preparar/preparar-bases.sql"]
+          env:
+            - name: PGHOST
+              value: ${RDS_HOST}
+            - name: PGPORT
+              value: "5432"
+            - name: PGUSER
+              value: udesax_admin
+            - name: PGDATABASE
+              value: identity_db
+            # verify-full: cifra y además comprueba que el servidor es nuestra instancia RDS.
+            - name: PGSSLMODE
+              value: verify-full
+            - name: PGSSLROOTCERT
+              value: /preparar/rds-ca.pem
+            - name: PGCONNECT_TIMEOUT
+              value: "10"
+          envFrom:
+            - secretRef:
+                name: ${JOB} # PGPASSWORD, IDENTITY_DB_PASSWORD, SOCIAL_DB_PASSWORD
+          volumeMounts:
+            - name: preparar
+              mountPath: /preparar
+              readOnly: true
+          resources:
+            requests:
+              cpu: 100m
+              memory: 128Mi
+            limits:
+              cpu: 500m
+              memory: 256Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+      volumes:
+        - name: preparar
+          configMap:
+            name: ${JOB} # preparar-bases.sql y rds-ca.pem
