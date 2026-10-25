@@ -1,0 +1,103 @@
+name: RDS - preparar bases
+
+# Crea en la instancia RDS del grupo los roles identity_owner y social_owner,
+# la base social_db y los permisos de cada base (#254). Corre
+# scripts/migracion-rds/preparar-bases.sql desde un Job dentro del cluster,
+# porque la instancia es privada. Es idempotente: volver a correrlo solo
+# vuelve a fijar contraseñas y permisos.
+#
+# A mano: Actions → RDS - preparar bases → Run workflow. El rol de AWS solo se
+# puede asumir desde main.
+#
+# Secrets del repo: RDS_ADMIN_PASSWORD, IDENTITY_DB_PASSWORD, SOCIAL_DB_PASSWORD.
+on:
+  workflow_dispatch:
+
+permissions:
+  id-token: write # OIDC: pedirle a AWS credenciales temporales
+  contents: read
+
+concurrency:
+  group: rds-preparar
+  cancel-in-progress: false
+
+jobs:
+  preparar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      NAMESPACE: tds-group-2
+      JOB: rds-preparar-${{ github.run_id }}-${{ github.run_attempt }}
+      RDS_HOST: tds-group-2-db.cze2woweg3po.us-east-2.rds.amazonaws.com
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Verificar que están los secrets
+        env:
+          RDS_ADMIN_PASSWORD: ${{ secrets.RDS_ADMIN_PASSWORD }}
+          IDENTITY_DB_PASSWORD: ${{ secrets.IDENTITY_DB_PASSWORD }}
+          SOCIAL_DB_PASSWORD: ${{ secrets.SOCIAL_DB_PASSWORD }}
+        run: |
+          for nombre in RDS_ADMIN_PASSWORD IDENTITY_DB_PASSWORD SOCIAL_DB_PASSWORD; do
+            if [ -z "${!nombre}" ]; then
+              echo "::error::Falta el secret $nombre."
+              exit 1
+            fi
+          done
+
+      - name: Configurar credenciales de AWS (OIDC)
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ secrets.AWS_ROLE_ARN }}
+          role-session-name: gha-tds-group-2-rds-preparar
+          aws-region: ${{ secrets.AWS_REGION }}
+
+      - name: Instalar kubectl
+        uses: azure/setup-kubectl@v4
+
+      - name: Conectar kubectl al cluster
+        run: aws eks update-kubeconfig --region "${{ secrets.AWS_REGION }}" --name "${{ secrets.EKS_CLUSTER_NAME }}" > /dev/null
+
+      # Las contraseñas pasan por un archivo privado en RUNNER_TEMP, nunca por la línea de comandos.
+      - name: Crear el Secret y el ConfigMap temporales
+        env:
+          RDS_ADMIN_PASSWORD: ${{ secrets.RDS_ADMIN_PASSWORD }}
+          IDENTITY_DB_PASSWORD: ${{ secrets.IDENTITY_DB_PASSWORD }}
+          SOCIAL_DB_PASSWORD: ${{ secrets.SOCIAL_DB_PASSWORD }}
+        run: |
+          umask 077
+          printf 'PGPASSWORD=%s\nIDENTITY_DB_PASSWORD=%s\nSOCIAL_DB_PASSWORD=%s\n' \
+            "$RDS_ADMIN_PASSWORD" "$IDENTITY_DB_PASSWORD" "$SOCIAL_DB_PASSWORD" > "$RUNNER_TEMP/rds.env"
+          kubectl create secret generic "$JOB" -n "$NAMESPACE" --from-env-file="$RUNNER_TEMP/rds.env"
+          rm -f "$RUNNER_TEMP/rds.env"
+          curl -fsSo "$RUNNER_TEMP/rds-ca.pem" https://truststore.pki.rds.amazonaws.com/global/global-bundle.pem
+          kubectl create configmap "$JOB" -n "$NAMESPACE" \
+            --from-file=preparar-bases.sql=scripts/migracion-rds/preparar-bases.sql \
+            --from-file=rds-ca.pem="$RUNNER_TEMP/rds-ca.pem"
+
+      - name: Correr el Job
+        run: |
+          envsubst '${JOB} ${RDS_HOST}' < scripts/migracion-rds/k8s/preparar-job.yaml | kubectl apply -f -
+          resultado=""
+          for _ in $(seq 1 60); do
+            estado=$(kubectl get job "$JOB" -n "$NAMESPACE" -o jsonpath='{.status.succeeded}/{.status.failed}')
+            case "$estado" in
+              1/*) resultado=ok; break ;;
+              */1) resultado=falla; break ;;
+            esac
+            sleep 5
+          done
+          kubectl logs "job/$JOB" -n "$NAMESPACE" || true
+          if [ "$resultado" != ok ]; then
+            kubectl describe job "$JOB" -n "$NAMESPACE" | tail -20 || true
+            echo "::error::El Job terminó con resultado '${resultado:-sin terminar}'."
+            exit 1
+          fi
+
+      - name: Borrar el Job, el Secret y el ConfigMap
+        if: always()
+        run: |
+          kubectl delete job "$JOB" -n "$NAMESPACE" --ignore-not-found --wait=false
+          kubectl delete secret "$JOB" -n "$NAMESPACE" --ignore-not-found
+          kubectl delete configmap "$JOB" -n "$NAMESPACE" --ignore-not-found
