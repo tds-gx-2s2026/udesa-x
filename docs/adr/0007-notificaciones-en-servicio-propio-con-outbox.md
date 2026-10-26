@@ -1,7 +1,8 @@
 # ADR 0007: Las notificaciones viven en un servicio propio y reciben los eventos por HTTP con outbox
 
-- Estado: propuesta, pendiente de acuerdo del equipo y del tutor
+- Estado: aceptada
 - Propuesta: 2026-10-22, en el spike [#65](https://github.com/tds-gx-2s2026/udesa-x/issues/65)
+- Decidida: 2026-10-26, al aprobar el spike en [#256](https://github.com/tds-gx-2s2026/udesa-x/pull/256)
 - Escrita: 2026-10-22
 
 ## Contexto

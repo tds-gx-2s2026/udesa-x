@@ -1,6 +1,6 @@
 # Spec — #65 [SPIKE] Base técnica de notificaciones push e in-app
 
-Estado: propuesta para acordar con el equipo y el tutor · Sprint 9 · Issue: tds-gx-2s2026/udesa-x#65
+Estado: aceptada con el ADR 0007 (2026-10-26) · Sprint 9 · Issue: tds-gx-2s2026/udesa-x#65
 Alcance: transversal (notification-service nuevo, social-service, post-service, API Gateway, udesa-x-mobile)
 
 La decisión de arquitectura está en el [ADR 0007](../adr/0007-notificaciones-en-servicio-propio-con-outbox.md). Esta spec baja esa decisión a contratos, datos, configuración y pruebas, para que H1 ([#45](https://github.com/tds-gx-2s2026/udesa-x/issues/45)), H2 ([#46](https://github.com/tds-gx-2s2026/udesa-x/issues/46)) y H3 ([#47](https://github.com/tds-gx-2s2026/udesa-x/issues/47)) se puedan implementar sin volver a decidir la base.
@@ -57,6 +57,7 @@ Reglas para los productores:
 
 - No se emite si el actor y el destinatario son la misma persona.
 - No se emite si el destinatario bloqueó al actor. Social lo sabe directo; post ya chequea la visibilidad antes de aceptar la interacción.
+- No se manda si la acción se deshizo antes del envío: social descarta el evento cuando el follow `ACCEPTED` ya no existe (dejó de seguir o hubo un bloqueo, que borra los follows).
 - `actorUsername` lo completa el productor **al mandar** el evento, no al guardarlo en el outbox: social no conoce el handle, y así el follow no suma una llamada a identity. El proceso del outbox lo pide a identity en lote justo antes de enviar; si identity no responde, reintenta, y si no devuelve al actor (cuenta eliminada o suspendida), descarta el evento. Notificaciones guarda ese valor: un cambio de handle posterior no cambia las notificaciones ya creadas.
 - La navegación usa `target`, nunca una URL que mande el productor.
 
@@ -68,7 +69,7 @@ Reglas para los productores:
 | post | Colección `notificationOutbox` | Los mismos, con índice por `sentAt` y `nextAttemptAt` |
 
 - El evento se escribe en la **misma transacción** que el follow o el like. En post, el like y su evento van en una transacción de Mongo (Atlas lo soporta).
-- Un proceso del servicio toma hasta 50 pendientes cada 5 segundos y los manda de a uno. Con `2xx` marca `sent_at`. Si falla, espera más en cada intento (5 s, 30 s, 2 min y después cada 10 min), sin tope de intentos.
+- Un proceso del servicio toma hasta 50 pendientes cada 5 segundos y los manda de a uno. La transacción que los toma (`FOR UPDATE SKIP LOCKED`) se cierra antes de las llamadas por red: los deja reservados unos minutos y el resultado se guarda en otra transacción corta. Con `2xx` marca `sent_at`. Si falla, espera más en cada intento (5 s, 30 s, 2 min y después cada 10 min), sin tope de intentos.
 - Los enviados se borran a los 7 días.
 
 ## 4. Datos de notification-service (`notification_db`)
@@ -109,7 +110,7 @@ devices
 
 - El backend usa Firebase Admin para Python (FCM HTTP v1). La credencial de la cuenta de servicio va en un Secret de Kubernetes, completado desde GitHub Secrets como los demás.
 - El push lleva `title`, `body` (por ejemplo, "@juan le dio Me gusta a tu post") y en `data` el `target` para el deep link (H1 CA.2 y H2 CA.2).
-- Si FCM responde `UNREGISTERED`, o `INVALID_ARGUMENT` por el token, el dispositivo se desactiva (H1 CA.4). Ante errores transitorios (`UNAVAILABLE`, `INTERNAL` o cuota) se reintenta y el dispositivo queda activo.
+- Si FCM responde `UNREGISTERED` o `SENDER_ID_MISMATCH`, el token se borra (H1 CA.4). `INVALID_ARGUMENT` indica un mensaje mal armado, no un token inválido: se registra en el log y el token queda. Ante errores transitorios (`UNAVAILABLE`, `INTERNAL` o cuota) se reintenta y el dispositivo queda activo.
 - `PUSH_GATEWAY=fake` reemplaza FCM por un registro en memoria para desarrollo y CI: permite simular un envío exitoso, un token inválido o un error transitorio sin credenciales.
 
 ## 7. Mobile
@@ -142,7 +143,7 @@ devices
 
 ## 10. Preguntas abiertas para el equipo y el tutor
 
-1. **¿Aprobamos el ADR 0007** (servicio nuevo, HTTP con outbox) o preferimos SQS?
+1. **¿Aprobamos el ADR 0007** (servicio nuevo, HTTP con outbox) o preferimos SQS? Resuelta: se aprobó el 2026-10-26.
 2. **Firebase:** ¿quién crea el proyecto y carga la credencial en GitHub Secrets?
 3. **iOS:** el push en iOS necesita una cuenta paga de Apple Developer. ¿Validamos el push real sólo en Android?
 4. **Deshacer:** si alguien saca el like o deja de seguir, ¿se borra la notificación? La propuesta es no borrarla (MVP).
