@@ -32,7 +32,7 @@ Para agregar uno, copiá la estructura del [0002](adr/0002-una-base-por-servicio
 Cada spec dice qué se decidió en una issue, qué queda afuera y cómo se valida. Vive en el repo del servicio que la implementa. Si atraviesa varios servicios, vive acá.
 
 udesa-x (transversales)
-- [#65 Base de notificaciones push e in-app](specs/65-base-de-notificaciones.md) *(propuesta)*
+- [#65 Base de notificaciones push e in-app](specs/65-base-de-notificaciones.md)
 - [#9 Eliminación de cuenta](specs/9-eliminacion-de-cuenta.md)
 - [#191 Contrato de URL pública de media](specs/191-url-publica-de-media.md)
 - [#68 Continuous Deployment](specs/68-continuous-deployment.md): pipelines de deploy por repo, versión por SHA y rollback

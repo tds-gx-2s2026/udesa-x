@@ -3,7 +3,7 @@
 UdeSA-X tiene:
 - dos clientes: la app mobile para estudiantes y el backoffice web para administradores;
 - un API Gateway;
-- tres servicios de backend, cada uno con su base.
+- tres servicios de backend desplegados, cada uno con su base.
 
 El Gateway y los servicios corren en AWS. Las bases son servicios administrados aparte: Neon y MongoDB Atlas. Por qué está dividido así está en el [ADR 0001](adr/0001-tres-servicios-por-dominio.md).
 
@@ -19,6 +19,11 @@ Este es el diagrama de la entrega intermedia. Abajo está el mismo recorrido en 
 | identity-service | `identity-service` | Java 17, Spring Boot, PostgreSQL | 8080 |
 | post-service | `post-service` | TypeScript, NestJS, MongoDB | 3000 |
 | social-service | `social-service` | Python, FastAPI, PostgreSQL | 8000 |
+
+Además, `notification-service` ya recibe y guarda eventos sin duplicar `eventId`, manda el push de
+nuevo seguidor y registra dispositivos FCM (#145). La API del centro se agrega en #146, sobre esa
+misma recepción y colección ([spec #47](specs/47-centro-de-notificaciones.md)). El despliegue de
+notification-service queda fuera de #47; todavía no está en el recorrido desplegado de abajo.
 
 ## Cómo llega un request
 

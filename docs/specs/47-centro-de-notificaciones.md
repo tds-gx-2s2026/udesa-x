@@ -2,22 +2,24 @@
 
 - Historia: `tds-gx-2s2026/udesa-x#47` ([E.4 H3]). Sub-issues: back `#146`, front `#152`.
 - Repos afectados:
-  - `notification-service`: recepción de eventos y API del centro;
+  - `notification-service`: API del centro sobre la recepción de eventos existente;
   - `udesa-x/api-gateway`: rutas públicas del centro;
   - `udesa-x-mobile`: campanita y pantalla.
-- Depende de la base técnica del spike `#65`: ADR 0007 y spec #65, los dos en estado propuesta en
+- Depende de la base técnica del spike `#65`: ADR 0007 y spec #65, los dos aceptados en
   `udesa-x#256`. Si el equipo cambia esa base (por ejemplo, a SQS), cambia la forma de recibir los
   eventos (§4), no la API del centro (§5).
-- Reparto asumido: la propuesta de la pregunta 6 de #65. Este trabajo cubre el issue 2 de la spec
-  #65 (`POST /internal/events` y la API del centro) y la parte del centro del issue 7 (mobile).
+- Reparto: §9 y pregunta 6 de #65. #146 reutiliza la recepción `POST /internal/events` y la colección
+  de #145, y suma la API del centro (§5). Este trabajo también cubre las rutas del centro en el
+  Gateway y la pantalla mobile (#152).
   Dispositivos, FCM, push, outboxes y rutas de dispositivos quedan en H1 y H2.
 
 ## 1. Problema y resultado esperado
 
-Hoy no se guarda ninguna notificación: social ya prepara el evento de nuevo seguidor
-(`social-service#27`), pero nadie lo recibe. Resultado: notification-service recibe los eventos,
-guarda cada uno una sola vez y le muestra a cada usuario su historial en una pantalla de la app. Ahí
-ve cuáles no leyó, puede marcarlas todas como leídas y puede borrar una.
+notification-service ya recibe eventos en `POST /internal/events`, guarda una sola notificación por
+`eventId`, manda el push de nuevo seguidor y registra dispositivos FCM. Esa base de #145
+(`notification-service#2` y `notification-service#3`) ya está en `main`. Falta la API del centro y la
+pantalla de la app. Resultado: cada usuario ve su historial, distingue cuáles no leyó, puede
+marcarlas todas como leídas y puede borrar una.
 
 ## 2. Criterios de aceptación (de #47)
 
@@ -30,7 +32,8 @@ ve cuáles no leyó, puede marcarlas todas como leídas y puede borrar una.
 
 Reparto:
 
-- **#146 (back):** CA.3, CA.5 y la parte back de CA.1, CA.2 y CA.4 (guardar y devolver el estado,
+- **#146 (back, `notification-service#4`):** reutiliza la recepción y la colección de #145 y agrega
+  la API de §5: CA.3, CA.5 y la parte back de CA.1, CA.2 y CA.4 (guardar y devolver el estado,
   marcar todas, borrar).
 - **#152 (front):** la parte front de CA.1, CA.2 y CA.4.
 - **Validación de punta a punta (#47 y #152):** orden, paginación y persistencia de estados contra
@@ -45,14 +48,14 @@ Reparto:
 | D2 | Cursor opaco, páginas fijas de 20. | Páginas numeradas (una notificación nueva corre los offsets); tamaño elegido por el cliente |
 | D3 | Una notificación de otro usuario, inexistente o con id mal formado responde `404`, sin distinguir. | `403` para la ajena (confirma que existe) |
 | D4 | Borrar es idempotente para el dueño. Marcar como leída una notificación borrada responde `404`, porque ya no se ve. | — |
-| D5 | Un evento de tipo desconocido pero bien formado se acepta con `202` y no se guarda (queda en el log). Un payload mal formado responde `422`. El outbox de social reintenta para siempre ante cualquier no-2xx, así que un tipo nuevo de otro productor no debe quedar reintentándose. | `422` para tipos desconocidos |
+| D5 | Un evento de tipo desconocido pero bien formado se acepta con `202` y no se guarda (queda en el log). Un payload mal formado responde `422`, incluidos `actorUsername`, `target.id` o `type` compuestos solo por espacios. El outbox de social reintenta para siempre ante cualquier no-2xx, así que un tipo nuevo de otro productor no debe quedar reintentándose. | `422` para tipos desconocidos |
 | D6 | Borrar se hace con el ícono de tacho en cada fila. El CA.4 acepta deslizar o el ícono; el ícono es accesible para lectores de pantalla y se prueba sin gestos. | Solo swipe |
 | D7 | La campanita va en el header del home, junto a buscar y configuración, con un contador de no leídas. | Una pestaña nueva (la app no tiene tabs) |
 
 ## 4. Recepción de eventos (`POST /internal/events`)
 
-Ruta interna con `X-Internal-Api-Key` (ADR 0004), igual que las rutas `/internal` de los demás
-servicios. No se publica en el Gateway.
+Recepción ya implementada en #145, reutilizada por #146. Ruta interna con `X-Internal-Api-Key`
+(ADR 0004), igual que las rutas `/internal` de los demás servicios. No se publica en el Gateway.
 
 Cuerpo, según la spec #65 §2 y lo que manda `social-service#27`:
 
@@ -75,6 +78,9 @@ Validación (si algo no cumple, `422`):
   inválida.
 - `actorUsername`: texto no vacío, de hasta 100 caracteres.
 - `target.type`: `PROFILE` o `POST`; `target.id`: texto no vacío, de hasta 64 caracteres.
+- `type`: texto no vacío, sin límite de longitud.
+- `actorUsername`, `target.id` y `type` compuestos solo por espacios son inválidos. No se recortan
+  ni se normalizan los textos válidos.
 - Tipos conocidos y su `target`:
   - `social.follow.accepted` → `PROFILE`;
   - `post.liked` → `POST`;
@@ -99,6 +105,10 @@ Respuestas:
 La unicidad de `eventId` la garantiza un índice único. Un `DuplicateKeyError` es un duplicado
 (`202`), nunca un `500`. El índice tiene que existir antes de aceptar el primer evento: si no se pudo
 crear al arrancar, se reintenta antes de guardar, y mientras falle se responde `503`.
+
+Hay un solo flujo: se guarda una vez por `eventId` y, después de responder `202`, se intenta el push
+del nuevo seguidor. Un duplicado no vuelve a guardarse ni reenvía el push, incluso tras un borrado
+lógico o un push fallido. Si el push falla, queda en el log y la notificación sigue guardada.
 
 ## 5. API del centro
 
@@ -201,11 +211,10 @@ responde, `503`.
 
 ## 10. Riesgos
 
-- `notification-service#2` (dispositivos) toca `app/main.py` y `app/config.py`. Este cambio solo
-  agrega y no depende de ese PR; el que se mergee segundo resuelve un conflicto chico.
-- El ADR 0007 todavía no está aceptado.
-- `social-service#27` resuelve `actorUsername` al enviar, no al ocurrir el follow (diferencia con la
-  spec #65, comentada en ese PR). Este servicio guarda lo que recibe.
+- La integración de #146 con la recepción de #145 debe conservar un solo guardado por `eventId`
+  y no reenviar el push ante duplicados.
+- `social-service#27` resuelve `actorUsername` al enviar, no al ocurrir el follow, como indica la
+  spec #65 §2. Este servicio guarda lo que recibe.
 
 ## 11. Validación
 
