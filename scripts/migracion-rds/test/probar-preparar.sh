@@ -36,6 +36,16 @@ sin_contrasena_app() {
     "$CONTENEDOR" psql -X -h localhost -U udesax_admin -d identity_db -f /scripts/preparar-bases.sql
 }
 
+sin_contrasena_owner() {
+  docker exec -i -e PGPASSWORD=admin -e IDENTITY_APP_DB_PASSWORD=pw-identity-app -e SOCIAL_DB_PASSWORD=pw-social \
+    "$CONTENEDOR" psql -X -h localhost -U udesax_admin -d identity_db -f /scripts/preparar-bases.sql
+}
+
+sin_contrasena_social() {
+  docker exec -i -e PGPASSWORD=admin -e IDENTITY_DB_PASSWORD=pw-identity -e IDENTITY_APP_DB_PASSWORD=pw-identity-app \
+    "$CONTENEDOR" psql -X -h localhost -U udesax_admin -d identity_db -f /scripts/preparar-bases.sql
+}
+
 rechazo_sin_contrasena_app_seguro() {
   local salida
   if salida=$(sin_contrasena_app 2>&1); then return 1; fi
@@ -63,8 +73,12 @@ esperar() {
 }
 
 esperar falla "sin IDENTITY_APP_DB_PASSWORD no corre" sin_contrasena_app
+esperar falla "sin IDENTITY_DB_PASSWORD no corre" sin_contrasena_owner
+esperar falla "sin SOCIAL_DB_PASSWORD no corre" sin_contrasena_social
 esperar pasa "contraseña ausente informa el requisito sin exponer las otras" rechazo_sin_contrasena_app_seguro
 esperar falla "con IDENTITY_APP_DB_PASSWORD vacía no corre" preparar ""
+rol_existe() { [ "$(su -A -t -d identity_db -c "SELECT count(*) FROM pg_roles WHERE rolname = '$1'")" = "1" ]; }
+esperar falla "sin contraseñas requeridas identity_app no se crea" rol_existe identity_app
 esperar pasa "primera corrida" preparar
 esperar pasa "segunda corrida (idempotente)" preparar
 esperar pasa "identity_owner usa identity_db" puede identity_owner identity_db pw-identity
@@ -132,6 +146,13 @@ esperar pasa "identity_app usa la contraseña nueva" conecta identity_app identi
 esperar falla "identity_app rechaza la contraseña anterior" conecta identity_app identity_db pw-identity-app
 esperar pasa "identity_owner sigue usando su contraseña" conecta identity_owner identity_db pw-identity
 esperar pasa "social_owner sigue usando su contraseña" conecta social_owner social_db pw-social
+
+desnormalizar_app() {
+  su -c "ALTER ROLE identity_app CREATEDB CREATEROLE NOLOGIN"
+}
+desnormalizar_app
+esperar pasa "reparar atributos de identity_app al re-ejecutar tras deriva" preparar pw-identity-app-rotada
+esperar pasa "identity_app recupera LOGIN, margen y pierde CREATEDB/CREATEROLE" configuracion_app
 
 if [ "$fallas" -gt 0 ]; then echo "$fallas caso(s) fallaron."; exit 1; fi
 echo "Todos los casos se comportaron como se esperaba."
