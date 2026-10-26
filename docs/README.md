@@ -23,7 +23,7 @@ Un ADR registra una decisión que afecta a más de un servicio o que cuesta reve
 | [0004](adr/0004-llamadas-internas-por-http-con-api-key.md) | Los servicios se llaman por HTTP, en rutas `/internal` con API key |
 | [0005](adr/0005-baja-de-cuenta-con-reconciliacion.md) | La baja de cuenta se propaga con reintentos, no con una transacción entre servicios |
 | [0006](adr/0006-media-en-s3-con-irsa.md) | Las imágenes se guardan en S3, y los pods reciben credenciales temporales de AWS (IRSA) |
-| [0007](adr/0007-notificaciones-en-servicio-propio-con-outbox.md) | *Propuesta:* las notificaciones viven en un servicio propio y reciben los eventos por HTTP con outbox |
+| [0007](adr/0007-notificaciones-en-servicio-propio-con-outbox.md) | Las notificaciones viven en un servicio propio y reciben los eventos por HTTP con outbox |
 
 Para agregar uno, copiá la estructura del [0002](adr/0002-una-base-por-servicio.md) (Contexto, Decisión, Alternativas descartadas, Consecuencias) y usá el número siguiente.
 
