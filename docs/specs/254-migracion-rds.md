@@ -51,7 +51,7 @@ Consecuencias:
 | D2 | **Una instancia**, `tds-group-2-db`, con `identity_db` y `social_db`, dueños separados y `CONNECT` revocado a `PUBLIC`. Se eligió una para simplificar y por costo (~US$15/mes); dos instancias darían administradores y backups separados, pero el firewall y la clave de cifrado serían los mismos (§3) | Creada el 2026-10-25 |
 | D3 | Reutilizar la infraestructura compartida del curso: subnet group `tds-db-subnets`, security group `tds-rds-sg`, parameter group `default.postgres18`, clave `aws/rds` | Impuesta por los permisos (§3) |
 | D4 | TLS obligatorio en el servidor (`rds.force_ssl=1`, mínimo TLS 1.2) y `sslmode=verify-full` con el bundle de CA de RDS en los clientes | Propuesta |
-| D5 | Las apps usan roles de mínimo privilegio; el administrador de RDS y el rol de migraciones nunca llegan a los pods de la app (#253) | Requisito de la issue |
+| D5 | Las apps usan roles de mínimo privilegio; el administrador de RDS y el rol de migraciones nunca llegan a los contenedores de la app (#253). Identity usa `identity_app` y Flyway corre con `identity_owner` en el initContainer | Cubierta para Identity por #253; verificación desplegada pendiente (§7 de ese spec). Social pendiente |
 | D6 | Corte con ventana de mantenimiento de **hasta 30 minutos**, con los dos servicios en 0 réplicas | Acordado en el equipo |
 | D7 | Rollback = volver a apuntar los servicios a Neon, que queda intacto | Propuesta |
 | D8 | En Social, `follow_request_log` se copia y se verifica como cualquier tabla, sin protección nueva de inmutabilidad. La única auditoría inmutable es `admin_audit_logs` de Identity (V13) | Acordado en el equipo |
@@ -94,10 +94,19 @@ Consecuencias de seguridad:
 - TLS: `rds.force_ssl=1` y `ssl_min_protocol_version=TLSv1.2` en `default.postgres18`.
   Java 17 y Python negocian TLS 1.3. La evidencia es `SELECT version FROM pg_stat_ssl WHERE pid = pg_backend_pid();`.
 - Contraseñas con `scram-sha-256`, el default de PostgreSQL 18. Se verifica con `SHOW password_encryption;`.
-- Roles por base (los define #253):
-  - `<servicio>_migrator`: dueño del esquema; lo usan solo Flyway o Alembic en el initContainer.
-  - `<servicio>_app`: `SELECT, INSERT, UPDATE, DELETE` sobre las tablas y `USAGE, SELECT` sobre las secuencias, sin DDL.
-  - Además, `REVOKE ALL ON DATABASE ... FROM PUBLIC` y `REVOKE CREATE ON SCHEMA public FROM PUBLIC`.
+- Roles de Identity (los define #253):
+  - `identity_owner`: dueño de `identity_db`, del esquema `public` y de sus objetos; lo usa solo
+    Flyway en el initContainer `migrate`. Sin `CREATEDB` ni `CREATEROLE`.
+  - `identity_app`: conexiones de la aplicación, con `LOGIN`, límite de 30 conexiones y `CONNECT`
+    solo a `identity_db`, sin `CREATEDB`, `CREATEROLE` ni `TEMP`. Lo crea el administrador de RDS
+    en `preparar-bases.sql`; `identity_owner` no puede crear roles.
+  - El callback `afterMigrate` de Flyway aplica los permisos de objetos: `USAGE` en `public`,
+    `SELECT, INSERT, UPDATE, DELETE` sobre las tablas y `USAGE, SELECT` sobre las secuencias.
+    Excepciones: `admin_audit_logs` solo `SELECT, INSERT` y `flyway_schema_history` solo `SELECT`.
+    Sin DDL, `TRUNCATE`, `REFERENCES` ni `TRIGGER`.
+  - `REVOKE ALL ON DATABASE identity_db FROM PUBLIC` y `REVOKE CREATE ON SCHEMA public FROM PUBLIC`.
+- Social conserva `social_owner` como dueño y usuario de Alembic y de la aplicación; separar sus
+  credenciales queda fuera del alcance de #253. Conserva `REVOKE ALL ON DATABASE social_db FROM PUBLIC`.
 - `admin_audit_logs` conserva sus triggers de V13, que rechazan UPDATE, DELETE y TRUNCATE
   para cualquier rol. `verificar.sh` lo prueba en destino.
 
@@ -137,33 +146,56 @@ con `sslmode=verify-full`. Sus efectos:
 - crea `social_db`;
 - crea `identity_owner` y `social_owner`, cada uno dueño solo de su base, sin
   superusuario, sin crear bases ni roles, y con límite de 30 conexiones;
-- revoca `CONNECT` y `TEMP` a `PUBLIC` en las dos bases: `identity_owner` no puede
-  conectarse a `social_db`, y al revés tampoco;
-- imprime como evidencia los dueños, quién se conecta a cada base, `password_encryption` y la versión de TLS.
+- crea `identity_app` con `LOGIN`, sin crear bases ni roles y con límite de 30 conexiones
+  (el pool usa 10); solo le da `CONNECT` a `identity_db`, sin permisos de tablas;
+- revoca `CONNECT` y `TEMP` a `PUBLIC` en las dos bases: ni `identity_owner` ni
+  `identity_app` pueden conectarse a `social_db`, y `social_owner` no puede conectarse a `identity_db`;
+- imprime como evidencia los dueños, quién se conecta a cada base (incluido `identity_app`),
+  los atributos de los tres roles, `password_encryption` y la versión de TLS.
 
-Necesita los secrets `RDS_ADMIN_PASSWORD`, `IDENTITY_DB_PASSWORD` y
-`SOCIAL_DB_PASSWORD` en `udesa-x`. Es idempotente, y también sirve para rotar las
-contraseñas. `scripts/migracion-rds/test/probar-preparar.sh` lo prueba en Docker con
+Necesita los secrets `RDS_ADMIN_PASSWORD`, `IDENTITY_DB_PASSWORD`, `IDENTITY_APP_DB_PASSWORD` y
+`SOCIAL_DB_PASSWORD` en `udesa-x`. El workflow los valida y los pasa al Job mediante un Secret
+temporal. Es idempotente, y también sirve para rotar las contraseñas.
+`scripts/migracion-rds/test/probar-preparar.sh` lo prueba en Docker con
 un administrador sin superusuario, como en RDS: aislamiento entre bases, contraseña
-incorrecta rechazada, dueños sin privilegios de administración e idempotencia.
+incorrecta rechazada, roles sin privilegios de administración e idempotencia. También verifica
+que `identity_app` no cree bases, roles ni tablas y no tenga permisos de tablas antes del callback.
 
-Mientras #253 no esté hecho, cada dueño es a la vez el usuario de migraciones y el
-de la aplicación. Nunca se usa el administrador de RDS en los pods.
+Identity migra con `identity_owner` y la aplicación usa `identity_app` (#253); los permisos de
+objetos los aplica el callback de Flyway después de cada migración. Social sigue usando
+`social_owner` para ambos papeles. Nunca se usa el administrador de RDS en los pods de los servicios.
 
 ### 5.2 Conexión de los servicios
 
 | Repo | Secret | Valor |
 |---|---|---|
 | identity-service | `DATABASE_URL` | `jdbc:postgresql://tds-group-2-db.cze2woweg3po.us-east-2.rds.amazonaws.com:5432/identity_db?sslmode=require` |
-| identity-service | `DB_USERNAME` | `identity_owner` |
-| identity-service | `DB_PASSWORD` | la misma que `IDENTITY_DB_PASSWORD` |
+| identity-service | `DB_USERNAME` | `identity_app` |
+| identity-service | `DB_PASSWORD` | la misma que `IDENTITY_APP_DB_PASSWORD` |
+| identity-service | `DB_MIGRATION_USERNAME` | `identity_owner` |
+| identity-service | `DB_MIGRATION_PASSWORD` | la misma que `IDENTITY_DB_PASSWORD` |
 | social-service | `DATABASE_URL` | `postgresql://social_owner:<SOCIAL_DB_PASSWORD>@tds-group-2-db.cze2woweg3po.us-east-2.rds.amazonaws.com:5432/social_db?sslmode=require` |
+
+El Secret de Kubernetes de Identity separa `db-username`/`db-password` (aplicación) de
+`db-migration-username`/`db-migration-password` (solo el initContainer `migrate`).
 
 `sslmode=require` cifra la conexión, pero no verifica el certificado del servidor.
 Pasar a `verify-full` (D4) requiere un PR en cada servicio que agregue el bundle de
 CA de RDS a la imagen. Queda como siguiente paso.
 
-Después se crean los roles de §4 desde el pod temporal (§6).
+Antes del deploy de Identity, cargar `IDENTITY_APP_DB_PASSWORD` en `udesa-x` y correr
+`RDS - preparar bases` (§5.1).
+
+Orden seguro de rollout para evitar caídas (si `DB_USERNAME` pasara a `identity_app` antes del merge, el código viejo correría Flyway en el proceso como `identity_app` sin permisos y fallaría):
+1. Crear `identity_app` en RDS (correr `RDS - preparar bases`).
+2. Cargar en Identity `DB_MIGRATION_USERNAME` (`identity_owner`) y `DB_MIGRATION_PASSWORD`; el código viejo los ignora y sigue funcionando.
+3. Mergear el PR de Identity. El deploy automático frena en la validación previa porque `DB_USERNAME` todavía es igual al migrador, manteniendo el pod viejo arriba.
+4. Cambiar `DB_USERNAME`/`DB_PASSWORD` a `identity_app` y disparar a mano el Deploy (`workflow_dispatch` con sha vacío): el initContainer migra como `identity_owner`, aplica permisos a `identity_app` y el contenedor de la aplicación arranca con `identity_app`.
+5. Verificar los pods y la base.
+
+El orden completo y la verificación están en §7 del
+[spec #253](https://github.com/tds-gx-2s2026/identity-service/blob/main/docs/specs/253-credenciales-flyway-y-aplicacion.md).
+Cada cambio en producción requiere autorización explícita.
 
 ## 6. Ensayo reproducible
 
@@ -221,8 +253,10 @@ bases; PRs de Identity y Social que agregan el bundle de CA de RDS a la imagen y
 3. Frenar las escrituras: `kubectl scale deploy identity-service social-service -n tds-group-2 --replicas=0`.
    El Gateway responde 503 mientras tanto.
 4. Recrear las bases de destino vacías, correr `copiar.sh` y `verificar.sh` para cada servicio.
-5. Si todo está en verde, actualizar los GitHub Secrets con las URLs de RDS y las
-   credenciales de `<servicio>_app` (y del migrador, según #253).
+5. Si todo está en verde, actualizar los GitHub Secrets con las URLs de RDS. En Identity,
+   usar `DB_USERNAME=identity_app`, `DB_PASSWORD` igual a `IDENTITY_APP_DB_PASSWORD`,
+   `DB_MIGRATION_USERNAME=identity_owner` y `DB_MIGRATION_PASSWORD` igual a `IDENTITY_DB_PASSWORD`
+   (§5.2); `identity_app` ya debe existir (§5.1). Social conserva `social_owner` y su contraseña.
 6. Correr Actions → Deploy → Run workflow en los dos repos.
 7. Smoke/E2E (§8). Si pasa, cerrar la ventana.
 
