@@ -184,8 +184,15 @@ Pasar a `verify-full` (D4) requiere un PR en cada servicio que agregue el bundle
 CA de RDS a la imagen. Queda como siguiente paso.
 
 Antes del deploy de Identity, cargar `IDENTITY_APP_DB_PASSWORD` en `udesa-x` y correr
-`RDS - preparar bases` (§5.1). Después configurar los cuatro secretos de credenciales de
-Identity y desplegar el cambio de #253: el initContainer migra y aplica los permisos.
+`RDS - preparar bases` (§5.1).
+
+Orden seguro de rollout para evitar caídas (si `DB_USERNAME` pasara a `identity_app` antes del merge, el código viejo correría Flyway en el proceso como `identity_app` sin permisos y fallaría):
+1. Crear `identity_app` en RDS (correr `RDS - preparar bases`).
+2. Cargar en Identity `DB_MIGRATION_USERNAME` (`identity_owner`) y `DB_MIGRATION_PASSWORD`; el código viejo los ignora y sigue funcionando.
+3. Mergear el PR de Identity. El deploy automático frena en la validación previa porque `DB_USERNAME` todavía es igual al migrador, manteniendo el pod viejo arriba.
+4. Cambiar `DB_USERNAME`/`DB_PASSWORD` a `identity_app` y disparar a mano el Deploy (`workflow_dispatch` con sha vacío): el initContainer migra como `identity_owner`, aplica permisos a `identity_app` y el contenedor de la aplicación arranca con `identity_app`.
+5. Verificar los pods y la base.
+
 El orden completo y la verificación están en §7 del
 [spec #253](https://github.com/tds-gx-2s2026/identity-service/blob/main/docs/specs/253-credenciales-flyway-y-aplicacion.md).
 Cada cambio en producción requiere autorización explícita.
