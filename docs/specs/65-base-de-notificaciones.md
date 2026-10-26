@@ -129,13 +129,16 @@ devices
 
 ## 9. Issues de implementación propuestos
 
-1. Scaffold de `notification-service`: repo, FastAPI, Mongo, auth con identity, CI con cobertura del 85%, Dockerfile y manifiestos.
-2. `POST /internal/events` idempotente, y la API del centro (H3).
-3. Dispositivos y adaptador de FCM, con el fake (H1 CA.3 y CA.4).
-4. Outbox y evento de follow en social (H1).
-5. Outbox y eventos de like, respuesta y repost en post (H2).
-6. Rutas del Gateway.
-7. Mobile: development build, registro del token, deep links y centro (H1, H2 y H3).
+| # | Trabajo | Historia | PR |
+|---|---|---|---|
+| 1 | Scaffold de `notification-service`: repo, FastAPI, Mongo, auth con identity, CI con cobertura del 85% y Dockerfile. Los manifiestos van aparte | Base | notification-service#1 |
+| 2 | `POST /internal/events` idempotente: guarda la notificación y manda el push | H1 (#145) | notification-service#3 |
+| 3 | Dispositivos y adaptador de FCM, con el fake (H1 CA.3 y CA.4) | H1 (#145) | notification-service#2 |
+| 4 | Outbox y evento de follow en social | H1 (#145) | social-service#27 |
+| 5 | API del centro sobre la colección `notifications`: listar de a 20, contador de no leídas, marcar leídas y borrar | H3 (#146) | |
+| 6 | Outbox y eventos de like, respuesta y repost en post, y sus textos en `/internal/events` | H2 (#144) | |
+| 7 | Rutas del Gateway | H1 y H3 | |
+| 8 | Mobile: development build, registro del token, deep links y pantalla del centro | H1 (#148), H2 (#151) y H3 (#152) | |
 
 ## 10. Preguntas abiertas para el equipo y el tutor
 
@@ -144,8 +147,8 @@ devices
 3. **iOS:** el push en iOS necesita una cuenta paga de Apple Developer. ¿Validamos el push real sólo en Android?
 4. **Deshacer:** si alguien saca el like o deja de seguir, ¿se borra la notificación? La propuesta es no borrarla (MVP).
 5. **Citas:** H2 menciona "Cita", pero post no tiene citas. ¿Queda fuera hasta que exista esa historia?
-6. **Reparto con H3:** Martín tiene el centro (#47). La propuesta es que Fran haga los issues 1, 3, 4, 5 y 6, y Martín el 2 y la parte del centro del 7. Los dos trabajan sobre el mismo repo nuevo.
-7. **Infraestructura del grupo:** ¿quién puede crear el repo en la organización, el repo de ECR `tds-group-2/notification-service` y el usuario de la base en Atlas?
+6. **Reparto:** cada fila de la tabla de la sección 9 va con su historia. La recepción de eventos (fila 2) quedó con H1 porque es la que conecta el outbox con el push; la API y la pantalla del centro (filas 5 y 8) van con H3, sobre la misma colección `notifications` y sus índices.
+7. **Infraestructura del grupo:** el repo `notification-service` ya está creado. Faltan el repo de ECR `tds-group-2/notification-service` y el usuario de `notification_db` en Atlas.
 
 ## 11. Criterio de cierre de #65
 
