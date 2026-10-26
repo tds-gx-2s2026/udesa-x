@@ -90,13 +90,34 @@ En bloqueos, solicitudes de seguimiento, listados y denuncias, `:userId` y `:id`
 
 Las rutas `/api/social/admin/reports/**` (#133 y #56) quedan restringidas a `MODERATOR` y `SUPERADMIN`, según el rol actual que devuelve `session-state`. Un `USER` recibe `403` sin que el request llegue a Social, que igual vuelve a exigir el rol. Denunciar (`POST /api/social/reports/:userId`, #133) admite cualquier rol.
 
+## Notification
+
+Las cinco operaciones del [centro de notificaciones (#47)](../../docs/specs/47-centro-de-notificaciones.md)
+se envían al servicio `notification`, configurado con `NOTIFICATION_SERVICE_URL` (default
+`http://notification-service:8000`, también en el ConfigMap del Gateway).
+
+| Método público | Ruta pública | Upstream |
+|---|---|---|
+| GET | `/api/notifications?cursor=` | `/notifications?cursor=` |
+| GET | `/api/notifications/unread-count` | `/notifications/unread-count` |
+| PATCH | `/api/notifications/:id/read` | `/notifications/:id/read` |
+| POST | `/api/notifications/read-all` | `/notifications/read-all` |
+| DELETE | `/api/notifications/:id` | `/notifications/:id` |
+
+Todas requieren JWT y sesión vigente, con los mismos roles admitidos que Post (`USER`, `MODERATOR`
+y `SUPERADMIN`). `:id` debe ser un ObjectId de 24 caracteres hexadecimales, sin distinguir mayúsculas;
+otro valor responde `404` sin llegar al servicio. El path se conserva y el query string se reenvía
+sin cambios. Si notification-service no está disponible, se responde `502` con
+`{"error":"Upstream service unavailable"}`, como con los demás upstreams. Las rutas de dispositivos
+y `POST /internal/events` quedan fuera de la allowlist.
+
 ## Rutas deliberadamente no públicas
 
 - Cualquier `/internal/**`, incluyendo los endpoints internos de perfiles, feed y aceptación de follows.
 - `/actuator/**` de Identity.
 - `/health` directo de Social.
 - `/profiles/:userId/social` de Social: lo consume Post internamente para componer el perfil; el cliente usa `/api/profiles/:userId`.
-- Variantes con `/api/internal/**`, `/api/identity/internal/**` y `/api/social/internal/**`.
+- Variantes con `/api/internal/**`, `/api/identity/internal/**`, `/api/social/internal/**` y `/api/notifications/internal/**`.
 - Cualquier método no enumerado para una ruta pública.
 
 El Gateway expone solamente su propio `GET /api/health`. Los healthchecks de los servicios quedan para la red interna y para la futura observabilidad.

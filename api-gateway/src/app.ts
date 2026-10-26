@@ -125,6 +125,7 @@ function createProxies(config: GatewayConfig): Record<ServiceName, RequestHandle
     identity: proxy(config.identityUrl, config.upstreamTimeoutMs),
     post: proxy(config.postUrl, config.upstreamTimeoutMs),
     social: proxy(config.socialUrl, config.upstreamTimeoutMs),
+    notification: proxy(config.notificationUrl, config.upstreamTimeoutMs),
   };
 }
 

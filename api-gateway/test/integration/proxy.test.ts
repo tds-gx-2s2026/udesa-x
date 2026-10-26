@@ -12,6 +12,7 @@ const config: GatewayConfig = {
   identityUrl: 'http://identity.invalid',
   postUrl: 'http://post.invalid',
   socialUrl: 'http://social.invalid',
+  notificationUrl: 'http://notification.invalid',
   corsOrigins: ['https://mobile.example'],
   rateLimitWindowMs: 60_000,
   rateLimitMax: 100,
@@ -20,6 +21,59 @@ const config: GatewayConfig = {
 };
 
 describe('gateway proxy', () => {
+  it.each([
+    ['get', '/notifications/?cursor=abc%2F%2B%3D', '/notifications?cursor=abc%2F%2B%3D', 200, { items: [{ id: '507f1f77bcf86cd799439011', read: false }], nextCursor: 'next' }],
+    ['get', '/notifications/unread-count/', '/notifications/unread-count', 200, { count: 1 }],
+    ['patch', '/notifications/507F1F77BCF86CD799439011/read/', '/notifications/507F1F77BCF86CD799439011/read', 204, null],
+    ['post', '/notifications/read-all/', '/notifications/read-all', 200, { updated: 1 }],
+    ['delete', '/notifications/507f1f77bcf86cd799439011/', '/notifications/507f1f77bcf86cd799439011', 204, null],
+  ] as const)('proxies notification %s %s with its method, query, Bearer and response', async (method, path, upstreamPath, status, body) => {
+    let received: { method?: string; url?: string; authorization?: string } = {};
+    const upstream = createServer((incoming, response) => {
+      received = { method: incoming.method, url: incoming.url, authorization: incoming.headers.authorization };
+      response.writeHead(status, { 'Content-Type': 'application/json' });
+      response.end(body === null ? undefined : JSON.stringify(body));
+    });
+    await new Promise<void>((resolve) => upstream.listen(0, '127.0.0.1', resolve));
+    try {
+      const notificationUrl = `http://127.0.0.1:${(upstream.address() as AddressInfo).port}`;
+      const response = await request(createApp({ ...config, notificationUrl }))[method](`/api${path}`)
+        .set('Authorization', 'Bearer test-token');
+      expect(response.status).toBe(status);
+      expect(received).toEqual({ method: method.toUpperCase(), url: upstreamPath, authorization: 'Bearer test-token' });
+      if (body === null) expect(response.text).toBe('');
+      else expect(response.body).toEqual(body);
+    } finally {
+      await new Promise<void>((resolve) => upstream.close(() => resolve()));
+    }
+  });
+
+  it.each([400, 404, 503])('preserves notification upstream error %s', async (status) => {
+    const upstream = createServer((_incoming, response) => {
+      response.writeHead(status, { 'Content-Type': 'application/json' });
+      response.end(JSON.stringify({ detail: 'Notification error' }));
+    });
+    await new Promise<void>((resolve) => upstream.listen(0, '127.0.0.1', resolve));
+    try {
+      const notificationUrl = `http://127.0.0.1:${(upstream.address() as AddressInfo).port}`;
+      const response = await request(createApp({ ...config, notificationUrl })).get('/api/notifications');
+      expect(response.status).toBe(status);
+      expect(response.body).toEqual({ detail: 'Notification error' });
+    } finally {
+      await new Promise<void>((resolve) => upstream.close(() => resolve()));
+    }
+  });
+
+  it('returns the usual proxy error when notification-service is unavailable', async () => {
+    const upstream = createServer();
+    await new Promise<void>((resolve) => upstream.listen(0, '127.0.0.1', resolve));
+    const notificationUrl = `http://127.0.0.1:${(upstream.address() as AddressInfo).port}`;
+    await new Promise<void>((resolve) => upstream.close(() => resolve()));
+    const response = await request(createApp({ ...config, notificationUrl })).get('/api/notifications');
+    expect(response.status).toBe(502);
+    expect(response.body).toEqual({ error: 'Upstream service unavailable' });
+  });
+
   it('preserves query, JSON and multipart bytes through the real proxy for each service', async () => {
     const upstream = createServer(async (incoming, response) => {
       const chunks: Buffer[] = [];

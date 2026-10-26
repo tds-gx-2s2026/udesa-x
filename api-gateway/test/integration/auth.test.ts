@@ -34,11 +34,43 @@ async function setup() {
   });
   servers.push(server); await new Promise<void>(r => server.listen(0, '127.0.0.1', r));
   const base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
-  const config = {...configs(), identityUrl: base, postUrl: base, socialUrl: base};
+  const config = {...configs(), identityUrl: base, postUrl: base, socialUrl: base, notificationUrl: base};
   return { state, config, app: createApp(config) };
 }
 
 describe('JWT and session boundary', () => {
+  const notificationRoutes = [
+    ['get', '/api/notifications'],
+    ['get', '/api/notifications/unread-count'],
+    ['patch', '/api/notifications/507f1f77bcf86cd799439011/read'],
+    ['post', '/api/notifications/read-all'],
+    ['delete', '/api/notifications/507f1f77bcf86cd799439011'],
+  ] as const;
+
+  it.each(notificationRoutes)('requires a valid JWT and live session for %s %s (#47)', async (method, path) => {
+    const {app,state} = await setup(); const jwt = await token();
+    expect((await request(app)[method](path)).status).toBe(401);
+    expect((await request(app)[method](path).set('Authorization', 'Bearer invalid-token')).status).toBe(401);
+    expect(state.lookups).toBe(0); expect(state.writes).toBe(0);
+    expect((await request(app)[method](path).set('Authorization', `Bearer ${jwt}`)).status).toBe(200);
+    expect(state.headers.authorization).toBe(`Bearer ${jwt}`);
+    expect(state.url).toBe(path.slice('/api'.length));
+    state.body = {active:false};
+    expect((await request(app)[method](path).set('Authorization', `Bearer ${jwt}`)).status).toBe(401);
+    state.status = 503;
+    expect((await request(app)[method](path).set('Authorization', `Bearer ${jwt}`)).status).toBe(503);
+    expect(state.lookups).toBe(3); expect(state.writes).toBe(1);
+  });
+
+  it.each(['USER', 'MODERATOR', 'SUPERADMIN'])('admits current role %s on all notification routes (#47)', async (role) => {
+    const {app,state} = await setup(); const jwt = await token();
+    state.body = {active:true,sub,sid,role};
+    for (const [method, path] of notificationRoutes) {
+      expect((await request(app)[method](path).set('Authorization', `Bearer ${jwt}`)).status).toBe(200);
+    }
+    expect(state.lookups).toBe(5); expect(state.writes).toBe(5);
+  });
+
   it('verifies JWT, checks live state every time and strips forged context before proxying', async () => {
     const {app, state} = await setup(); const jwt = await token();
     expect((await request(app).get('/api/posts/feed').set('Authorization', `Bearer ${jwt}`).set('X-Internal-Api-Key','evil').set('X-User-Id','evil').set('X-Role','SUPERADMIN').set('Origin','http://app')).status).toBe(200);

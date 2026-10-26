@@ -10,6 +10,7 @@ describe('gateway config', () => {
       identityUrl: 'http://identity-service:8080',
       postUrl: 'http://post-service:3000',
       socialUrl: 'http://social-service:8000',
+      notificationUrl: 'http://notification-service:8000',
       corsOrigins: [],
       rateLimitWindowMs: 900_000,
       rateLimitMax: 300,
@@ -27,6 +28,7 @@ describe('gateway config', () => {
         IDENTITY_SERVICE_URL: 'https://identity.example/',
         POST_SERVICE_URL: 'http://posts:4000',
         SOCIAL_SERVICE_URL: 'http://social:5000/',
+        NOTIFICATION_SERVICE_URL: 'https://notifications.example/',
         CORS_ORIGINS: 'https://app.example, https://admin.example ',
         RATE_LIMIT_WINDOW_MS: '60000',
         RATE_LIMIT_MAX: '25',
@@ -39,6 +41,7 @@ describe('gateway config', () => {
       identityUrl: 'https://identity.example',
       postUrl: 'http://posts:4000',
       socialUrl: 'http://social:5000',
+      notificationUrl: 'https://notifications.example',
       corsOrigins: ['https://app.example', 'https://admin.example'],
       rateLimitWindowMs: 60_000,
       rateLimitMax: 25,
@@ -57,6 +60,12 @@ describe('gateway config', () => {
 
   it.each(['ftp://service', 'not-a-url'])('rejects invalid service URLs: %s', (value) => {
     expect(() => loadConfig({ IDENTITY_SERVICE_URL: value })).toThrow();
+  });
+
+  it.each(['ftp://service', 'not-a-url'])('rejects invalid notification service URLs: %s', (value) => {
+    expect(() => loadConfig({
+      JWT_SECRET: 'a'.repeat(32), INTERNAL_API_KEY: 'test-key', NOTIFICATION_SERVICE_URL: value,
+    })).toThrow();
   });
 });
 
