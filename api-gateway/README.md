@@ -1,6 +1,6 @@
 # UdeSA-X API Gateway
 
-Punto de entrada público y delgado para Identity, Post y Social. Vive dentro de `udesa-x` por recomendación del tutor, pero se construye, prueba y ejecuta como un componente independiente.
+Punto de entrada público y delgado para Identity, Post, Social y Notification. Vive dentro de `udesa-x` por recomendación del tutor, pero se construye, prueba y ejecuta como un componente independiente.
 
 ## Responsabilidades
 
@@ -11,7 +11,7 @@ Punto de entrada público y delgado para Identity, Post y Social. Vive dentro de
 - Aplicar CORS configurable, rate limiting por IP y timeout de upstream.
 - Responder `GET /api/health` sin depender de los backends.
 
-El Gateway **no autoriza reglas de negocio**. Identity, Post y Social continúan autenticando y autorizando cada operación. La allowlist reduce la superficie publicada, pero no protege un backend que también sea accesible directamente.
+El Gateway **no autoriza reglas de negocio**. Identity, Post, Social y Notification continúan autenticando y autorizando cada operación. La allowlist reduce la superficie publicada, pero no protege un backend que también sea accesible directamente.
 
 ## Estado de Sprint 6
 
@@ -62,6 +62,7 @@ El compose usa `host.docker.internal` para alcanzar esos procesos sin acoplar su
 | `IDENTITY_SERVICE_URL` | `http://identity-service:8080` | Origen privado de Identity. |
 | `POST_SERVICE_URL` | `http://post-service:3000` | Origen privado de Post. |
 | `SOCIAL_SERVICE_URL` | `http://social-service:8000` | Origen privado de Social. |
+| `NOTIFICATION_SERVICE_URL` | `http://notification-service:8000` | Origen privado de Notification. |
 | `CORS_ORIGINS` | vacío | Lista CSV de orígenes web permitidos. Las apps nativas no dependen de CORS. |
 | `RATE_LIMIT_WINDOW_MS` | `900000` | Ventana del límite global. |
 | `RATE_LIMIT_MAX` | `300` | Solicitudes máximas por IP y ventana. |

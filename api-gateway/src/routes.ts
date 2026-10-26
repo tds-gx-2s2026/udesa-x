@@ -1,4 +1,4 @@
-export type ServiceName = 'identity' | 'post' | 'social';
+export type ServiceName = 'identity' | 'post' | 'social' | 'notification';
 
 export type Role = 'USER' | 'MODERATOR' | 'SUPERADMIN';
 export interface PublicRoute {
@@ -234,6 +234,41 @@ export const PUBLIC_ROUTES: readonly PublicRoute[] = [
     service: 'post',
     rewrite: keep,
     description: 'Composed public profile',
+  },
+  {
+    methods: ['GET'],
+    publicPattern: /^\/notifications\/?$/,
+    service: 'notification',
+    rewrite: keep,
+    description: 'Notification center list (#47)',
+  },
+  {
+    methods: ['GET'],
+    publicPattern: /^\/notifications\/unread-count\/?$/,
+    service: 'notification',
+    rewrite: keep,
+    description: 'Unread notification count (#47)',
+  },
+  {
+    methods: ['PATCH'],
+    publicPattern: /^\/notifications\/[0-9a-fA-F]{24}\/read\/?$/,
+    service: 'notification',
+    rewrite: keep,
+    description: 'Mark notification as read (#47)',
+  },
+  {
+    methods: ['POST'],
+    publicPattern: /^\/notifications\/read-all\/?$/,
+    service: 'notification',
+    rewrite: keep,
+    description: 'Mark all notifications as read (#47)',
+  },
+  {
+    methods: ['DELETE'],
+    publicPattern: /^\/notifications\/[0-9a-fA-F]{24}\/?$/,
+    service: 'notification',
+    rewrite: keep,
+    description: 'Delete notification (#47)',
   },
   {
     methods: ['POST', 'DELETE'],

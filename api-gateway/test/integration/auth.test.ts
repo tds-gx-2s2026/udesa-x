@@ -34,19 +34,83 @@ async function setup() {
   });
   servers.push(server); await new Promise<void>(r => server.listen(0, '127.0.0.1', r));
   const base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
-  const config = {...configs(), identityUrl: base, postUrl: base, socialUrl: base};
+  const config = {...configs(), identityUrl: base, postUrl: base, socialUrl: base, notificationUrl: base};
   return { state, config, app: createApp(config) };
 }
 
 describe('JWT and session boundary', () => {
-  it('verifies JWT, checks live state every time and strips forged context before proxying', async () => {
+  const notificationRoutes = [
+    ['get', '/api/notifications'],
+    ['get', '/api/notifications/unread-count'],
+    ['patch', '/api/notifications/507f1f77bcf86cd799439011/read'],
+    ['post', '/api/notifications/read-all'],
+    ['delete', '/api/notifications/507f1f77bcf86cd799439011'],
+  ] as const;
+
+  it.each(notificationRoutes)('requires a valid JWT and live session for %s %s (#47)', async (method, path) => {
+    const {app,state} = await setup(); const jwt = await token();
+    expect((await request(app)[method](path)).status).toBe(401);
+    expect((await request(app)[method](path).set('Authorization', 'Bearer invalid-token')).status).toBe(401);
+    expect(state.lookups).toBe(0); expect(state.writes).toBe(0);
+    expect((await request(app)[method](path).set('Authorization', `Bearer ${jwt}`)).status).toBe(200);
+    expect(state.headers.authorization).toBe(`Bearer ${jwt}`);
+    expect(state.url).toBe(path.slice('/api'.length));
+    state.body = {active:false};
+    expect((await request(app)[method](path).set('Authorization', `Bearer ${jwt}`)).status).toBe(401);
+    state.status = 503;
+    expect((await request(app)[method](path).set('Authorization', `Bearer ${jwt}`)).status).toBe(503);
+    expect(state.lookups).toBe(3); expect(state.writes).toBe(1);
+  });
+
+  it.each(['USER', 'MODERATOR', 'SUPERADMIN'])('admits current role %s on all notification routes (#47)', async (role) => {
+    const {app,state} = await setup(); const jwt = await token();
+    state.body = {active:true,sub,sid,role};
+    for (const [method, path] of notificationRoutes) {
+      expect((await request(app)[method](path).set('Authorization', `Bearer ${jwt}`)).status).toBe(200);
+    }
+    expect(state.lookups).toBe(5); expect(state.writes).toBe(5);
+  });
+
+  it.each([
+    ['get', '/api/api/notifications'],
+    ['post', '/api/devices'],
+    ['put', '/api/devices'],
+    ['delete', '/api/devices'],
+    ['put', `/api/devices/${sub}`],
+    ['delete', `/api/devices/${sub}`],
+  ] as const)('rejects non-allowlisted %s %s with a valid JWT before contacting services (#47)', async (method, path) => {
+    const {app,state} = await setup(); const jwt = await token();
+    const response = await request(app)[method](path).set('Authorization', `Bearer ${jwt}`);
+    expect(response.status).toBe(404);
+    expect(response.body).toEqual({error:'Route not exposed by API Gateway'});
+    expect(state.lookups).toBe(0); expect(state.writes).toBe(0);
+  });
+
+  it.each(['/api/posts/feed', '/api/notifications'])('verifies JWT, checks live state every time and strips forged context before proxying %s', async (path) => {
     const {app, state} = await setup(); const jwt = await token();
-    expect((await request(app).get('/api/posts/feed').set('Authorization', `Bearer ${jwt}`).set('X-Internal-Api-Key','evil').set('X-User-Id','evil').set('X-Role','SUPERADMIN').set('Origin','http://app')).status).toBe(200);
-    expect(state.headers.origin).toBeUndefined();
-    expect(state.headers['x-internal-api-key']).toBeUndefined(); expect(state.headers['x-user-id']).toBeUndefined(); expect(state.headers['x-role']).toBeUndefined();
+    expect((await request(app).get(path).set({
+      Authorization: `Bearer ${jwt}`,
+      Origin: 'http://app',
+      'X-Internal-Api-Key': 'evil',
+      'X-User-Id': 'evil',
+      'X-Role': 'SUPERADMIN',
+      'X-Session-Id': 'evil',
+      'X-Served-By': 'evil',
+      'X-Forwarded-For': 'spoofed',
+      'X-Forwarded-Host': 'spoofed',
+      'X-Forwarded-Port': 'spoofed',
+      'X-Forwarded-Proto': 'spoofed',
+      'X-Forwarded-Server': 'spoofed',
+    })).status).toBe(200);
+    for (const header of ['x-internal-api-key', 'origin', 'x-user-id', 'x-role', 'x-session-id', 'x-served-by', 'x-forwarded-server']) {
+      expect(state.headers[header], header).toBeUndefined();
+    }
+    for (const header of ['x-forwarded-for', 'x-forwarded-host', 'x-forwarded-port', 'x-forwarded-proto']) {
+      expect(state.headers[header], header).not.toContain('spoofed');
+    }
     expect(state.headers.authorization).toBe(`Bearer ${jwt}`);
     state.body = {active:false};
-    expect((await request(app).get('/api/posts/feed').set('Authorization', `Bearer ${jwt}`)).status).toBe(401);
+    expect((await request(app).get(path).set('Authorization', `Bearer ${jwt}`)).status).toBe(401);
     expect(state.lookups).toBe(2); expect(state.writes).toBe(1);
   });
   it('rejects absent, forged, expired, missing-claim and wrong-algorithm tokens before Identity', async () => {

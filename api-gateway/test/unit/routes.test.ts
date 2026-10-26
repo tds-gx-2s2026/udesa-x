@@ -241,3 +241,62 @@ describe('public route allowlist', () => {
     expect(match?.roles).toEqual(['SUPERADMIN']);
   });
 });
+
+describe('notification center allowlist (#47)', () => {
+  const id = '507f1f77bcf86cd799439011';
+  const routes = [
+    ['GET', '/notifications'],
+    ['GET', '/notifications/unread-count'],
+    ['PATCH', `/notifications/${id}/read`],
+    ['POST', '/notifications/read-all'],
+    ['DELETE', `/notifications/${id}`],
+  ] as const;
+
+  it.each(routes)('keeps %s %s authenticated and preserves its path', (method, path) => {
+    for (const suffix of ['', '/']) {
+      expect(matchPublicRoute(method, `${path}${suffix}`)).toMatchObject({
+        service: 'notification', upstreamPath: path, anonymous: false,
+        roles: ['USER', 'MODERATOR', 'SUPERADMIN'],
+      });
+    }
+  });
+
+  it.each(routes)('rejects other methods for %s %s', (allowedMethod, path) => {
+    for (const method of ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'HEAD', 'OPTIONS']) {
+      if (method !== allowedMethod) expect(matchPublicRoute(method, path)).toBeNull();
+    }
+  });
+
+  it.each([id.toUpperCase(), '507F1f77bCf86cD799439011'])('accepts hexadecimal ObjectId %s without changing its case', (notificationId) => {
+    for (const [method, suffix] of [['PATCH', '/read'], ['DELETE', '']] as const) {
+      const path = `/notifications/${notificationId}${suffix}`;
+      expect(matchPublicRoute(method, path)).toMatchObject({ service: 'notification', upstreamPath: path });
+    }
+  });
+
+  it.each([
+    'not-an-objectid', '550e8400-e29b-41d4-a716-446655440000',
+    id.slice(1), `${id}0`, '507g1f77bcf86cd799439011',
+    'unread-count', 'read-all', 'devices', 'internal',
+  ])('rejects invalid notification id %s', (notificationId) => {
+    expect(matchPublicRoute('PATCH', `/notifications/${notificationId}/read`)).toBeNull();
+    expect(matchPublicRoute('DELETE', `/notifications/${notificationId}`)).toBeNull();
+  });
+
+  it.each([
+    ['GET', `/notifications/${id}`],
+    ['PATCH', `/notifications/${id}/read/extra`],
+    ['DELETE', `/notifications/${id}/extra`],
+    ['GET', '/notifications/extra'],
+    ['GET', '/notifications//'],
+    ['GET', '/notifications/unread-count/extra'],
+    ['POST', '/notifications/read-all/extra'],
+    ['POST', '/notifications/devices'],
+    ['DELETE', `/notifications/devices/${id}`],
+    ['POST', '/internal/events'],
+    ['POST', '/notification/internal/events'],
+    ['POST', '/notifications/internal/events'],
+  ])('does not expose %s %s', (method, path) => {
+    expect(matchPublicRoute(method, path)).toBeNull();
+  });
+});

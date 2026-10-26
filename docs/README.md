@@ -39,6 +39,7 @@ udesa-x (transversales)
 - [#186 Smoke tests del entorno desplegado](../smoke/README.md): qué chequea cada caso y cómo leer un fallo
 - [#53 Buscador y detalle de usuarios del Backoffice](specs/53-buscador-de-usuarios.md): búsqueda parcial paginada y contadores que aporta cada servicio
 - [#254 Migración de PostgreSQL de Neon a RDS](specs/254-migracion-rds.md): destino, ensayo con controles de integridad, corte y rollback (borrador)
+- [#47 Centro de notificaciones in-app](specs/47-centro-de-notificaciones.md): recepción de eventos, API del centro, rutas del Gateway y pantalla de la app
 
 identity-service
 - [#50 Creación de administradores](https://github.com/tds-gx-2s2026/identity-service/blob/main/docs/specs/50-creacion-de-administradores.md)
