@@ -57,6 +57,11 @@ spec:
                 configMapKeyRef:
                   name: api-gateway-config
                   key: social-service-url
+            - name: NOTIFICATION_SERVICE_URL
+              valueFrom:
+                configMapKeyRef:
+                  name: api-gateway-config
+                  key: notification-service-url
             - name: CORS_ORIGINS
               valueFrom:
                 configMapKeyRef:
