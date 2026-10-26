@@ -57,7 +57,7 @@ Reglas para los productores:
 
 - No se emite si el actor y el destinatario son la misma persona.
 - No se emite si el destinatario bloqueó al actor. Social lo sabe directo; post ya chequea la visibilidad antes de aceptar la interacción.
-- `actorUsername` es una foto del handle al momento del evento: si identity está caído, la notificación se crea igual.
+- `actorUsername` lo completa el productor **al mandar** el evento, no al guardarlo en el outbox: social no conoce el handle, y así el follow no suma una llamada a identity. El proceso del outbox lo pide a identity en lote justo antes de enviar; si identity no responde, reintenta, y si no devuelve al actor (cuenta eliminada o suspendida), descarta el evento. Notificaciones guarda ese valor: un cambio de handle posterior no cambia las notificaciones ya creadas.
 - La navegación usa `target`, nunca una URL que mande el productor.
 
 ## 3. Outbox en social y post
