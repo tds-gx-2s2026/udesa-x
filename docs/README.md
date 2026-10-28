@@ -41,6 +41,7 @@ udesa-x (transversales)
 - [#254 Migración de PostgreSQL de Neon a RDS](specs/254-migracion-rds.md): destino, ensayo con controles de integridad, corte y rollback (borrador)
 - [#255 Propuestas de funcionalidades con IA](propuestas-ia.md): las tres alternativas para elegir con el tutor *(borradores)*
 - [#47 Centro de notificaciones in-app](specs/47-centro-de-notificaciones.md): recepción de eventos, API del centro, rutas del Gateway y pantalla de la app
+- [#27 Hashtags](specs/27-hashtags.md): regla de detección, guardado normalizado, búsqueda por hashtag y links en la app
 
 identity-service
 - [#50 Creación de administradores](https://github.com/tds-gx-2s2026/identity-service/blob/main/docs/specs/50-creacion-de-administradores.md)
