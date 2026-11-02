@@ -1,0 +1,8 @@
+
+ar.edu.udesa.udesax.e2e.FcmTokenRotationTest:.
+
+Time: 5.933
+
+OK (1 test)
+
+

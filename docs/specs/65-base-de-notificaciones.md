@@ -149,7 +149,7 @@ devices
 4. **Deshacer:** para el MVP no se borra una notificación ya creada al sacar un like o dejar de seguir. Se mantiene el descarte de eventos deshechos antes del envío (sección 2). Se adopta la propuesta existente con la autorización de Fran del 02/11/2026; no implica una nueva aprobación colectiva.
 5. **Citas:** el Sprint 10 incluye #32 (BACK #119, FRONT #120). H2 mantiene ese criterio; no se da por cumplido sin la integración de citas. Si no llega, debe resolverse explícitamente con el tutor antes de cerrar #46.
 6. **Reparto:** cada fila de la tabla de la sección 9 va con su historia. La recepción de eventos (fila 2) quedó con H1 porque es la que conecta el outbox con el push; la API y la pantalla del centro (filas 5 y 8) van con H3, sobre la misma colección `notifications` y sus índices.
-7. **Infraestructura del grupo:** repo y ECR `tds-group-2/notification-service` creados. El rol OIDC existente admite ese repositorio y hay capacidad en la cuota del namespace. Se cargaron en GitHub Secrets los parámetros AWS, Firebase y la clave interna, con autorización explícita de Fran. Fran creó `notification_service` en el Atlas existente para `notification_db`; `MONGODB_URI` se cargó con autorización explícita de Fran. La conexión y los permisos efectivos siguen pendientes de verificación: timeout TCP al puerto 27017 aun con ambas IP de salida activas en Atlas; no se afirma autenticación exitosa. La configuración y el despliegue siguen en #267. El usuario AWS del grupo tiene lectura en EKS: aplica el workflow de deploy después de revisión e integración en main.
+7. **Infraestructura del grupo:** repo y ECR `tds-group-2/notification-service` creados. El rol OIDC existente admite ese repositorio y hay capacidad en la cuota del namespace. Se cargaron en GitHub Secrets los parámetros AWS, Firebase y la clave interna, con autorización explícita de Fran. Fran creó `notification_service` en el Atlas existente para `notification_db`; `MONGODB_URI` se cargó con autorización explícita de Fran. El despliegue productivo del 02/11/2026 conecta a Atlas desde EKS: pod 1/1, `/health` 200, registro de dispositivos y persistencia de eventos verificados. El timeout local no se reproduce en EKS. El permiso exclusivo `readWrite` sobre `notification_db` se configuró en Atlas; no se inspeccionaron privilegios efectivos con `connectionStatus` desde el host. La configuración y el despliegue se integraron mediante notification-service#8; evidencia productiva en [el informe](../evidence/45-production-2026-11-02/README.md). El usuario AWS del grupo tiene lectura en EKS: aplica el workflow de deploy después de revisión e integración en main.
 
 ## 11. Criterio de cierre de #65
 
@@ -170,14 +170,14 @@ Los trabajos de la sección 9 tienen trackers existentes; no se crean duplicados
 | 2–3 | #145 | notification-service#2 y #3 mergeados |
 | 4 | #145 | social-service#27 mergeado |
 | 5 | #146 | notification-service#4 y #6 mergeados |
-| 6 | #144 | notification-service#5 y #7 abiertos; integración de post pendiente de verificar |
+| 6 | #144 | notification-service#7 mergeado; #5 cerrado como reemplazado; integración de post fuera de la validación de follow |
 | 7 | #146 / #47 | udesa-x#261 mergeado |
-| 8 | #148 / #151 / #152 | #148 implementado y validado con FCM real en Android local; centro #152 implementado; producción pendiente |
-| Despliegue | #267 | Manifiestos y workflow implementados y probados localmente; ECR creado; primera puesta en producción pendiente |
+| 8 | #148 / #151 / #152 | #148 integrado y validado con FCM real contra producción; centro #152 implementado |
+| Despliegue | #267 | notification-service#8 y social-service#29 integrados; deploy productivo, health y follow verificados |
 
-#65 permanece abierta hasta que se revise esta actualización y se verifiquen sus
-criterios de cierre. #45 y #148 permanecen abiertas hasta aportar la evidencia
-real que exige su checklist.
+Las decisiones se integraron mediante #271. La evidencia local y productiva de
+#45/#148 está enlazada en el índice; el cierre de los trackers debe conservar
+la distinción entre invalidez inspeccionada en local y entrega validada en EKS.
 
 ### Preparación manual de Firebase
 
