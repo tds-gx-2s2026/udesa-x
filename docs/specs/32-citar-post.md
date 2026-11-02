@@ -167,8 +167,8 @@ describe el body de `POST /posts`, se suma `quotedPostId`.
   `post-service/src/posts/quotes/quote-of.ts`), compartida por feed, perfil, guardados, búsqueda y
   `GET /posts/:id`; el `$lookup` del feed (`buildFeedBatchPipeline`) sigue siendo sólo para
   `RETWEET`. Una `QUOTE` **nunca** se descarta por un original faltante, borrado o de un autor dado
-  de baja: en esos casos se emite el tombstone. Se mantiene que el filtro de reposts del pipeline
-  trata `QUOTE` como `ORIGINAL` (D14).
+  de baja: en esos casos se emite el tombstone. El filtro de reposts del pipeline sigue tratando
+  `QUOTE` como `ORIGINAL` (D14).
 
 ---
 
@@ -221,8 +221,9 @@ describe el body de `POST /posts`, se suma `quotedPostId`.
 - **Privacidad posterior a la cita (D13).** Si el autor del original bloquea al que citó o pasa
   su cuenta a privada, la cita sigue mostrando el original. Es la misma limitación que ya tiene
   el repost y se aceptó para no sumar llamadas a social en cada lectura.
-- **Feed más pesado.** El `$lookup` del citado (y el segundo nivel de D16) suma trabajo al
-  pipeline del feed; los benchmarks de `post-service/benchmarks` deberían correrse antes y
+- **Feed más pesado.** Los citados suman un `findByIds` por página (también el de la cita
+  original de un repost de cita, D16), que corre antes del batch de identidades: es una ida y
+  vuelta secuencial más. Los benchmarks de `post-service/benchmarks` deberían correrse antes y
   después.
 - **Rollback.** No hay migración: revertir el código deja los posts `QUOTE` en la base sin que
   las lecturas viejas los entiendan. Antes de revertir en un entorno con citas, borrarlas o
