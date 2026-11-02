@@ -1,6 +1,6 @@
 # Spec — #65 [SPIKE] Base técnica de notificaciones push e in-app
 
-Estado: aceptada con el ADR 0007 (2026-10-26) · Sprint 9 · Issue: tds-gx-2s2026/udesa-x#65
+Estado: aceptada con el ADR 0007 (2026-10-26) · actualizada en Sprint 10 · Issue: tds-gx-2s2026/udesa-x#65
 Alcance: transversal (notification-service nuevo, social-service, post-service, API Gateway, udesa-x-mobile)
 
 La decisión de arquitectura está en el [ADR 0007](../adr/0007-notificaciones-en-servicio-propio-con-outbox.md). Esta spec baja esa decisión a contratos, datos, configuración y pruebas, para que H1 ([#45](https://github.com/tds-gx-2s2026/udesa-x/issues/45)), H2 ([#46](https://github.com/tds-gx-2s2026/udesa-x/issues/46)) y H3 ([#47](https://github.com/tds-gx-2s2026/udesa-x/issues/47)) se puedan implementar sin volver a decidir la base.
@@ -144,13 +144,54 @@ devices
 ## 10. Preguntas abiertas para el equipo y el tutor
 
 1. **¿Aprobamos el ADR 0007** (servicio nuevo, HTTP con outbox) o preferimos SQS? Resuelta: se aprobó el 2026-10-26.
-2. **Firebase:** ¿quién crea el proyecto y carga la credencial en GitHub Secrets?
-3. **iOS:** el push en iOS necesita una cuenta paga de Apple Developer. ¿Validamos el push real sólo en Android?
-4. **Deshacer:** si alguien saca el like o deja de seguir, ¿se borra la notificación? La propuesta es no borrarla (MVP).
-5. **Citas:** H2 menciona "Cita", pero post no tiene citas. ¿Queda fuera hasta que exista esa historia?
+2. **Firebase:** Fran crea el proyecto UdeSA-X con su cuenta personal o una cuenta del equipo. Se registra la app Android `ar.edu.udesa.udesax`. `google-services.json` configura mobile; la clave de cuenta de servicio pertenece exclusivamente al backend y se carga como Secret en el despliegue #267. La creación y la carga siguen pendientes; no se usan cuentas de SWL Consulting.
+3. **Plataforma de validación:** primera entrega y prueba real en Android, según autorización de Fran del 02/11/2026 para avanzar ante la falta de respuestas. iOS queda pendiente: `expo-notifications` entrega APNs en esa plataforma y no se registra ese token como si fuera FCM.
+4. **Deshacer:** para el MVP no se borra una notificación ya creada al sacar un like o dejar de seguir. Se mantiene el descarte de eventos deshechos antes del envío (sección 2). Se adopta la propuesta existente con la autorización de Fran del 02/11/2026; no implica una nueva aprobación colectiva.
+5. **Citas:** el Sprint 10 incluye #32 (BACK #119, FRONT #120). H2 mantiene ese criterio; no se da por cumplido sin la integración de citas. Si no llega, debe resolverse explícitamente con el tutor antes de cerrar #46.
 6. **Reparto:** cada fila de la tabla de la sección 9 va con su historia. La recepción de eventos (fila 2) quedó con H1 porque es la que conecta el outbox con el push; la API y la pantalla del centro (filas 5 y 8) van con H3, sobre la misma colección `notifications` y sus índices.
-7. **Infraestructura del grupo:** el repo `notification-service` ya está creado. Faltan el repo de ECR `tds-group-2/notification-service` y el usuario de `notification_db` en Atlas.
+7. **Infraestructura del grupo:** el repo `notification-service` está creado. ECR `tds-group-2/notification-service`, usuario de `notification_db` en Atlas, configuración y despliegue se siguen en #267, todavía abierta y sin responsable asignado al revisar el 02/11/2026. No se presume acceso concedido por la cátedra.
 
 ## 11. Criterio de cierre de #65
 
 Se cierra cuando el equipo acepta el ADR 0007, responde las preguntas de la sección 10 y se crean los issues de la sección 9. No implica que H1, H2 o H3 estén hechas.
+
+
+## 12. Seguimiento del Sprint 10 (02/11/2026)
+
+Fran autorizó avanzar con las opciones más adecuadas ante la falta de respuestas
+en las issues. Las decisiones anteriores registran esa autorización, sin
+atribuirle al equipo respuestas que no existen.
+
+Los trabajos de la sección 9 tienen trackers existentes; no se crean duplicados:
+
+| Filas | Tracker | Evidencia / pendiente |
+|---|---|---|
+| 1 | #65 | notification-service#1 mergeado |
+| 2–3 | #145 | notification-service#2 y #3 mergeados |
+| 4 | #145 | social-service#27 mergeado |
+| 5 | #146 | notification-service#4 y #6 mergeados |
+| 6 | #144 | notification-service#5 y #7 abiertos; integración de post pendiente de verificar |
+| 7 | #146 / #47 | udesa-x#261 mergeado |
+| 8 | #148 / #151 / #152 | #148 en implementación; centro #152 implementado; no equivale a push real |
+| Despliegue | #267 | Sigue pendiente; condición para el E2E productivo |
+
+#65 permanece abierta hasta que se revise esta actualización y se verifiquen sus
+criterios de cierre. #45 y #148 permanecen abiertas hasta aportar la evidencia
+real que exige su checklist.
+
+### Preparación manual de Firebase
+
+1. Crear el proyecto **UdeSA-X** en Firebase Console con cuenta personal/equipo.
+2. Registrar la app Android con package **`ar.edu.udesa.udesax`** y descargar
+   `google-services.json` fuera de Git. La build usa `GOOGLE_SERVICES_JSON` con
+   la ruta absoluta a ese archivo.
+3. En Configuración del proyecto → Cuentas de servicio, generar la clave JSON
+   para el backend. Guardarla fuera del repo y del chat; la carga de GitHub
+   Secrets y el montaje de `FIREBASE_CREDENTIALS_PATH` corresponden a #267.
+   La clave privada nunca se incluye en mobile ni en `EXPO_PUBLIC_*`.
+4. Usar un Android físico o emulador con Google Play Services, instalar la build
+   nativa y verificar el recorrido descrito en la sección 8 cuando #267 esté listo.
+
+Referencias oficiales: [alta Android](https://firebase.google.com/docs/android/setup),
+[credencial del servidor](https://firebase.google.com/docs/admin/setup),
+[Expo Notifications SDK 57](https://docs.expo.dev/versions/v57.0.0/sdk/notifications/).
