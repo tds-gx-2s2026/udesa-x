@@ -300,3 +300,22 @@ describe('notification center allowlist (#47)', () => {
     expect(matchPublicRoute(method, path)).toBeNull();
   });
 });
+
+describe('device registration allowlist (#148)', () => {
+  it.each(['a', 'installation_1.test-2', '550e8400-e29b-41d4-a716-446655440000', 'x'.repeat(128)])('protects PUT and DELETE for installation %s', (id) => {
+    for (const method of ['PUT', 'DELETE']) {
+      expect(matchPublicRoute(method, `/devices/${id}/`)).toMatchObject({
+        service: 'notification', upstreamPath: `/devices/${id}`, anonymous: false,
+        roles: ['USER', 'MODERATOR', 'SUPERADMIN'],
+      });
+    }
+  });
+
+  it.each(['', '.', '..', 'x'.repeat(129), 'a b', 'a%2fb', 'a/b', 'a;b', 'a\\b'])('rejects unsafe installation id %s', (id) => {
+    for (const method of ['PUT', 'DELETE']) expect(matchPublicRoute(method, `/devices/${id}`)).toBeNull();
+  });
+
+  it.each(['GET', 'POST', 'PATCH'])('does not expose %s on devices', (method) => {
+    expect(matchPublicRoute(method, '/devices/installation-1')).toBeNull();
+  });
+});
