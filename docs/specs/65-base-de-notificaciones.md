@@ -144,16 +144,16 @@ devices
 ## 10. Preguntas abiertas para el equipo y el tutor
 
 1. **¿Aprobamos el ADR 0007** (servicio nuevo, HTTP con outbox) o preferimos SQS? Resuelta: se aprobó el 2026-10-26.
-2. **Firebase:** Fran crea el proyecto UdeSA-X con su cuenta personal o una cuenta del equipo. Se registra la app Android `ar.edu.udesa.udesax`. `google-services.json` configura mobile; la clave de cuenta de servicio pertenece exclusivamente al backend y se carga como Secret en el despliegue #267. Fran creó el proyecto y proporcionó localmente ambos JSON el 02/11/2026; se verificó que corresponden al mismo proyecto y al package Android acordado, sin publicar sus contenidos. La carga en el entorno desplegado sigue pendiente en #267; no se usan cuentas de SWL Consulting.
+2. **Firebase:** Fran crea el proyecto UdeSA-X con su cuenta personal o una cuenta del equipo. Se registra la app Android `ar.edu.udesa.udesax`. `google-services.json` configura mobile; la clave de cuenta de servicio pertenece exclusivamente al backend y se carga como Secret en el despliegue #267. Fran creó el proyecto y proporcionó localmente ambos JSON el 02/11/2026; se verificó que corresponden al mismo proyecto y al package Android acordado, sin publicar sus contenidos. La credencial ya se cargó en GitHub Secrets con autorización explícita de Fran; su montaje en el pod sigue pendiente en #267; no se usan cuentas de SWL Consulting.
 3. **Plataforma de validación:** primera entrega y prueba real en Android, según autorización de Fran del 02/11/2026 para avanzar ante la falta de respuestas. iOS queda pendiente: `expo-notifications` entrega APNs en esa plataforma y no se registra ese token como si fuera FCM.
 4. **Deshacer:** para el MVP no se borra una notificación ya creada al sacar un like o dejar de seguir. Se mantiene el descarte de eventos deshechos antes del envío (sección 2). Se adopta la propuesta existente con la autorización de Fran del 02/11/2026; no implica una nueva aprobación colectiva.
 5. **Citas:** el Sprint 10 incluye #32 (BACK #119, FRONT #120). H2 mantiene ese criterio; no se da por cumplido sin la integración de citas. Si no llega, debe resolverse explícitamente con el tutor antes de cerrar #46.
 6. **Reparto:** cada fila de la tabla de la sección 9 va con su historia. La recepción de eventos (fila 2) quedó con H1 porque es la que conecta el outbox con el push; la API y la pantalla del centro (filas 5 y 8) van con H3, sobre la misma colección `notifications` y sus índices.
-7. **Infraestructura del grupo:** el repo `notification-service` está creado. ECR `tds-group-2/notification-service`, usuario de `notification_db` en Atlas, configuración y despliegue se siguen en #267, todavía abierta y sin responsable asignado al revisar el 02/11/2026. No se presume acceso concedido por la cátedra.
+7. **Infraestructura del grupo:** repo y ECR `tds-group-2/notification-service` creados. El rol OIDC existente admite ese repositorio y hay capacidad en la cuota del namespace. Se cargaron en GitHub Secrets los parámetros AWS, Firebase y la clave interna, con autorización explícita de Fran. Fran creó `notification_service` en el Atlas existente para `notification_db`; la conexión se está verificando. La configuración y el despliegue siguen en #267. El usuario AWS del grupo tiene lectura en EKS: aplica el workflow de deploy después de revisión e integración en main.
 
 ## 11. Criterio de cierre de #65
 
-Se cierra cuando el equipo acepta el ADR 0007, responde las preguntas de la sección 10 y se crean los issues de la sección 9. No implica que H1, H2 o H3 estén hechas.
+Se cierra cuando el equipo acepta el ADR 0007, responde las preguntas de la sección 10 y cada trabajo de la sección 9 tiene un tracker de implementación (se reutilizan los existentes). No implica que H1, H2 o H3 estén hechas.
 
 
 ## 12. Seguimiento del Sprint 10 (02/11/2026)
@@ -172,8 +172,8 @@ Los trabajos de la sección 9 tienen trackers existentes; no se crean duplicados
 | 5 | #146 | notification-service#4 y #6 mergeados |
 | 6 | #144 | notification-service#5 y #7 abiertos; integración de post pendiente de verificar |
 | 7 | #146 / #47 | udesa-x#261 mergeado |
-| 8 | #148 / #151 / #152 | #148 en implementación; centro #152 implementado; no equivale a push real |
-| Despliegue | #267 | Sigue pendiente; condición para el E2E productivo |
+| 8 | #148 / #151 / #152 | #148 implementado y validado con FCM real en Android local; centro #152 implementado; producción pendiente |
+| Despliegue | #267 | Manifiestos y workflow implementados y probados localmente; ECR creado; primera puesta en producción pendiente |
 
 #65 permanece abierta hasta que se revise esta actualización y se verifiquen sus
 criterios de cierre. #45 y #148 permanecen abiertas hasta aportar la evidencia
@@ -195,3 +195,5 @@ real que exige su checklist.
 Referencias oficiales: [alta Android](https://firebase.google.com/docs/android/setup),
 [credencial del servidor](https://firebase.google.com/docs/admin/setup),
 [Expo Notifications SDK 57](https://docs.expo.dev/versions/v57.0.0/sdk/notifications/).
+
+La evidencia Android local de #45/#148 se registra [aquí](../evidence/45-android-2026-11-02/README.md): foreground, background, arranque sin proceso, rotación real, rechazo del token anterior y logout. No reemplaza la validación productiva.
