@@ -64,7 +64,7 @@ equipo en la sesión de diseño.
 | D12 | Borrar el original **no toca las citas** (`deleteRepostsOf` sólo borra `RETWEET`). Borrar una cita la deja como tombstone como cualquier post y deja de contarse en `quotesCount` del original *(propuesta)* | — |
 | D13 | **La visibilidad del original se controla sólo al citar**, igual que el repost: `assertVisible` + `assertCanRepost` exigen que sea propio o de una cuenta pública. Las lecturas **no** vuelven a consultar a social por el autor citado: si después hay un bloqueo o la cuenta pasa a privada, la cita sigue mostrando el original embebido, como hoy el `repostOf` de un repost | Revisar la visibilidad en cada lectura y mostrar el tombstone (una llamada a social por autor citado en cada página, y definir qué hacer si social no responde) |
 | D14 | Si el **autor de la cita** da de baja su cuenta, sus `QUOTE` se tratan como sus `ORIGINAL` (ADR 0005) **en todas las reglas de autor dado de baja**: el filtro de listado `$or: [{ authorDeleted: false }, { type: { $ne: ORIGINAL } }]`, `assertRepostable`, `RepliesService.create`, `BookmarksService.bookmark` / `isListable`, el filtro `$elemMatch` de `repostOf` en el feed y la guarda de D5. Así una cita oculta no se puede repostear, responder, guardar ni citar *(propuesta)* | Aplicarlo sólo al listado (la cita oculta seguiría alcanzable por repost, respuesta o guardado); dejarlas visibles con `[Usuario eliminado]` como las respuestas |
-| D16 | **Repostear una cita** muestra la cita con su tarjeta embebida, como en Twitter: el `repostOf` de un `RETWEET` cuyo objetivo es una `QUOTE` lleva su propio `quoteOf`. Esto suma un segundo nivel de `$lookup` en el feed, con las mismas reglas de tombstone *(propuesta)* | Mostrar el repost de una cita sin el embebido |
+| D16 | **Repostear una cita** muestra la cita con su tarjeta embebida, como en Twitter: el `repostOf` de un `RETWEET` cuyo objetivo es una `QUOTE` lleva su propio `quoteOf`. La cita original de ese repost se hidrata con el mismo `findByIds` por página (§4), con las mismas reglas de tombstone *(propuesta)* | Mostrar el repost de una cita sin el embebido |
 | D17 | **Búsqueda y hashtags** suman sólo `type` y `quoteOf` a cada resultado (para que `PostResultCard` muestre la tarjeta embebida, CA.1). No suman contadores, imágenes ni estado del viewer que hoy no tienen *(propuesta)* | Igualar los resultados de búsqueda a los items del feed (otra historia) |
 | D18 | El autor de `quoteOf` va **con la misma forma que el autor del item en cada lectura**: perfil completo donde ya se enriquece (feed, perfil, guardados, búsqueda) y sólo `{ id }` en `GET /posts/:id`, que hoy no llama a identity. La app reusa los datos que ya tiene (store de hilo y de citar); el fallback por deep link puede mostrar la tarjeta sin nombre *(propuesta)* | Sumar una llamada a identity en `GET /posts/:id` |
 | D15 | La tarjeta embebida **no tiene barra de acciones ni contadores**; tocarla abre el hilo del original (`src/app/post/[postId].tsx`). En tombstone no es tocable *(propuesta)* | Acciones dentro del embebido |
@@ -123,8 +123,8 @@ Original no disponible (borrado o de autor dado de baja — D8, D12):
 - `quoteOf` no tiene contadores ni estado del viewer (D15) y nunca tiene su propio `quoteOf`
   (D2): si el citado es una `QUOTE`, `quoteOf.type` es `"QUOTE"` y trae sólo su texto e
   imágenes.
-- El autor de `quoteOf` sigue D18: en feed, perfil y guardados entra en el batch de perfiles
-  (`profileIdsOf`); en búsqueda, en el batch propio de `SearchService`; en `GET /posts/:id` es
+- El autor de `quoteOf` sigue D18: en feed, perfil y guardados sus autores se suman al mismo batch
+  de identidades de la página (`quotedAuthorIdsOf`); en búsqueda, en el batch propio de `SearchService`; en `GET /posts/:id` es
   sólo `{ id }`.
 - En un `RETWEET` cuyo objetivo es una `QUOTE`, `repostOf` lleva su `quoteOf` (D16).
 - Los contadores, `likedByMe`, `repostedByMe` y `bookmarkedByMe` del item `QUOTE` son **de la
@@ -163,9 +163,12 @@ describe el body de `POST /posts`, se suma `quotedPostId`.
 - No hay campos nuevos: `referencedPostId` apunta al citado.
 - No hay índices ni migración nuevos: `repost_count_idx` `{ referencedPostId: 1, type: 1 }`
   cubre el conteo de citas.
-- El `$lookup` del feed (`buildFeedBatchPipeline`), hoy sólo para `RETWEET`, se extiende a
-  `QUOTE` para traer el citado. Para `QUOTE` **no** se aplica el filtro que descarta el item
-  cuando el original falta o es de un autor dado de baja: en esos casos se emite el tombstone.
+- El citado se hidrata con **una sola** consulta `findByIds` por página (`loadQuotedPosts` en
+  `post-service/src/posts/quotes/quote-of.ts`), compartida por feed, perfil, guardados, búsqueda y
+  `GET /posts/:id`; el `$lookup` del feed (`buildFeedBatchPipeline`) sigue siendo sólo para
+  `RETWEET`. Una `QUOTE` **nunca** se descarta por un original faltante, borrado o de un autor dado
+  de baja: en esos casos se emite el tombstone. Se mantiene que el filtro de reposts del pipeline
+  trata `QUOTE` como `ORIGINAL` (D14).
 
 ---
 
