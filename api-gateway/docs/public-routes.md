@@ -92,12 +92,14 @@ Las rutas `/api/social/admin/reports/**` (#133 y #56) quedan restringidas a `MOD
 
 ## Notification
 
-Las cinco operaciones del [centro de notificaciones (#47)](../../docs/specs/47-centro-de-notificaciones.md)
+Las operaciones del [centro de notificaciones (#47)](../../docs/specs/47-centro-de-notificaciones.md)
 se envían al servicio `notification`, configurado con `NOTIFICATION_SERVICE_URL` (default
 `http://notification-service:8000`, también en el ConfigMap del Gateway).
 
 | Método público | Ruta pública | Upstream |
 |---|---|---|
+| PUT | `/api/devices/:installationId` | `/devices/:installationId` |
+| DELETE | `/api/devices/:installationId` | `/devices/:installationId` |
 | GET | `/api/notifications?cursor=` | `/notifications?cursor=` |
 | GET | `/api/notifications/unread-count` | `/notifications/unread-count` |
 | PATCH | `/api/notifications/:id/read` | `/notifications/:id/read` |
@@ -108,8 +110,14 @@ Todas requieren JWT y sesión vigente, con los mismos roles admitidos que Post (
 y `SUPERADMIN`). `:id` debe ser un ObjectId de 24 caracteres hexadecimales, sin distinguir mayúsculas;
 otro valor responde `404` sin llegar al servicio. El path se conserva y el query string se reenvía
 sin cambios. Si notification-service no está disponible, se responde `502` con
-`{"error":"Upstream service unavailable"}`, como con los demás upstreams. Las rutas de dispositivos
-y `POST /internal/events` quedan fuera de la allowlist.
+`{"error":"Upstream service unavailable"}`, como con los demás upstreams.
+
+Las dos operaciones de dispositivos (#148, spec #65) requieren JWT y sesión
+vigente en cada request. `:installationId` acepta de 1 a 128 caracteres
+alfanuméricos, punto, guion y guion bajo; los segmentos `.` y `..`, encodings
+ambiguos y métodos diferentes se rechazan. El body de PUT y Authorization
+se reenvían sin cambios; Notification deriva el usuario del JWT.
+`POST /internal/events` sigue fuera de la allowlist.
 
 ## Rutas deliberadamente no públicas
 

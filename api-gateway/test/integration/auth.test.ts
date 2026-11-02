@@ -45,6 +45,8 @@ describe('JWT and session boundary', () => {
     ['patch', '/api/notifications/507f1f77bcf86cd799439011/read'],
     ['post', '/api/notifications/read-all'],
     ['delete', '/api/notifications/507f1f77bcf86cd799439011'],
+    ['put', '/api/devices/installation-1'],
+    ['delete', '/api/devices/installation-1'],
   ] as const;
 
   it.each(notificationRoutes)('requires a valid JWT and live session for %s %s (#47)', async (method, path) => {
@@ -68,7 +70,7 @@ describe('JWT and session boundary', () => {
     for (const [method, path] of notificationRoutes) {
       expect((await request(app)[method](path).set('Authorization', `Bearer ${jwt}`)).status).toBe(200);
     }
-    expect(state.lookups).toBe(5); expect(state.writes).toBe(5);
+    expect(state.lookups).toBe(notificationRoutes.length); expect(state.writes).toBe(notificationRoutes.length);
   });
 
   it.each([
@@ -76,8 +78,8 @@ describe('JWT and session boundary', () => {
     ['post', '/api/devices'],
     ['put', '/api/devices'],
     ['delete', '/api/devices'],
-    ['put', `/api/devices/${sub}`],
-    ['delete', `/api/devices/${sub}`],
+    ['get', `/api/devices/${sub}`],
+    ['post', `/api/devices/${sub}`],
   ] as const)('rejects non-allowlisted %s %s with a valid JWT before contacting services (#47)', async (method, path) => {
     const {app,state} = await setup(); const jwt = await token();
     const response = await request(app)[method](path).set('Authorization', `Bearer ${jwt}`);

@@ -22,6 +22,8 @@ const config: GatewayConfig = {
 
 describe('gateway proxy', () => {
   it.each([
+    ['put', '/devices/installation_1.test-2/', '/devices/installation_1.test-2', 200, { installationId: 'installation_1.test-2', active: true }],
+    ['delete', '/devices/installation_1.test-2/', '/devices/installation_1.test-2', 204, null],
     ['get', '/notifications/?cursor=abc%2F%2B%3D', '/notifications?cursor=abc%2F%2B%3D', 200, { items: [{ id: '507f1f77bcf86cd799439011', read: false }], nextCursor: 'next' }],
     ['get', '/notifications/unread-count/', '/notifications/unread-count', 200, { count: 1 }],
     ['patch', '/notifications/507F1F77BCF86CD799439011/read/', '/notifications/507F1F77BCF86CD799439011/read', 204, null],
@@ -90,12 +92,18 @@ describe('gateway proxy', () => {
     await new Promise<void>((resolve) => upstream.listen(0, '127.0.0.1', resolve));
     try {
       const target = `http://127.0.0.1:${(upstream.address() as AddressInfo).port}`;
-      const app = createApp({ ...config, identityUrl: target, postUrl: target, socialUrl: target });
+      const app = createApp({ ...config, identityUrl: target, postUrl: target, socialUrl: target, notificationUrl: target });
       const search = await request(app).get('/api/identity/users/search?q=ana%20lopez&cursor=a%2Fb')
         .set('Authorization', 'Bearer test-token');
       expect(search.status).toBe(200);
       expect(search.body.url).toBe('/users/search?q=ana%20lopez&cursor=a%2Fb');
       expect(search.body.authorization).toBe('Bearer test-token');
+      const deviceBody = JSON.stringify({ token: 'native-fcm-token', platform: 'ANDROID' });
+      const device = await request(app).put('/api/devices/installation-1')
+        .set('Authorization', 'Bearer test-token').set('Content-Type', 'application/json').send(deviceBody);
+      expect(device.status).toBe(200);
+      expect(device.body).toMatchObject({ method: 'PUT', url: '/devices/installation-1',
+        body: Buffer.from(deviceBody).toString('base64'), authorization: 'Bearer test-token' });
       const json = '{"identifier":"ana","password":"test-only"}';
       const login = await request(app).post('/api/identity/auth/login')
         .set('Content-Type', 'application/json').send(json);

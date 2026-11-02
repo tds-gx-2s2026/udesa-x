@@ -236,6 +236,13 @@ export const PUBLIC_ROUTES: readonly PublicRoute[] = [
     description: 'Composed public profile',
   },
   {
+    methods: ['PUT', 'DELETE'],
+    publicPattern: /^\/devices\/[A-Za-z0-9._-]{1,128}\/?$/,
+    service: 'notification',
+    rewrite: keep,
+    description: 'Register or deactivate a push device (#148)',
+  },
+  {
     methods: ['GET'],
     publicPattern: /^\/notifications\/?$/,
     service: 'notification',
