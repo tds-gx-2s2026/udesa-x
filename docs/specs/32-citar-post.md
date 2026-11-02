@@ -120,6 +120,10 @@ Original no disponible (borrado o de autor dado de baja — D8, D12):
 ```
 
 - El tombstone **no lleva `id`** ni ningún otro dato del original.
+- Una `QUOTE` borrada (tombstone `[Post eliminado]`) que devuelve `GET /posts/:id` o un hilo
+  **no lleva `quoteOf`**: el embebido sólo aparece en citas vivas.
+- Los items `QUOTE` conservan `referencedPostId` (el id citado) igual que las respuestas; el
+  objeto tombstone `{ "deleted": true }` en sí no lleva ningún dato.
 - `quoteOf` no tiene contadores ni estado del viewer (D15) y nunca tiene su propio `quoteOf`
   (D2): si el citado es una `QUOTE`, `quoteOf.type` es `"QUOTE"` y trae sólo su texto e
   imágenes.
