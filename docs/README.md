@@ -80,6 +80,8 @@ Algunas decisiones quedaron directamente en la issue, en una sección "Decisione
 
 ## Otros documentos
 
+- [#45/#148 Evidencia Android local con FCM real](evidence/45-android-2026-11-02/README.md): foreground, background, arranque en frío, rotación, token inválido y logout; producción pendiente.
+
 API Gateway:
 - [README](../api-gateway/README.md)
 - [Rutas públicas](../api-gateway/docs/public-routes.md)
