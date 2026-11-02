@@ -80,7 +80,7 @@ Algunas decisiones quedaron directamente en la issue, en una sección "Decisione
 
 ## Otros documentos
 
-- [#45/#148 Evidencia Android local con FCM real](evidence/45-android-2026-11-02/README.md): foreground, background, arranque en frío, rotación, token inválido y logout; producción pendiente.
+- [#45/#148 Evidencia Android local con FCM real](evidence/45-android-2026-11-02/README.md): foreground, background, arranque en frío, rotación, token inválido y logout; se complementa con la validación productiva enlazada abajo.
 
 API Gateway:
 - [README](../api-gateway/README.md)
@@ -91,3 +91,5 @@ API Gateway:
 
 post-service:
 - [Benchmark del feed (#190)](https://github.com/tds-gx-2s2026/post-service/blob/main/benchmarks/results/issue-190-mongodb-8.0.29-macos-arm64.md)
+
+- [#45 / #148: validación Android contra producción (02/11/2026)](evidence/45-production-2026-11-02/README.md): FCM real, perfil del seguidor, lectura, rotación y logout.

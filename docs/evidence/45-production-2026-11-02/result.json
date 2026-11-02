@@ -1,0 +1,38 @@
+{
+  "date": "2026-11-02",
+  "environment": "production",
+  "gateway": "https://tds-group-2.tds-linar.udesa.edu.ar",
+  "accounts": [
+    "@prueba1",
+    "@prueba2"
+  ],
+  "versions": {
+    "api-gateway": "b52900254e303da6b858f6c38bdf5ecb1ce3bf32",
+    "identity-service": "008be85fb3594dcb5b84e8ec9ec440e033d0b8fa",
+    "notification-service": "7f37dd8a050bc9b0d9cccea3805c452e3e2c7ae7",
+    "post-service": "dbfe6e36f63bd601234939c1203494c72b140b86",
+    "social-service": "72b397737570459fecb214abca6004d758f83ff6"
+  },
+  "notificationIdForeground": "6ae8ecd9f258037778d06d6e",
+  "background": {
+    "state": "background",
+    "notificationId": "6ae8edacf258037778d06d72",
+    "read": true,
+    "profileMatchesActor": true
+  },
+  "cold": {
+    "state": "cold",
+    "notificationId": "6ae8edc5f258037778d06d73",
+    "read": true,
+    "profileMatchesActor": true
+  },
+  "nativeRotation": "OK (1 test)",
+  "gatewayUnauthenticatedNotifications": 401,
+  "gatewayUnauthenticatedDevices": 401,
+  "logout": {
+    "deviceDeleteStatus": 204,
+    "subsequentNotificationId": "6ae8ee11f258037778d06d74",
+    "persistedInCenter": true,
+    "noPushObservedAfterLogout": true
+  }
+}
