@@ -39,6 +39,12 @@ See `docs/adr/0003-gateway-unica-entrada-y-sesion-en-cada-request.md`.
 Backend services still validate tokens and enforce their own authorization;
 the Gateway does not replace that.
 
+WebSocket handshakes go through the Express app (`createUpgradeHandler` in `app.ts`),
+so they get the same rate limit, allowlist, authentication and header stripping as
+any request. Never subscribe a proxy to `upgrade` directly (`ws: true`): it skips all
+of that. Only routes marked `websocket` in `routes.ts` accept a handshake. See
+`docs/adr/0008-mensajes-directos-en-servicio-propio-con-websockets.md`.
+
 ## Kubernetes
 
 The cluster, the ALB and the DNS zone are shared with other course groups.

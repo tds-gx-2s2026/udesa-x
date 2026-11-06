@@ -1,7 +1,10 @@
 import { AuthenticationError, createAuthenticator } from './auth.js';
 import cors from 'cors';
-import express, { type NextFunction, type Request, type Response } from 'express';
+import express, { type Express, type NextFunction, type Request, type Response } from 'express';
 import { rateLimit } from 'express-rate-limit';
+import { type IncomingMessage, ServerResponse } from 'node:http';
+import type { Socket } from 'node:net';
+import type { Duplex } from 'node:stream';
 import { createProxyMiddleware, type RequestHandler } from 'http-proxy-middleware';
 import type { GatewayConfig } from './config.js';
 import { isMediaRead, matchPublicRoute, type ServiceName } from './routes.js';
@@ -29,6 +32,30 @@ export interface AppDependencies {
   proxies?: Record<ServiceName, RequestHandler>;
   hostname?: string;
   authenticate?: ReturnType<typeof createAuthenticator>;
+}
+
+const pendingUpgrades = new WeakMap<IncomingMessage, { socket: Duplex; head: Buffer }>();
+
+/**
+ * Node emits `upgrade` outside Express, so a proxy subscribed to it skips every middleware.
+ * Sending the handshake through the app instead applies the same rate limit, allowlist,
+ * authentication and header stripping as any other request. A rejection is written to the
+ * socket as a normal HTTP response; `next` never runs the HTTP proxy for a handshake.
+ */
+export function createUpgradeHandler(app: Express) {
+  return (request: IncomingMessage, socket: Duplex, head: Buffer): void => {
+    socket.on('error', () => socket.destroy());
+    if (request.headers.upgrade?.toLowerCase() !== 'websocket') {
+      socket.end('HTTP/1.1 400 Bad Request\r\nConnection: close\r\nContent-Length: 0\r\n\r\n');
+      return;
+    }
+    const response = new ServerResponse(request);
+    response.assignSocket(socket as Socket);
+    response.shouldKeepAlive = false;
+    response.on('finish', () => socket.end());
+    pendingUpgrades.set(request, { socket, head });
+    app(request, response);
+  };
 }
 
 export function createApp(config: GatewayConfig, dependencies: AppDependencies = {}) {
@@ -101,6 +128,12 @@ export function createApp(config: GatewayConfig, dependencies: AppDependencies =
 
     const match = matchPublicRoute(request.method, request.path);
     if (!match) return notFound(response);
+    const upgrade = pendingUpgrades.get(request);
+    if (match.websocket && !upgrade) {
+      response.setHeader('Upgrade', 'websocket');
+      return response.status(426).json({ error: 'This route requires a WebSocket connection' });
+    }
+    if (!match.websocket && upgrade) return notFound(response);
     try { await authenticate(request.header('Authorization'), match); }
     catch (error) {
       const status = error instanceof AuthenticationError ? error.status : 503;
@@ -109,6 +142,11 @@ export function createApp(config: GatewayConfig, dependencies: AppDependencies =
     }
 
     for (const header of CLIENT_CONTROLLED_HEADERS) delete request.headers[header];
+    if (upgrade) {
+      // The query is dropped on purpose: nothing uses it, and a token there would end up in logs.
+      request.url = match.upstreamPath;
+      return proxies[match.service].upgrade(request, upgrade.socket as Socket, upgrade.head);
+    }
     request.url = `${match.upstreamPath}${queryOf(request.originalUrl)}`;
     response.setHeader('X-Served-By', dependencies.hostname ?? process.env.HOSTNAME ?? 'api-gateway');
     return proxies[match.service](request, response, next);
@@ -126,6 +164,7 @@ function createProxies(config: GatewayConfig): Record<ServiceName, RequestHandle
     post: proxy(config.postUrl, config.upstreamTimeoutMs),
     social: proxy(config.socialUrl, config.upstreamTimeoutMs),
     notification: proxy(config.notificationUrl, config.upstreamTimeoutMs),
+    messaging: proxy(config.messagingUrl, config.upstreamTimeoutMs),
   };
 }
 

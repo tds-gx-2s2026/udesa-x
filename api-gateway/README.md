@@ -63,6 +63,7 @@ El compose usa `host.docker.internal` para alcanzar esos procesos sin acoplar su
 | `POST_SERVICE_URL` | `http://post-service:3000` | Origen privado de Post. |
 | `SOCIAL_SERVICE_URL` | `http://social-service:8000` | Origen privado de Social. |
 | `NOTIFICATION_SERVICE_URL` | `http://notification-service:8000` | Origen privado de Notification. |
+| `MESSAGING_SERVICE_URL` | `http://messaging-service:8000` | Origen privado de Messaging. |
 | `CORS_ORIGINS` | vacío | Lista CSV de orígenes web permitidos. Las apps nativas no dependen de CORS. |
 | `RATE_LIMIT_WINDOW_MS` | `900000` | Ventana del límite global. |
 | `RATE_LIMIT_MAX` | `300` | Solicitudes máximas por IP y ventana. |

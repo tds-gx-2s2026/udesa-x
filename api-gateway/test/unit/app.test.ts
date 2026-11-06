@@ -17,6 +17,7 @@ const config: GatewayConfig = {
   postUrl: 'http://post.invalid',
   socialUrl: 'http://social.invalid',
   notificationUrl: 'http://notification.invalid',
+  messagingUrl: 'http://messaging.invalid',
   corsOrigins: ['https://mobile.example'],
   rateLimitWindowMs: 60_000,
   rateLimitMax: 100,
@@ -29,7 +30,7 @@ function fakeProxies(spy = vi.fn()): Record<ServiceName, RequestHandler> {
     spy({ url: req.url, headers: req.headers });
     res.status(200).json({ proxied: true });
   };
-  return { identity: handler, post: handler, social: handler, notification: handler };
+  return { identity: handler, post: handler, social: handler, notification: handler, messaging: handler };
 }
 
 describe('gateway app', () => {

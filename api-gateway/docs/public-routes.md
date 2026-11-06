@@ -119,6 +119,20 @@ ambiguos y métodos diferentes se rechazan. El body de PUT y Authorization
 se reenvían sin cambios; Notification deriva el usuario del JWT.
 `POST /internal/events` sigue fuera de la allowlist.
 
+
+## Messaging
+
+Las operaciones de [mensajes directos (#135)](../../docs/specs/135-mensajes-directos.md) se envían al servicio `messaging`, configurado con `MESSAGING_SERVICE_URL` (default `http://messaging-service:8000`, también en el ConfigMap del Gateway).
+
+| Método público | Ruta pública | Upstream |
+|---|---|---|
+| GET, POST | `/api/conversations` | `/conversations` |
+| GET, POST | `/api/conversations/:id/messages` | `/conversations/:id/messages` |
+| POST | `/api/conversations/:id/read` | `/conversations/:id/read` |
+| GET (WebSocket) | `/api/ws/messages` | `/ws/messages` |
+
+El handshake de WebSocket pasa por la misma app de Express que el resto: cuenta en el rate limit y aplica la allowlist, la autenticación y el borrado de headers. Otra ruta responde `404` a un handshake, y `/api/ws/messages` responde `426` a un request sin `Upgrade`. Una vez abierta, la conexión no pasa más por el Gateway: la sesión la revalida el servicio.
+
 ## Rutas deliberadamente no públicas
 
 - Cualquier `/internal/**`, incluyendo los endpoints internos de perfiles, feed y aceptación de follows.
