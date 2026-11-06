@@ -24,6 +24,7 @@ Un ADR registra una decisión que afecta a más de un servicio o que cuesta reve
 | [0005](adr/0005-baja-de-cuenta-con-reconciliacion.md) | La baja de cuenta se propaga con reintentos, no con una transacción entre servicios |
 | [0006](adr/0006-media-en-s3-con-irsa.md) | Las imágenes se guardan en S3, y los pods reciben credenciales temporales de AWS (IRSA) |
 | [0007](adr/0007-notificaciones-en-servicio-propio-con-outbox.md) | Las notificaciones viven en un servicio propio y reciben los eventos por HTTP con outbox |
+| [0008](adr/0008-mensajes-directos-en-servicio-propio-con-websockets.md) | Los mensajes directos viven en un servicio propio y se entregan por WebSocket *(propuesta)* |
 
 Para agregar uno, copiá la estructura del [0002](adr/0002-una-base-por-servicio.md) (Contexto, Decisión, Alternativas descartadas, Consecuencias) y usá el número siguiente.
 
@@ -43,6 +44,7 @@ udesa-x (transversales)
 - [#47 Centro de notificaciones in-app](specs/47-centro-de-notificaciones.md): recepción de eventos, API del centro, rutas del Gateway y pantalla de la app
 - [#27 Hashtags](specs/27-hashtags.md): regla de detección, guardado normalizado, búsqueda por hashtag y links en la app
 - [#32 Citar post (Quote Tweet)](specs/32-citar-post.md): tipo `QUOTE`, post original embebido, contador de citas y tombstone del original *(borrador)*
+- [#135 Mensajes directos](specs/135-mensajes-directos.md): reglas de envío, API, WebSocket y contratos internos que faltan *(borrador)*
 
 identity-service
 - [#50 Creación de administradores](https://github.com/tds-gx-2s2026/identity-service/blob/main/docs/specs/50-creacion-de-administradores.md)
