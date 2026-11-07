@@ -32,6 +32,8 @@ Para agregar uno, copiá la estructura del [0002](adr/0002-una-base-por-servicio
 Cada spec dice qué se decidió en una issue, qué queda afuera y cómo se valida. Vive en el repo del servicio que la implementa. Si atraviesa varios servicios, vive acá.
 
 udesa-x (transversales)
+- [#30 Trending Topics](specs/30-trending-topics.md): contrato, privacidad y evidencia de implementación local
+- [#268 Observabilidad](specs/268-observabilidad.md): Grafana Cloud acordado, entrega incremental y decisiones restantes
 - [#65 Base de notificaciones push e in-app](specs/65-base-de-notificaciones.md)
 - [#9 Eliminación de cuenta](specs/9-eliminacion-de-cuenta.md)
 - [#191 Contrato de URL pública de media](specs/191-url-publica-de-media.md)
@@ -41,8 +43,6 @@ udesa-x (transversales)
 - [#254 Migración de PostgreSQL de Neon a RDS](specs/254-migracion-rds.md): destino, ensayo con controles de integridad, corte y rollback (borrador)
 - [#255 Propuestas de funcionalidades con IA](propuestas-ia.md): las tres alternativas para elegir con el tutor *(borradores)*
 - [#47 Centro de notificaciones in-app](specs/47-centro-de-notificaciones.md): recepción de eventos, API del centro, rutas del Gateway y pantalla de la app
-- [#27 Hashtags](specs/27-hashtags.md): regla de detección, guardado normalizado, búsqueda por hashtag y links en la app
-- [#32 Citar post (Quote Tweet)](specs/32-citar-post.md): tipo `QUOTE`, post original embebido, contador de citas y tombstone del original *(borrador)*
 
 identity-service
 - [#50 Creación de administradores](https://github.com/tds-gx-2s2026/identity-service/blob/main/docs/specs/50-creacion-de-administradores.md)
@@ -80,8 +80,6 @@ Algunas decisiones quedaron directamente en la issue, en una sección "Decisione
 
 ## Otros documentos
 
-- [#45/#148 Evidencia Android local con FCM real](evidence/45-android-2026-11-02/README.md): foreground, background, arranque en frío, rotación, token inválido y logout; se complementa con la validación productiva enlazada abajo.
-
 API Gateway:
 - [README](../api-gateway/README.md)
 - [Rutas públicas](../api-gateway/docs/public-routes.md)
@@ -91,5 +89,3 @@ API Gateway:
 
 post-service:
 - [Benchmark del feed (#190)](https://github.com/tds-gx-2s2026/post-service/blob/main/benchmarks/results/issue-190-mongodb-8.0.29-macos-arm64.md)
-
-- [#45 / #148: validación Android contra producción (02/11/2026)](evidence/45-production-2026-11-02/README.md): FCM real, perfil del seguidor, lectura, rotación y logout.
