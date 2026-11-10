@@ -1,6 +1,6 @@
 # Conectar el primer corte a Grafana Cloud (#287)
 
-Estado: Gateway implementado en rama de trabajo, exportación validada localmente; stack Cloud creado, todavía sin validar ingesta ni despliegue de este cambio. Diseño: [ADR 0009](adr/0009-observabilidad-en-grafana-cloud.md).
+Estado: Gateway implementado en rama de trabajo, exportación validada localmente; stack Cloud creado e ingesta OTLP validada desde Gateway local; despliegue y validación en EKS pendientes. Diseño: [ADR 0009](adr/0009-observabilidad-en-grafana-cloud.md).
 
 ## Lo que necesita aportar Fran
 
@@ -52,3 +52,5 @@ Fran inicia #287 (Gateway, contrato y conexión al stack). #288 (Post/Identity),
 [Configurar el endpoint OTLP de Grafana Cloud](https://grafana.com/docs/grafana-cloud/send-data/otlp/send-data-otlp/). Usar los datos que muestre el stack real, sin inventar regiones, identificadores, límites ni retención.
 
 Alineación con el material de la cátedra: [Clase 9](specs/287-alineacion-clase-9.md). El destino Cloud y la exportación sin Collector siguen expresamente permitidos por la clase.
+
+Evidencia de aceptación de las tres señales por Cloud: [smoke local del 10/11/2026](evidence/287-grafana-cloud-2026-11-10/README.md). No sustituye la validación en EKS.
