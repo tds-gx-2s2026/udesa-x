@@ -1,3 +1,4 @@
+import type { Telemetry } from './observability/telemetry.js';
 import { AuthenticationError, createAuthenticator } from './auth.js';
 import cors from 'cors';
 import express, { type NextFunction, type Request, type Response } from 'express';
@@ -7,6 +8,7 @@ import type { GatewayConfig } from './config.js';
 import { isMediaRead, matchPublicRoute, type ServiceName } from './routes.js';
 
 const CLIENT_CONTROLLED_HEADERS = [
+  'traceparent', 'tracestate', 'baggage', 'x-request-id',
   // CORS terminates at the gateway; upstream calls are server-to-server.
   'origin',
   'x-internal-api-key',
@@ -26,7 +28,8 @@ const CLIENT_CONTROLLED_HEADERS = [
 const RATE_LIMITED = { error: 'Too many requests, please try again later' };
 
 export interface AppDependencies {
-  proxies?: Record<ServiceName, RequestHandler>;
+  telemetry?: Telemetry;
+  proxies?: Record<ServiceName, RequestHandler<Request, Response>>;
   hostname?: string;
   authenticate?: ReturnType<typeof createAuthenticator>;
 }
@@ -34,6 +37,7 @@ export interface AppDependencies {
 export function createApp(config: GatewayConfig, dependencies: AppDependencies = {}) {
   const app = express();
   app.disable('x-powered-by');
+  if (dependencies.telemetry) app.use(dependencies.telemetry.middleware);
   app.set('trust proxy', config.trustProxyHops || false);
   app.set('case sensitive routing', true);
 
@@ -92,8 +96,8 @@ export function createApp(config: GatewayConfig, dependencies: AppDependencies =
     response.status(200).json({ status: 'ok', service: 'api-gateway' });
   });
 
-  const proxies = dependencies.proxies ?? createProxies(config);
-  const authenticate = dependencies.authenticate ?? createAuthenticator(config);
+  const proxies = dependencies.proxies ?? createProxies(config, dependencies.telemetry);
+  const authenticate = dependencies.authenticate ?? createAuthenticator(config, dependencies.telemetry);
   router.use(async (request: Request, response: Response, next: NextFunction) => {
     if (request.path.startsWith('/internal')) {
       return notFound(response);
@@ -120,24 +124,27 @@ export function createApp(config: GatewayConfig, dependencies: AppDependencies =
   return app;
 }
 
-function createProxies(config: GatewayConfig): Record<ServiceName, RequestHandler> {
+function createProxies(config: GatewayConfig, telemetry?: Telemetry): Record<ServiceName, RequestHandler<Request, Response>> {
   return {
-    identity: proxy(config.identityUrl, config.upstreamTimeoutMs),
-    post: proxy(config.postUrl, config.upstreamTimeoutMs),
-    social: proxy(config.socialUrl, config.upstreamTimeoutMs),
-    notification: proxy(config.notificationUrl, config.upstreamTimeoutMs),
+    identity: proxy(config.identityUrl, config.upstreamTimeoutMs, telemetry),
+    post: proxy(config.postUrl, config.upstreamTimeoutMs, telemetry),
+    social: proxy(config.socialUrl, config.upstreamTimeoutMs, telemetry),
+    notification: proxy(config.notificationUrl, config.upstreamTimeoutMs, telemetry),
   };
 }
 
-function proxy(target: string, timeout: number): RequestHandler {
-  return createProxyMiddleware({
+function proxy(target: string, timeout: number, telemetry?: Telemetry): RequestHandler<Request, Response> {
+  return createProxyMiddleware<Request, Response>({
     target,
     changeOrigin: true,
     xfwd: true,
     timeout,
     proxyTimeout: timeout,
     on: {
-      error: (_error, _request, response) => {
+      proxyReq: (proxyRequest, request) => telemetry?.proxyStart(request, (name, value) => proxyRequest.setHeader(name, value)),
+      proxyRes: (proxyResponse, request) => telemetry?.proxyEnd(request, proxyResponse.statusCode ?? 502),
+      error: (_error, request, response) => {
+        telemetry?.proxyEnd(request, 502);
         if (response.writableEnded) return;
         if (!('headersSent' in response) || response.headersSent) {
           response.destroy();

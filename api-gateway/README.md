@@ -85,3 +85,9 @@ El [inventario de autenticación interna](docs/internal-auth-inventory.md) es el
 Configurar `JWT_SECRET` (misma cadena UTF-8 que Identity, mínimo 32 bytes), `INTERNAL_API_KEY` e `IDENTITY_STATE_TIMEOUT_MS` (default 2000). El arranque falla sin claves; no hay bypass por entorno. Gateway verifica firma, expiración y claims con jose y consulta estado en cada request, sin caché ni reintentos.
 
 [Contrato y orden de despliegue](docs/session-state-contract.md): integrar Identity primero; hasta entonces las rutas protegidas dan 503. Se conserva validación Bearer en los servicios. 401 significa JWT/sesión inválida; 403 rol actual no permitido; 503 imposibilidad de validar estado, incluso credencial interna rechazada. Login administrativo es anónimo y autoriza las credenciales en Identity. Las rutas de gestión administrativa (`/api/identity/admin/...`) están en `routes.ts` y en [rutas públicas](docs/public-routes.md), cada una con los roles que admite.
+
+## Observabilidad (#287)
+
+Soporte optativo de OpenTelemetry: métricas, logs JSON y trazas HTTP del Gateway, consulta a Identity y proxy. Deshabilitado por defecto; exportación OTLP directa por HTTPS al configurar el stack de Grafana Cloud. Muestreo raíz 10%, colas acotadas y rutas plantilla. No exporta cuerpos, headers ni URLs dinámicas.
+
+[Configuración, secretos y validación](../docs/observabilidad-grafana-cloud.md). El primer corte todavía requiere conexión al stack, revisión y validación en EKS.
