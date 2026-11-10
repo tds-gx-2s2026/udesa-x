@@ -111,7 +111,7 @@ describe('gateway app', () => {
 
   it('forwards GET /api/posts/bookmarks with its query, authenticated', async () => {
     const spy = vi.fn();
-    const authenticate = vi.fn(async () => ({ userId: 'u', role: 'USER' }));
+    const authenticate = vi.fn(async () => undefined);
     const response = await request(createApp(config, { proxies: fakeProxies(spy), authenticate }))
       .get('/api/posts/bookmarks?cursor=abc').set('Authorization', 'Bearer token');
     expect(response.status).toBe(200);

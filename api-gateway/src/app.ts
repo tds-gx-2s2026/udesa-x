@@ -1,7 +1,7 @@
 import type { Telemetry } from './observability/telemetry.js';
 import { AuthenticationError, createAuthenticator } from './auth.js';
 import cors from 'cors';
-import express, { type NextFunction, type Request, type Response } from 'express';
+import express, { type NextFunction, type Request, type Response, type RequestHandler as ExpressRequestHandler } from 'express';
 import { rateLimit } from 'express-rate-limit';
 import { createProxyMiddleware, type RequestHandler } from 'http-proxy-middleware';
 import type { GatewayConfig } from './config.js';
@@ -29,7 +29,7 @@ const RATE_LIMITED = { error: 'Too many requests, please try again later' };
 
 export interface AppDependencies {
   telemetry?: Telemetry;
-  proxies?: Record<ServiceName, RequestHandler<Request, Response>>;
+  proxies?: Record<ServiceName, ExpressRequestHandler>;
   hostname?: string;
   authenticate?: ReturnType<typeof createAuthenticator>;
 }
@@ -124,7 +124,7 @@ export function createApp(config: GatewayConfig, dependencies: AppDependencies =
   return app;
 }
 
-function createProxies(config: GatewayConfig, telemetry?: Telemetry): Record<ServiceName, RequestHandler<Request, Response>> {
+function createProxies(config: GatewayConfig, telemetry?: Telemetry): Record<ServiceName, ExpressRequestHandler> {
   return {
     identity: proxy(config.identityUrl, config.upstreamTimeoutMs, telemetry),
     post: proxy(config.postUrl, config.upstreamTimeoutMs, telemetry),
