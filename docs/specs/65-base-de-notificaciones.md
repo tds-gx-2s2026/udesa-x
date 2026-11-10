@@ -92,7 +92,7 @@ devices
 
 | Método | Ruta | Respuesta |
 |---|---|---|
-| POST | `/internal/events` | `202`. Un `eventId` repetido también devuelve `202`, sin duplicar |
+| POST | `/internal/events` | `202`. Un `eventId` repetido también devuelve `202`, sin duplicar. Un evento del mismo actor, tipo y `target` dentro de las 24 h se agrupa en la notificación existente, sin push (#263) |
 
 **Públicos** (Bearer validado con identity, a través de `/api/notifications/...`):
 
