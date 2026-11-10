@@ -11,7 +11,7 @@ Se ejecutó el Gateway compilado del commit `7fe45132510c8996319695679782ffeebb1
 
 ## Alcance y límites
 
-Esta prueba demuestra aceptación por el endpoint OTLP de Cloud desde un Gateway local. Los handlers upstream y autenticación del smoke fueron sustitutos sintéticos; no hubo usuarios, posts ni operaciones de negocio reales. La correlación con Identity y proxy reales locales se cubre por los tests de integración del PR.
+Esta prueba demuestra aceptación por el endpoint OTLP de Cloud desde un Gateway local. Los handlers upstream y autenticación del smoke fueron sustitutos sintéticos; no hubo usuarios, posts ni operaciones de negocio reales. La correlación con llamadas HTTP a Identity simulada y con el proxy del Gateway se cubre por las pruebas automatizadas del PR. No se ejecutó aquí el servicio Identity completo.
 
 No acredita que el Gateway desplegado en EKS envíe datos, que haya instrumentación en los otros servicios, que exista dashboard, que log → trace esté configurado en la interfaz, ni que el tutor tenga acceso. No se usaron credenciales de lectura para consultar las señales desde Grafana. No se cambió `OTEL_ENABLED` del entorno productivo ni se ejecutó un deploy.
 
