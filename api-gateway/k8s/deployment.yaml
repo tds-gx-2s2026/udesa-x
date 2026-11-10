@@ -44,7 +44,7 @@ spec:
                   key: otel-authorization
                   optional: true
             - name: OTEL_TRACES_SAMPLER_ARG
-              value: "0.1"
+              value: "1"
             - name: OTEL_DEPLOYMENT_ENVIRONMENT
               value: "production"
             - name: APP_VERSION

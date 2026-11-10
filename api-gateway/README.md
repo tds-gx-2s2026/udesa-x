@@ -88,6 +88,6 @@ Configurar `JWT_SECRET` (misma cadena UTF-8 que Identity, mínimo 32 bytes), `IN
 
 ## Observabilidad (#287)
 
-Soporte optativo de OpenTelemetry: métricas, logs JSON y trazas HTTP del Gateway, consulta a Identity y proxy. Deshabilitado por defecto; exportación OTLP directa por HTTPS al configurar el stack de Grafana Cloud. Muestreo raíz 10%, colas acotadas y rutas plantilla. No exporta cuerpos, headers ni URLs dinámicas.
+Soporte optativo de OpenTelemetry (`NodeSDK`) y Pino como en Clase 9: métricas, logs JSON en stdout/OTLP y trazas HTTP del Gateway, consulta a Identity y proxy. Deshabilitado por defecto; exportación OTLP directa por HTTPS al configurar el stack de Grafana Cloud. Muestreo inicial 100% aprobado tras revisar Clase 9, colas acotadas y rutas plantilla. No exporta cuerpos, headers ni URLs dinámicas.
 
 [Configuración, secretos y validación](../docs/observabilidad-grafana-cloud.md). El primer corte todavía requiere conexión al stack, revisión y validación en EKS.

@@ -1,12 +1,15 @@
+import { NodeSDK } from '@opentelemetry/sdk-node';
+import type { DestinationStream } from 'pino';
+import { createAppLogger } from './logger.js';
 import { randomUUID } from 'node:crypto';
 import { performance } from 'node:perf_hooks';
-import { context, ROOT_CONTEXT, SpanKind, SpanStatusCode, trace, type Span } from '@opentelemetry/api';
-import { SeverityNumber } from '@opentelemetry/api-logs';
+import { context, ROOT_CONTEXT, SpanKind, SpanStatusCode, trace, metrics as metricsApi, type Span } from '@opentelemetry/api';
+import { SeverityNumber, logs as logsApi } from '@opentelemetry/api-logs';
 import { W3CTraceContextPropagator } from '@opentelemetry/core';
 import { resourceFromAttributes } from '@opentelemetry/resources';
-import { NodeTracerProvider, BatchSpanProcessor, ParentBasedSampler, TraceIdRatioBasedSampler, type SpanExporter } from '@opentelemetry/sdk-trace-node';
-import { MeterProvider, PeriodicExportingMetricReader, type PushMetricExporter } from '@opentelemetry/sdk-metrics';
-import { LoggerProvider, BatchLogRecordProcessor, type LogRecordExporter } from '@opentelemetry/sdk-logs';
+import { BatchSpanProcessor, ParentBasedSampler, TraceIdRatioBasedSampler, type SpanExporter } from '@opentelemetry/sdk-trace-node';
+import { PeriodicExportingMetricReader, type PushMetricExporter } from '@opentelemetry/sdk-metrics';
+import { BatchLogRecordProcessor, type LogRecordExporter } from '@opentelemetry/sdk-logs';
 import { OTLPTraceExporter } from '@opentelemetry/exporter-trace-otlp-proto';
 import { OTLPMetricExporter } from '@opentelemetry/exporter-metrics-otlp-proto';
 import { OTLPLogExporter } from '@opentelemetry/exporter-logs-otlp-proto';
@@ -30,13 +33,13 @@ export function telemetryConfig(env: NodeJS.ProcessEnv) {
   }
   const authorization = env.OTEL_EXPORTER_OTLP_AUTHORIZATION;
   if (!authorization || !/^Basic [A-Za-z0-9+/]+=*$/.test(authorization)) throw new Error('OTLP Basic authorization is required');
-  const ratio = Number(env.OTEL_TRACES_SAMPLER_ARG ?? '0.1');
+  const ratio = Number(env.OTEL_TRACES_SAMPLER_ARG ?? '1');
   if (!Number.isFinite(ratio) || ratio < 0 || ratio > 1) throw new Error('Invalid trace sampling ratio');
   return { endpoint: endpoint.href.replace(/\/$/, ''), authorization, ratio,
     environment: env.OTEL_DEPLOYMENT_ENVIRONMENT ?? 'production', version: env.APP_VERSION ?? 'unknown' };
 }
 
-interface Exporters { spans: SpanExporter; metrics: PushMetricExporter; logs: LogRecordExporter }
+interface Exporters { spans: SpanExporter; metrics: PushMetricExporter; logs: LogRecordExporter; stdout?: DestinationStream }
 
 export function createTelemetry(env: NodeJS.ProcessEnv = process.env, exporters?: Exporters) {
   const config = telemetryConfig(env);
@@ -46,16 +49,19 @@ export function createTelemetry(env: NodeJS.ProcessEnv = process.env, exporters?
   const options = (signal: string) => ({ url: `${config.endpoint}/v1/${signal}`,
     headers: { Authorization: config.authorization }, timeoutMillis: 3000, concurrencyLimit: 1 });
   const queue = { maxQueueSize: 512, maxExportBatchSize: 64, scheduledDelayMillis: 1000, exportTimeoutMillis: 3000 };
-  const spans = new NodeTracerProvider({ resource, sampler: new ParentBasedSampler({ root: new TraceIdRatioBasedSampler(config.ratio) }),
-    spanProcessors: [new BatchSpanProcessor(exporters?.spans ?? new OTLPTraceExporter(options('traces')), queue)] });
-  const meters = new MeterProvider({ resource, readers: [new PeriodicExportingMetricReader({
-    exporter: exporters?.metrics ?? new OTLPMetricExporter(options('metrics')), exportIntervalMillis: 60_000, exportTimeoutMillis: 3000,
-  })] });
-  const logs = new LoggerProvider({ resource, processors: [new BatchLogRecordProcessor({ exporter: exporters?.logs ?? new OTLPLogExporter(options('logs')), ...queue })] });
-  spans.register();
-  const tracer = spans.getTracer('udesa-x.gateway');
-  const meter = meters.getMeter('udesa-x.gateway');
-  const logger = logs.getLogger('udesa-x.gateway');
+  const spanProcessor = new BatchSpanProcessor(exporters?.spans ?? new OTLPTraceExporter(options('traces')), queue);
+  const metricReader = new PeriodicExportingMetricReader({ exporter: exporters?.metrics ?? new OTLPMetricExporter(options('metrics')),
+    exportIntervalMillis: 60_000, exportTimeoutMillis: 3000 });
+  const logProcessor = new BatchLogRecordProcessor({ exporter: exporters?.logs ?? new OTLPLogExporter(options('logs')), ...queue });
+  const sdk = new NodeSDK({ resource, resourceDetectors: [],
+    sampler: new ParentBasedSampler({ root: new TraceIdRatioBasedSampler(config.ratio) }),
+    spanProcessors: [spanProcessor], metricReaders: [metricReader], logRecordProcessors: [logProcessor],
+  });
+  sdk.start();
+  const tracer = trace.getTracer('udesa-x.gateway');
+  const meter = metricsApi.getMeter('udesa-x.gateway');
+  const logger = logsApi.getLogger('udesa-x.gateway');
+  const appLogger = createAppLogger(exporters?.stdout);
   const duration = meter.createHistogram('http.server.request.duration', { unit: 's', advice: { explicitBucketBoundaries: [0.005, 0.01, 0.025, 0.05, 0.1, 0.25, 0.5, 1, 2.5, 5, 10] } });
   const requests = meter.createCounter('http.server.requests');
   const propagator = new W3CTraceContextPropagator();
@@ -92,9 +98,12 @@ export function createTelemetry(env: NodeJS.ProcessEnv = process.env, exporters?
         span.setAttribute('http.response.status_code', status);
         if (status >= 500) span.setStatus({ code: SpanStatusCode.ERROR });
         const sc = span.spanContext();
+        const level = status >= 500 ? 'error' : status >= 400 ? 'warn' : 'info';
         const record = { timestamp: new Date().toISOString(), level: status >= 500 ? 'error' : status >= 400 ? 'warn' : 'info',
-          service: 'api-gateway', route, status, duration_ms: Math.round(elapsed * 1000), msg: 'HTTP request completed',
+          service: 'api-gateway', route, method, status, duration_ms: Math.round(elapsed * 1000), msg: 'HTTP request completed',
           request_id: requestId, trace_id: sc.traceId, span_id: sc.spanId, trace_sampled: Boolean(sc.traceFlags & 1) };
+        appLogger[level]({ route, method, status, duration_ms: record.duration_ms,
+          request_id: requestId, trace_id: sc.traceId, span_id: sc.spanId, trace_sampled: record.trace_sampled }, record.msg);
         logger.emit({ context: trace.setSpan(ROOT_CONTEXT, span), body: JSON.stringify(record), attributes: record,
           severityNumber: status >= 500 ? SeverityNumber.ERROR : status >= 400 ? SeverityNumber.WARN : SeverityNumber.INFO });
         const pending = outgoing.get(request);
@@ -136,10 +145,11 @@ export function createTelemetry(env: NodeJS.ProcessEnv = process.env, exporters?
       if (status >= 500) span.setStatus({ code: SpanStatusCode.ERROR });
       span.end(); outgoing.delete(request);
     },
-    async flush() { await Promise.allSettled([spans.forceFlush(), meters.forceFlush(), logs.forceFlush()]); },
+    async flush() { await Promise.allSettled([spanProcessor.forceFlush(), metricReader.forceFlush(), logProcessor.forceFlush()]); },
     async shutdown() {
-      await Promise.allSettled([spans.shutdown(), meters.shutdown(), logs.shutdown()]);
-      trace.disable(); context.disable();
+      await Promise.allSettled([sdk.shutdown()]);
+      appLogger.flush();
+      trace.disable(); context.disable(); metricsApi.disable(); logsApi.disable();
     },
   };
 }

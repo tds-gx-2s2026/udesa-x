@@ -1,10 +1,10 @@
 # Conectar el primer corte a Grafana Cloud (#287)
 
-Estado: Gateway implementado en rama de trabajo, exportación validada localmente; sin stack Cloud ni despliegue. Diseño: [ADR 0009](adr/0009-observabilidad-en-grafana-cloud.md).
+Estado: Gateway implementado en rama de trabajo, exportación validada localmente; stack Cloud creado, todavía sin validar ingesta ni despliegue de este cambio. Diseño: [ADR 0009](adr/0009-observabilidad-en-grafana-cloud.md).
 
 ## Lo que necesita aportar Fran
 
-1. Crear una cuenta del equipo y un stack de Grafana Cloud. Compartir únicamente la URL del stack en el chat. Registrar el plan y su retención real.
+1. Stack creado: `https://dreamypepper2579.grafana.net`. Registrar el plan y su retención real. No hace falta crear otro stack.
 2. Desde la configuración OpenTelemetry/OTLP del stack, obtener endpoint y autorización de ingesta de métricas, logs y traces. Usar una credencial limitada a escritura de esas señales en ese stack.
 3. Guardar los valores en **Settings → Secrets and variables → Actions** del repo `udesa-x`:
    - Secret `GRAFANA_OTLP_ENDPOINT`: endpoint HTTPS base de OTLP que muestra Grafana, normalmente terminado en `/otlp`; sin `/v1/traces`, `/v1/metrics` ni `/v1/logs`.
@@ -21,11 +21,11 @@ No hace falta compartir contraseñas, tokens de Grafana ni credenciales de AWS c
 | `OTEL_ENABLED` | Solo `true` habilita SDKs; ausente/false no exporta |
 | `OTEL_EXPORTER_OTLP_ENDPOINT` | Base HTTPS, sin credenciales ni query |
 | `OTEL_EXPORTER_OTLP_AUTHORIZATION` | Authorization privado del exporter |
-| `OTEL_TRACES_SAMPLER_ARG` | 0.1 por defecto; valor entre 0 y 1 |
+| `OTEL_TRACES_SAMPLER_ARG` | 1 durante la validación inicial aprobada; rango 0–1. Antes de reducirlo, resolver conservación de errores |
 | `OTEL_DEPLOYMENT_ENVIRONMENT` | production en EKS, local en desarrollo |
 | `APP_VERSION` | Label de versión del pod, poblado con SHA por deploy |
 
-Las tres rutas de señal se derivan del endpoint base. La política no registra PII y no captura headers/bodies/URLs. Para esta instrumentación no hace falta preload de Node ni auto-instrumentación global.
+Pino escribe logs JSON en stdout y el SDK de Node envía las señales por OTLP, como en la demo. El muestreo inicial del 100% permite validar errores y log → trace sin perderlos por muestreo. Las tres rutas de señal se derivan del endpoint base. La política no registra PII y no captura headers/bodies/URLs. Para esta instrumentación no hace falta preload de Node ni auto-instrumentación global.
 
 ## Verificación local
 
@@ -50,3 +50,5 @@ Fran inicia #287 (Gateway, contrato y conexión al stack). #288 (Post/Identity),
 ## Referencia oficial
 
 [Configurar el endpoint OTLP de Grafana Cloud](https://grafana.com/docs/grafana-cloud/send-data/otlp/send-data-otlp/). Usar los datos que muestre el stack real, sin inventar regiones, identificadores, límites ni retención.
+
+Alineación con el material de la cátedra: [Clase 9](specs/287-alineacion-clase-9.md). El destino Cloud y la exportación sin Collector siguen expresamente permitidos por la clase.

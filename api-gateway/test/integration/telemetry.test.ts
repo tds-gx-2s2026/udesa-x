@@ -35,6 +35,7 @@ it('exports the three OTLP protobuf signals to a local receiver and preserves AP
   const options = (signal: string) => ({ url: `${url}/v1/${signal}`, headers: { Authorization: 'Basic dGVzdDp0ZXN0' }, timeoutMillis: 200 });
   telemetry = createTelemetry({ OTEL_ENABLED: 'true', OTEL_EXPORTER_OTLP_ENDPOINT: 'https://cloud.example/otlp',
     OTEL_EXPORTER_OTLP_AUTHORIZATION: 'Basic dGVzdDp0ZXN0', OTEL_TRACES_SAMPLER_ARG: '1' }, {
+    stdout: { write: () => {} },
     spans: new OTLPTraceExporter(options('traces')), metrics: new OTLPMetricExporter(options('metrics')), logs: new OTLPLogExporter(options('logs')),
   });
   const config = loadConfig({ JWT_SECRET: 'x'.repeat(32), INTERNAL_API_KEY: 'private-api-key' });

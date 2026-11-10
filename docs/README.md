@@ -97,3 +97,5 @@ post-service:
 - [#45 / #148: validación Android contra producción (02/11/2026)](evidence/45-production-2026-11-02/README.md): FCM real, perfil del seguidor, lectura, rotación y logout.
 
 - [Observabilidad: conectar Grafana Cloud (#287)](observabilidad-grafana-cloud.md): secrets, activación y validación pendiente.
+
+- [#287: alineación con la Clase 9](specs/287-alineacion-clase-9.md): herramientas usadas, recomendaciones y alcance pendiente de la entrega.

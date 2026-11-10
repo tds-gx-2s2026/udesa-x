@@ -23,7 +23,7 @@ function memory() {
   const spans = new InMemorySpanExporter();
   const logs = new InMemoryLogRecordExporter();
   const metrics = new InMemoryMetricExporter(AggregationTemporality.CUMULATIVE);
-  telemetry = createTelemetry(env, { spans, logs, metrics });
+  telemetry = createTelemetry(env, { spans, logs, metrics, stdout: { write: () => {} } });
   return { spans, logs, metrics };
 }
 function config(url = 'http://127.0.0.1:1') {
@@ -42,8 +42,8 @@ describe('telemetry config and route templates', () => {
   it.each(['-0.1', '1.1', 'bad'])('rejects invalid ratios', (ratio) => {
     expect(() => telemetryConfig({ ...env, OTEL_TRACES_SAMPLER_ARG: ratio })).toThrow('sampling');
   });
-  it('defaults to 10 percent and removes trailing endpoint slash', () => {
-    expect(telemetryConfig({ ...env, OTEL_TRACES_SAMPLER_ARG: undefined, OTEL_EXPORTER_OTLP_ENDPOINT: 'https://cloud.example/otlp/' })).toMatchObject({ endpoint: 'https://cloud.example/otlp', ratio: 0.1 });
+  it('defaults to 100 percent for initial validation and removes trailing endpoint slash', () => {
+    expect(telemetryConfig({ ...env, OTEL_TRACES_SAMPLER_ARG: undefined, OTEL_EXPORTER_OTLP_ENDPOINT: 'https://cloud.example/otlp/' })).toMatchObject({ endpoint: 'https://cloud.example/otlp', ratio: 1 });
   });
   it('never labels metrics with dynamic identifiers', () => {
     expect(routeTemplate('GET', '/api/posts/private-post-id')).toBe('/api/posts/:id');
