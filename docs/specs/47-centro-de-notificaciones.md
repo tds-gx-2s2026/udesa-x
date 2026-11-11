@@ -96,6 +96,7 @@ Respuestas:
 |---|---|---|
 | Evento válido nuevo | `202` | sí |
 | `eventId` ya guardado, también en una carrera entre dos envíos simultáneos | `202` | no (sigue una sola) |
+| Mismo destinatario, actor, tipo y `target` que una notificación cuyo `occurredAt` no es anterior en más de 24 h (#263) | `202` | no: se actualiza la existente, sin push |
 | `actorId` igual a `recipientId` | `202` | no |
 | Tipo desconocido bien formado (D5) | `202` | no |
 | Payload inválido | `422` | no |
@@ -109,6 +110,14 @@ crear al arrancar, se reintenta antes de guardar, y mientras falle se responde `
 Hay un solo flujo: se guarda una vez por `eventId` y, después de responder `202`, se intenta el push
 del nuevo seguidor. Un duplicado no vuelve a guardarse ni reenvía el push, incluso tras un borrado
 lógico o un push fallido. Si el push falla, queda en el log y la notificación sigue guardada.
+
+Agrupamiento (#263): si ya hay una notificación con el mismo destinatario, actor, tipo y `target`
+cuyo `occurredAt` no es anterior en más de 24 h al del evento, no se crea otra ni se manda push. Se
+actualiza la existente: `occurredAt` queda en el mayor de los dos y `actorUsername` en el del evento.
+No cambian su orden (`createdAt`), su lectura ni su borrado. Así seguir y dejar de seguir en vuelta,
+o likear y sacar el like, no generan una notificación por vuelta. Las respuestas no se agrupan porque
+cada una tiene su propio `target`. Dos eventos de la misma clave procesados a la vez, sin una
+notificación previa, todavía pueden crear dos: hoy los productores despachan en serie.
 
 ## 5. API del centro
 
