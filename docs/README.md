@@ -27,6 +27,8 @@ Un ADR registra una decisión que afecta a más de un servicio o que cuesta reve
 
 Para agregar uno, copiá la estructura del [0002](adr/0002-una-base-por-servicio.md) (Contexto, Decisión, Alternativas descartadas, Consecuencias) y usá el número siguiente.
 
+- [0009](adr/0009-observabilidad-en-grafana-cloud.md): Grafana Cloud, exportación directa y contrato de señales (primer corte en revisión)
+
 ## Specs
 
 Cada spec dice qué se decidió en una issue, qué queda afuera y cómo se valida. Vive en el repo del servicio que la implementa. Si atraviesa varios servicios, vive acá.
@@ -93,3 +95,7 @@ post-service:
 - [Benchmark del feed (#190)](https://github.com/tds-gx-2s2026/post-service/blob/main/benchmarks/results/issue-190-mongodb-8.0.29-macos-arm64.md)
 
 - [#45 / #148: validación Android contra producción (02/11/2026)](evidence/45-production-2026-11-02/README.md): FCM real, perfil del seguidor, lectura, rotación y logout.
+
+- [Observabilidad: conectar Grafana Cloud (#287)](observabilidad-grafana-cloud.md): secrets, activación y validación pendiente.
+
+- [#287: alineación con la Clase 9](specs/287-alineacion-clase-9.md): herramientas usadas, recomendaciones y alcance pendiente de la entrega.
