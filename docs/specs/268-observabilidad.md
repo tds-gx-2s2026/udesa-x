@@ -1,6 +1,6 @@
 # #268 Observabilidad — relevamiento y decisiones pendientes
 
-Estado: Grafana Cloud confirmado por Fran el 07/11/2026 como destino acordado con el tutor. Sin instrumentación ni despliegue nuevos.
+Relevamiento inicial (histórico): Grafana Cloud confirmado por Fran el 07/11/2026 como destino acordado con el tutor. Sin instrumentación ni despliegue nuevos.
 Fecha: 07/11/2026. [Issue #268](https://github.com/tds-gx-2s2026/udesa-x/issues/268).
 
 ## Alcance de la issue
@@ -56,3 +56,7 @@ Se eligió Grafana Cloud. No se verificaron límites comerciales ni se consultar
 - Lint/build/tests y gate de cobertura por servicio; validación de manifiestos y recursos dentro de la cuota antes de cualquier despliegue.
 
 No se modificaron dependencias, instrumentación ni manifiestos. No se publicó un ADR como si las opciones ya estuvieran acordadas.
+
+## Actualización 11/11/2026
+
+El diseño vigente y el primer corte de Gateway se integraron en #292. Seguir [ADR 0009](../adr/0009-observabilidad-en-grafana-cloud.md), [alineación con Clase 9](287-alineacion-clase-9.md) y [guía de conexión](../observabilidad-grafana-cloud.md). Pino y NodeSDK están implementados; el muestreo inicial acordado es 100%. Este relevamiento no reemplaza esas decisiones ni acredita la validación en EKS.

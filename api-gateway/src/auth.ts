@@ -1,3 +1,4 @@
+import type { Telemetry } from './observability/telemetry.js';
 import { jwtVerify } from 'jose';
 import type { GatewayConfig } from './config.js';
 import type { Role, RouteMatch } from './routes.js';
@@ -7,7 +8,7 @@ const ROLES = ['USER', 'MODERATOR', 'SUPERADMIN'];
 export class AuthenticationError extends Error {
   constructor(public readonly status: 401 | 403 | 503) { super('Authentication failed'); }
 }
-export function createAuthenticator(config: GatewayConfig) {
+export function createAuthenticator(config: GatewayConfig, telemetry?: Telemetry) {
   const key = new TextEncoder().encode(config.jwtSecret);
   // Match JJWT Keys.hmacShaKeyFor + signWith(key), without accepting other algorithms.
   const algorithm = key.byteLength >= 64 ? 'HS512' : key.byteLength >= 48 ? 'HS384' : 'HS256';
@@ -28,11 +29,12 @@ export function createAuthenticator(config: GatewayConfig) {
     } catch { throw new AuthenticationError(401); }
     let state: Record<string, unknown>;
     try {
-      const response = await fetch(`${config.identityUrl}/internal/auth/session-state`, {
+      const call = (traceHeaders: Record<string, string>) => fetch(`${config.identityUrl}/internal/auth/session-state`, {
         method: 'POST', redirect: 'error', signal: AbortSignal.timeout(config.identityStateTimeoutMs),
-        headers: { 'Content-Type': 'application/json', 'X-Internal-Api-Key': config.internalApiKey },
+        headers: { ...traceHeaders, 'Content-Type': 'application/json', 'X-Internal-Api-Key': config.internalApiKey },
         body: JSON.stringify({ sub, sid }),
       });
+      const response = await (telemetry ? telemetry.identity(call) : call({}));
       if (response.status !== 200) throw new Error();
       state = await response.json() as Record<string, unknown>;
       if (!state || typeof state !== 'object' || typeof state.active !== 'boolean') throw new Error();

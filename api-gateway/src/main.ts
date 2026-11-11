@@ -1,9 +1,20 @@
+import { createAppLogger } from './observability/logger.js';
 import { createApp } from './app.js';
 import { loadConfig } from './config.js';
 
-const config = loadConfig();
-const app = createApp(config);
+import { createTelemetry } from './observability/telemetry.js';
 
-app.listen(config.port, () => {
-  console.log(`api-gateway listening on port ${config.port}`);
+const logger = createAppLogger();
+const telemetry = createTelemetry();
+const config = loadConfig();
+const app = createApp(config, { telemetry });
+
+const server = app.listen(config.port, () => {
+  logger.info({ port: config.port }, 'api-gateway listening');
+});
+
+process.once('SIGTERM', () => {
+  const deadline = setTimeout(() => process.exit(0), 5000);
+  deadline.unref();
+  server.close(() => { void telemetry?.shutdown().finally(() => clearTimeout(deadline)); });
 });
