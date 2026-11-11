@@ -5,6 +5,7 @@ export interface PublicRoute {
   roles?: readonly Role[];
   methods: readonly string[];
   publicPattern: RegExp;
+  telemetryPath: string;
   service: ServiceName;
   rewrite: (path: string) => string;
   description: string;
@@ -22,6 +23,7 @@ const UUID = '[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}';
 export const PUBLIC_ROUTES: readonly PublicRoute[] = [
   {
     methods: ['POST'],
+    telemetryPath: '/api/identity/auth/admin/login',
     publicPattern: /^\/identity\/auth\/admin\/login\/?$/,
     service: 'identity',
     rewrite: stripIdentity,
@@ -29,6 +31,7 @@ export const PUBLIC_ROUTES: readonly PublicRoute[] = [
   },
   {
     methods: ['POST'],
+    telemetryPath: '/api/identity/auth/admin/first-password',
     publicPattern: /^\/identity\/auth\/admin\/first-password\/?$/,
     service: 'identity',
     rewrite: stripIdentity,
@@ -38,6 +41,7 @@ export const PUBLIC_ROUTES: readonly PublicRoute[] = [
     // Identity re-checks the actor against its database; this is the first barrier.
     roles: ['SUPERADMIN'],
     methods: ['GET', 'POST'],
+    telemetryPath: '/api/identity/admin/admins',
     publicPattern: /^\/identity\/admin\/admins\/?$/,
     service: 'identity',
     rewrite: stripIdentity,
@@ -46,6 +50,7 @@ export const PUBLIC_ROUTES: readonly PublicRoute[] = [
   {
     roles: ['SUPERADMIN'],
     methods: ['POST'],
+    telemetryPath: '/api/identity/admin/admins/:id/temporary-password',
     publicPattern: new RegExp(`^/identity/admin/admins/${UUID}/temporary-password/?$`, 'i'),
     service: 'identity',
     rewrite: stripIdentity,
@@ -53,6 +58,7 @@ export const PUBLIC_ROUTES: readonly PublicRoute[] = [
   },
   {
     methods: ['POST'],
+    telemetryPath: '/api/identity/auth/:command',
     publicPattern: /^\/identity\/auth\/(register|verify-email|resend-verification|login|refresh|validate|logout|forgot-password|reset-password)\/?$/,
     service: 'identity',
     rewrite: stripIdentity,
@@ -60,6 +66,7 @@ export const PUBLIC_ROUTES: readonly PublicRoute[] = [
   },
   {
     methods: ['GET'],
+    telemetryPath: '/api/identity/auth/:email-link',
     publicPattern: /^\/identity\/auth\/(verify-email|reset-password)\/?$/,
     service: 'identity',
     rewrite: stripIdentity,
@@ -67,6 +74,7 @@ export const PUBLIC_ROUTES: readonly PublicRoute[] = [
   },
   {
     methods: ['GET'],
+    telemetryPath: '/api/identity/users/search',
     publicPattern: /^\/identity\/users\/search\/?$/,
     service: 'identity',
     rewrite: stripIdentity,
@@ -76,6 +84,7 @@ export const PUBLIC_ROUTES: readonly PublicRoute[] = [
     // #162: bloqueo administrativo. Roles explicitos, como exige el contrato de estado.
     roles: ['MODERATOR', 'SUPERADMIN'],
     methods: ['GET'],
+    telemetryPath: '/api/identity/admin/users/lookup',
     publicPattern: /^\/identity\/admin\/users\/lookup\/?$/,
     service: 'identity',
     rewrite: stripIdentity,
@@ -84,6 +93,7 @@ export const PUBLIC_ROUTES: readonly PublicRoute[] = [
   {
     roles: ['MODERATOR', 'SUPERADMIN'],
     methods: ['POST'],
+    telemetryPath: '/api/identity/admin/users/:id/:action',
     publicPattern: /^\/identity\/admin\/users\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\/(suspend|reactivate)\/?$/i,
     service: 'identity',
     rewrite: stripIdentity,
@@ -93,6 +103,7 @@ export const PUBLIC_ROUTES: readonly PublicRoute[] = [
     // #160: buscador del Backoffice (parcial por email o handle, paginado).
     roles: ['MODERATOR', 'SUPERADMIN'],
     methods: ['GET'],
+    telemetryPath: '/api/identity/admin/users',
     publicPattern: /^\/identity\/admin\/users\/?$/,
     service: 'identity',
     rewrite: stripIdentity,
@@ -102,6 +113,7 @@ export const PUBLIC_ROUTES: readonly PublicRoute[] = [
     // #160: detalle con seguidores y posts. Solo UUID: lookup y export tienen su propia regla.
     roles: ['MODERATOR', 'SUPERADMIN'],
     methods: ['GET'],
+    telemetryPath: '/api/identity/admin/users/:id',
     publicPattern: new RegExp(`^/identity/admin/users/${UUID}/?$`, 'i'),
     service: 'identity',
     rewrite: stripIdentity,
@@ -111,6 +123,7 @@ export const PUBLIC_ROUTES: readonly PublicRoute[] = [
     // #169: exportacion CSV de usuarios, exclusiva de SUPERADMIN (CA.2 de #57).
     roles: ['SUPERADMIN'],
     methods: ['GET'],
+    telemetryPath: '/api/identity/admin/users/export',
     publicPattern: /^\/identity\/admin\/users\/export\/?$/,
     service: 'identity',
     rewrite: stripIdentity,
@@ -120,6 +133,7 @@ export const PUBLIC_ROUTES: readonly PublicRoute[] = [
     // #55: logs de auditoría, solo lectura para SUPERADMIN.
     roles: ['SUPERADMIN'],
     methods: ['GET'],
+    telemetryPath: '/api/identity/admin/audit-logs',
     publicPattern: /^\/identity\/admin\/audit-logs\/?$/,
     service: 'identity',
     rewrite: stripIdentity,
@@ -127,6 +141,7 @@ export const PUBLIC_ROUTES: readonly PublicRoute[] = [
   },
   {
     methods: ['GET', 'PATCH', 'DELETE'],
+    telemetryPath: '/api/identity/users/me',
     publicPattern: /^\/identity\/users\/me\/?$/,
     service: 'identity',
     rewrite: stripIdentity,
@@ -134,6 +149,7 @@ export const PUBLIC_ROUTES: readonly PublicRoute[] = [
   },
   {
     methods: ['PATCH'],
+    telemetryPath: '/api/identity/users/me/privacy',
     publicPattern: /^\/identity\/users\/me\/privacy\/?$/,
     service: 'identity',
     rewrite: stripIdentity,
@@ -141,6 +157,7 @@ export const PUBLIC_ROUTES: readonly PublicRoute[] = [
   },
   {
     methods: ['PUT'],
+    telemetryPath: '/api/identity/users/me/password',
     publicPattern: /^\/identity\/users\/me\/password\/?$/,
     service: 'identity',
     rewrite: stripIdentity,
@@ -148,6 +165,7 @@ export const PUBLIC_ROUTES: readonly PublicRoute[] = [
   },
   {
     methods: ['PUT', 'DELETE'],
+    telemetryPath: '/api/identity/users/me/:media',
     publicPattern: /^\/identity\/users\/me\/(avatar|header)\/?$/,
     service: 'identity',
     rewrite: stripIdentity,
@@ -155,6 +173,7 @@ export const PUBLIC_ROUTES: readonly PublicRoute[] = [
   },
   {
     methods: ['GET'],
+    telemetryPath: '/api/identity/media/:file',
     publicPattern: /^\/identity\/media\/.+$/,
     service: 'identity',
     rewrite: stripIdentity,
@@ -162,6 +181,7 @@ export const PUBLIC_ROUTES: readonly PublicRoute[] = [
   },
   {
     methods: ['POST'],
+    telemetryPath: '/api/posts',
     publicPattern: /^\/posts\/?$/,
     service: 'post',
     rewrite: keep,
@@ -169,6 +189,7 @@ export const PUBLIC_ROUTES: readonly PublicRoute[] = [
   },
   {
     methods: ['GET'],
+    telemetryPath: '/api/posts/feed',
     publicPattern: /^\/posts\/feed\/?$/,
     service: 'post',
     rewrite: keep,
@@ -176,6 +197,7 @@ export const PUBLIC_ROUTES: readonly PublicRoute[] = [
   },
   {
     methods: ['GET'],
+    telemetryPath: '/api/posts/search',
     publicPattern: /^\/posts\/search\/?$/,
     service: 'post',
     rewrite: keep,
@@ -183,6 +205,7 @@ export const PUBLIC_ROUTES: readonly PublicRoute[] = [
   },
   {
     methods: ['GET', 'DELETE'],
+    telemetryPath: '/api/posts/:id',
     publicPattern: /^\/posts\/(?!feed(?:\/|$)|search(?:\/|$)|media(?:\/|$)|bookmarks(?:\/|$))[^/]+\/?$/,
     service: 'post',
     rewrite: keep,
@@ -190,6 +213,7 @@ export const PUBLIC_ROUTES: readonly PublicRoute[] = [
   },
   {
     methods: ['POST', 'DELETE', 'GET'],
+    telemetryPath: '/api/posts/:id/retweet',
     publicPattern: /^\/posts\/[^/]+\/retweet\/?$/,
     service: 'post',
     rewrite: keep,
@@ -197,6 +221,7 @@ export const PUBLIC_ROUTES: readonly PublicRoute[] = [
   },
   {
     methods: ['GET', 'POST'],
+    telemetryPath: '/api/posts/:id/replies',
     publicPattern: /^\/posts\/[^/]+\/replies\/?$/,
     service: 'post',
     rewrite: keep,
@@ -204,6 +229,7 @@ export const PUBLIC_ROUTES: readonly PublicRoute[] = [
   },
   {
     methods: ['PUT', 'DELETE'],
+    telemetryPath: '/api/posts/:id/like',
     publicPattern: /^\/posts\/[^/]+\/like\/?$/,
     service: 'post',
     rewrite: keep,
@@ -211,6 +237,7 @@ export const PUBLIC_ROUTES: readonly PublicRoute[] = [
   },
   {
     methods: ['PUT', 'DELETE'],
+    telemetryPath: '/api/posts/:id/bookmark',
     publicPattern: /^\/posts\/[^/]+\/bookmark\/?$/,
     service: 'post',
     rewrite: keep,
@@ -218,6 +245,7 @@ export const PUBLIC_ROUTES: readonly PublicRoute[] = [
   },
   {
     methods: ['GET'],
+    telemetryPath: '/api/posts/bookmarks',
     publicPattern: /^\/posts\/bookmarks\/?$/,
     service: 'post',
     rewrite: keep,
@@ -225,6 +253,7 @@ export const PUBLIC_ROUTES: readonly PublicRoute[] = [
   },
   {
     methods: ['GET'],
+    telemetryPath: '/api/posts/media/:file',
     publicPattern: /^\/posts\/media\/[^/]+\/?$/,
     service: 'post',
     rewrite: postMedia,
@@ -232,6 +261,7 @@ export const PUBLIC_ROUTES: readonly PublicRoute[] = [
   },
   {
     methods: ['GET'],
+    telemetryPath: '/api/profiles/:id',
     publicPattern: /^\/profiles\/[0-9a-f-]+\/?$/i,
     service: 'post',
     rewrite: keep,
@@ -239,6 +269,7 @@ export const PUBLIC_ROUTES: readonly PublicRoute[] = [
   },
   {
     methods: ['PUT', 'DELETE'],
+    telemetryPath: '/api/devices/:id',
     publicPattern: /^\/devices\/[A-Za-z0-9._-]{1,128}\/?$/,
     service: 'notification',
     rewrite: keep,
@@ -246,6 +277,7 @@ export const PUBLIC_ROUTES: readonly PublicRoute[] = [
   },
   {
     methods: ['GET'],
+    telemetryPath: '/api/notifications',
     publicPattern: /^\/notifications\/?$/,
     service: 'notification',
     rewrite: keep,
@@ -253,6 +285,7 @@ export const PUBLIC_ROUTES: readonly PublicRoute[] = [
   },
   {
     methods: ['GET'],
+    telemetryPath: '/api/notifications/unread-count',
     publicPattern: /^\/notifications\/unread-count\/?$/,
     service: 'notification',
     rewrite: keep,
@@ -260,6 +293,7 @@ export const PUBLIC_ROUTES: readonly PublicRoute[] = [
   },
   {
     methods: ['PATCH'],
+    telemetryPath: '/api/notifications/:id/read',
     publicPattern: /^\/notifications\/[0-9a-fA-F]{24}\/read\/?$/,
     service: 'notification',
     rewrite: keep,
@@ -267,6 +301,7 @@ export const PUBLIC_ROUTES: readonly PublicRoute[] = [
   },
   {
     methods: ['POST'],
+    telemetryPath: '/api/notifications/read-all',
     publicPattern: /^\/notifications\/read-all\/?$/,
     service: 'notification',
     rewrite: keep,
@@ -274,6 +309,7 @@ export const PUBLIC_ROUTES: readonly PublicRoute[] = [
   },
   {
     methods: ['DELETE'],
+    telemetryPath: '/api/notifications/:id',
     publicPattern: /^\/notifications\/[0-9a-fA-F]{24}\/?$/,
     service: 'notification',
     rewrite: keep,
@@ -281,6 +317,7 @@ export const PUBLIC_ROUTES: readonly PublicRoute[] = [
   },
   {
     methods: ['POST', 'DELETE'],
+    telemetryPath: '/api/social/follows/:id',
     publicPattern: /^\/social\/follows\/[0-9a-f-]+\/?$/i,
     service: 'social',
     rewrite: stripSocial,
@@ -288,6 +325,7 @@ export const PUBLIC_ROUTES: readonly PublicRoute[] = [
   },
   {
     methods: ['GET'],
+    telemetryPath: '/api/social/blocks',
     publicPattern: /^\/social\/blocks\/?$/,
     service: 'social',
     rewrite: stripSocial,
@@ -295,6 +333,7 @@ export const PUBLIC_ROUTES: readonly PublicRoute[] = [
   },
   {
     methods: ['POST', 'DELETE'],
+    telemetryPath: '/api/social/blocks/:id',
     publicPattern: new RegExp(`^/social/blocks/${UUID}/?$`, 'i'),
     service: 'social',
     rewrite: stripSocial,
@@ -303,6 +342,7 @@ export const PUBLIC_ROUTES: readonly PublicRoute[] = [
   {
     // #133: denunciar a un usuario.
     methods: ['POST'],
+    telemetryPath: '/api/social/reports/:id',
     publicPattern: new RegExp(`^/social/reports/${UUID}/?$`, 'i'),
     service: 'social',
     rewrite: stripSocial,
@@ -312,6 +352,7 @@ export const PUBLIC_ROUTES: readonly PublicRoute[] = [
     // #133: denuncias pendientes para el backoffice. Social vuelve a chequear el rol.
     roles: ['MODERATOR', 'SUPERADMIN'],
     methods: ['GET'],
+    telemetryPath: '/api/social/admin/reports',
     publicPattern: /^\/social\/admin\/reports\/?$/,
     service: 'social',
     rewrite: stripSocial,
@@ -321,6 +362,7 @@ export const PUBLIC_ROUTES: readonly PublicRoute[] = [
     // #56: casos de denuncias agrupados por usuario reportado para el backoffice. Social vuelve a chequear el rol.
     roles: ['MODERATOR', 'SUPERADMIN'],
     methods: ['GET'],
+    telemetryPath: '/api/social/admin/reports/cases',
     publicPattern: /^\/social\/admin\/reports\/cases\/?$/,
     service: 'social',
     rewrite: stripSocial,
@@ -330,6 +372,7 @@ export const PUBLIC_ROUTES: readonly PublicRoute[] = [
     // #56: descartar una denuncia individual. Social vuelve a chequear el rol.
     roles: ['MODERATOR', 'SUPERADMIN'],
     methods: ['POST'],
+    telemetryPath: '/api/social/admin/reports/:id/dismiss',
     publicPattern: new RegExp(`^/social/admin/reports/${UUID}/dismiss/?$`, 'i'),
     service: 'social',
     rewrite: stripSocial,
@@ -339,6 +382,7 @@ export const PUBLIC_ROUTES: readonly PublicRoute[] = [
     // #56: resolver el caso de un usuario reportado. Social vuelve a chequear el rol.
     roles: ['MODERATOR', 'SUPERADMIN'],
     methods: ['POST'],
+    telemetryPath: '/api/social/admin/reports/cases/:id/resolve',
     publicPattern: new RegExp(`^/social/admin/reports/cases/${UUID}/resolve/?$`, 'i'),
     service: 'social',
     rewrite: stripSocial,
@@ -346,6 +390,7 @@ export const PUBLIC_ROUTES: readonly PublicRoute[] = [
   },
   {
     methods: ['GET'],
+    telemetryPath: '/api/social/follow-requests',
     publicPattern: /^\/social\/follow-requests\/?$/,
     service: 'social',
     rewrite: stripSocial,
@@ -353,6 +398,7 @@ export const PUBLIC_ROUTES: readonly PublicRoute[] = [
   },
   {
     methods: ['POST'],
+    telemetryPath: '/api/social/follow-requests/:id/approve',
     publicPattern: new RegExp(`^/social/follow-requests/${UUID}/approve/?$`, 'i'),
     service: 'social',
     rewrite: stripSocial,
@@ -360,6 +406,7 @@ export const PUBLIC_ROUTES: readonly PublicRoute[] = [
   },
   {
     methods: ['DELETE'],
+    telemetryPath: '/api/social/follow-requests/:id',
     publicPattern: new RegExp(`^/social/follow-requests/${UUID}/?$`, 'i'),
     service: 'social',
     rewrite: stripSocial,
@@ -367,6 +414,7 @@ export const PUBLIC_ROUTES: readonly PublicRoute[] = [
   },
   {
     methods: ['GET'],
+    telemetryPath: '/api/social/profiles/:id/:connections',
     publicPattern: new RegExp(`^/social/profiles/${UUID}/(followers|following)/?$`, 'i'),
     service: 'social',
     rewrite: stripSocial,
@@ -374,6 +422,7 @@ export const PUBLIC_ROUTES: readonly PublicRoute[] = [
   },
   {
     methods: ['GET', 'POST'],
+    telemetryPath: '/api/conversations',
     publicPattern: /^\/conversations\/?$/,
     service: 'messaging',
     rewrite: keep,
@@ -381,6 +430,7 @@ export const PUBLIC_ROUTES: readonly PublicRoute[] = [
   },
   {
     methods: ['GET', 'POST'],
+    telemetryPath: '/api/conversations/:id/messages',
     publicPattern: new RegExp(`^/conversations/${UUID}/messages/?$`, 'i'),
     service: 'messaging',
     rewrite: keep,
@@ -388,6 +438,7 @@ export const PUBLIC_ROUTES: readonly PublicRoute[] = [
   },
   {
     methods: ['POST'],
+    telemetryPath: '/api/conversations/:id/read',
     publicPattern: new RegExp(`^/conversations/${UUID}/read/?$`, 'i'),
     service: 'messaging',
     rewrite: keep,
@@ -395,6 +446,7 @@ export const PUBLIC_ROUTES: readonly PublicRoute[] = [
   },
   {
     methods: ['GET'],
+    telemetryPath: '/api/ws/messages',
     publicPattern: /^\/ws\/messages\/?$/,
     service: 'messaging',
     rewrite: keep,

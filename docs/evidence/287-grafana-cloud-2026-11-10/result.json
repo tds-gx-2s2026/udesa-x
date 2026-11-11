@@ -1,0 +1,11 @@
+{
+  "date": "2026-11-10",
+  "sourceCommit": "7fe45132510c8996319695679782ffeebb151f17",
+  "environment": "validation",
+  "syntheticRequests": 2,
+  "exports": [
+    {"signal": "logs", "code": 0},
+    {"signal": "metrics", "code": 0},
+    {"signal": "traces", "code": 0}
+  ]
+}
