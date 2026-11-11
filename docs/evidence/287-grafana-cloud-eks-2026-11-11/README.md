@@ -35,3 +35,21 @@ La sesión AWS local estaba vencida; la verificación del rollout se obtuvo del 
 ## Smoke autenticado adicional
 
 La suite desplegada pasó el 11/11/2026: https://github.com/tds-gx-2s2026/udesa-x/actions/runs/43091847135 . Ejecuta login, consulta protegida, control de roles, creación/lectura/eliminación de un post de prueba, perfil compuesto, media y revocación de sesión. Esto comprueba el flujo funcional contra EKS; no sustituye inspeccionar la jerarquía de spans en Tempo.
+
+## Correlación autenticada verificada en Tempo
+
+Inspección directa desde Explore con la sesión del stack el 11/11/2026:
+
+- Trace ID: `203e2416462e3aa24b56b25a24f01853`.
+- Inicio: 16:57:21.718 Argentina (19:57:21.718 UTC).
+- Ruta: `GET /api/profiles/:id`, respuesta **200**.
+- Span raíz Gateway: **109.15 ms**.
+- Span hijo `POST /internal/auth/session-state`: **5.85 ms**.
+- Span hijo `Proxy upstream request`: **100.42 ms**.
+- Tempo muestra **3 spans, 1 servicio**. Los spans cliente pertenecen al Gateway; esto no afirma que los backends tengan spans internos instrumentados.
+
+Se verificó el árbol compartido de los tres spans en una misma traza real de EKS, completando la comprobación desplegada de correlación de #287.
+
+## Plan observado
+
+El stack muestra Trial (13 días restantes). El aviso de prueba indica paso automático al plan Free el 24 de noviembre si no se contrata Pro. La página de uso muestra costo actual, plan y excedentes en $0.00, pero aún no ofrece datos de consumo por producto. Otra sección muestra una fecha distinta de plan (11 de diciembre); se conserva esta discrepancia y no se infiere una fecha de facturación definitiva. Retención efectiva por señal y límites efectivos aún no confirmados. No se cambió ni contrató ningún plan.
