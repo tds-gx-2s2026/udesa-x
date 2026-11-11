@@ -56,6 +56,7 @@ Las rutas `/api/identity/admin/admins/**` (#50) solo admiten el rol `SUPERADMIN`
 |---|---|---|
 | POST | `/api/posts` | `/posts` |
 | GET | `/api/posts/search` | `/posts/search` |
+| GET | `/api/posts/trending` | `/posts/trending` |
 | GET, DELETE | `/api/posts/:id` | `/posts/:id` |
 | GET | `/api/posts/feed` | `/posts/feed` |
 | POST, DELETE, GET | `/api/posts/:id/retweet` | `/posts/:id/retweet` |

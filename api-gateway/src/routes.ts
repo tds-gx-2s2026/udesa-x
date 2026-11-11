@@ -202,9 +202,17 @@ export const PUBLIC_ROUTES: readonly PublicRoute[] = [
     description: 'Search posts',
   },
   {
+    methods: ['GET'],
+    telemetryPath: '/api/posts/trending',
+    publicPattern: /^\/posts\/trending\/?$/,
+    service: 'post',
+    rewrite: keep,
+    description: 'Trending hashtags',
+  },
+  {
     methods: ['GET', 'DELETE'],
     telemetryPath: '/api/posts/:id',
-    publicPattern: /^\/posts\/(?!feed(?:\/|$)|search(?:\/|$)|media(?:\/|$)|bookmarks(?:\/|$))[^/]+\/?$/,
+    publicPattern: /^\/posts\/(?!trending(?:\/|$)|feed(?:\/|$)|search(?:\/|$)|media(?:\/|$)|bookmarks(?:\/|$))[^/]+\/?$/,
     service: 'post',
     rewrite: keep,
     description: 'Read or delete post',

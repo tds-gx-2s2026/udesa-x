@@ -46,6 +46,7 @@ describe('telemetry config and route templates', () => {
     expect(telemetryConfig({ ...env, OTEL_TRACES_SAMPLER_ARG: undefined, OTEL_EXPORTER_OTLP_ENDPOINT: 'https://cloud.example/otlp/' })).toMatchObject({ endpoint: 'https://cloud.example/otlp', ratio: 1 });
   });
   it('never labels metrics with dynamic identifiers', () => {
+    expect(routeTemplate('GET', '/api/posts/trending')).toBe('/api/posts/trending');
     expect(routeTemplate('GET', '/api/posts/private-post-id')).toBe('/api/posts/:id');
     expect(routeTemplate('OPTIONS', '/api/posts/feed')).toBe('/api/posts/feed');
     expect(routeTemplate('GET', '/api/health')).toBe('/api/health');
