@@ -230,3 +230,72 @@ describe('gateway proxy', () => {
     }
   });
 });
+
+describe('gateway proxy: media ranges (#34)', () => {
+  const video = Buffer.from('0123456789abcdefghij');
+
+  async function withPostUpstream(run: (postUrl: string, received: { range?: string; url?: string }) => Promise<void>) {
+    const received: { range?: string; url?: string } = {};
+    const upstream = createServer((incoming, response) => {
+      received.range = incoming.headers.range;
+      received.url = incoming.url;
+      const match = /^bytes=(\d+)-(\d+)$/.exec(incoming.headers.range ?? '');
+      if (!match) {
+        response.writeHead(200, { 'Content-Type': 'video/mp4', 'Content-Length': video.length, 'Accept-Ranges': 'bytes' });
+        response.end(video);
+        return;
+      }
+      const [start, end] = [Number(match[1]), Number(match[2])];
+      if (start >= video.length) {
+        response.writeHead(416, { 'Content-Range': `bytes */${video.length}` });
+        response.end();
+        return;
+      }
+      const slice = video.subarray(start, end + 1);
+      response.writeHead(206, {
+        'Content-Type': 'video/mp4',
+        'Content-Length': slice.length,
+        'Content-Range': `bytes ${start}-${end}/${video.length}`,
+        'Accept-Ranges': 'bytes',
+      });
+      response.end(slice);
+    });
+    await new Promise<void>((resolve) => upstream.listen(0, '127.0.0.1', resolve));
+    try {
+      await run(`http://127.0.0.1:${(upstream.address() as AddressInfo).port}`, received);
+    } finally {
+      await new Promise<void>((resolve) => upstream.close(() => resolve()));
+    }
+  }
+
+  it('forwards Range to post-service and returns the 206 with its headers and exact bytes', async () => {
+    await withPostUpstream(async (postUrl, received) => {
+      const response = await request(createApp({ ...config, postUrl }))
+        .get('/api/posts/media/550e8400-e29b-41d4-a716-446655440000.mp4')
+        .set('Range', 'bytes=2-5')
+        .buffer(true)
+        .parse((res, done) => {
+          const chunks: Buffer[] = [];
+          res.on('data', (chunk: Buffer) => chunks.push(chunk));
+          res.on('end', () => done(null, Buffer.concat(chunks)));
+        });
+      expect(received).toEqual({ range: 'bytes=2-5', url: '/media/550e8400-e29b-41d4-a716-446655440000.mp4' });
+      expect(response.status).toBe(206);
+      expect(response.headers['content-range']).toBe('bytes 2-5/20');
+      expect(response.headers['accept-ranges']).toBe('bytes');
+      expect(response.headers['content-length']).toBe('4');
+      expect(response.headers['content-type']).toBe('video/mp4');
+      expect((response.body as Buffer).toString()).toBe('2345');
+    });
+  });
+
+  it('returns the upstream 416 with its Content-Range unchanged', async () => {
+    await withPostUpstream(async (postUrl) => {
+      const response = await request(createApp({ ...config, postUrl }))
+        .get('/api/posts/media/550e8400-e29b-41d4-a716-446655440000.mp4')
+        .set('Range', 'bytes=50-60');
+      expect(response.status).toBe(416);
+      expect(response.headers['content-range']).toBe('bytes */20');
+    });
+  });
+});
