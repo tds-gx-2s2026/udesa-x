@@ -18,6 +18,7 @@ const config: GatewayConfig = {
   rateLimitMax: 100,
   mediaRateLimitMax: 1000,
   upstreamTimeoutMs: 100,
+  requestTimeoutMs: 900_000,
 };
 
 describe('gateway proxy', () => {
