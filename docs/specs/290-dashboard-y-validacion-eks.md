@@ -30,6 +30,7 @@ Se agrega un dashboard de Grafana versionado en este repo, compartido con un lin
   - requests por intervalo por servicio;
   - errores: 5xx por servicio y 4xx del Gateway por status (401, 403, 404, 429);
   - latencia p50 y p95 por servicio;
+  - tabla por servicio, método y ruta plantilla con requests, 4xx, 5xx y p95 del rango, para ubicar el endpoint;
   - fila de negocio con los eventos de la decisión 4.
 - Tráfico de validación: smoke (200, 401, 403, 404), 429 superando el rate limit desde una IP, 502 por el redeploy de notification y timeout local.
 - Revisión de logs y traces del período validado buscando emails, tokens, IPs y credenciales.

@@ -50,6 +50,7 @@ Las pruebas nuevas verifican correlación real Gateway → Identity/proxy, ID ex
 - Todas las consultas filtran `deployment_environment_name="production"`.
 - Cómo se cuenta: las métricas llegan cada 60 s, son acumulativas y no traen el cero inicial. Con este tráfico, `increase()`/`rate()` pierden el primer valor de cada serie y lo que cae entre ventanas, así que cada panel suma el incremento minuto a minuto de cada serie: `(x - x offset 1m >= 0) or x * 1`, dentro de `sum_over_time(...[$__interval:1m])` o `[$__range:1m]`. Una serie nueva o reiniciada aporta su valor actual; una que deja de exportar (deploy de otro SHA) sigue contando dentro del lookback. Validado contra los contadores reales en la evidencia.
 - Latencia: el mismo cálculo sobre los buckets del histograma, con `histogram_quantile`.
+- Tabla por ruta: las mismas consultas sobre `$__range`, agrupadas por servicio, método y ruta plantilla, unidas con la transformación *Merge*. Con pocos requests el p95 de una ruta es aproximado: se interpola dentro del bucket.
 
 ## Reparto del trabajo
 

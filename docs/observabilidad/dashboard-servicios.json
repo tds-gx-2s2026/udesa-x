@@ -508,7 +508,7 @@
     },
     {
       "type": "row",
-      "title": "Negocio",
+      "title": "Por ruta",
       "id": 11,
       "collapsed": false,
       "gridPos": {
@@ -520,10 +520,178 @@
       "panels": []
     },
     {
+      "type": "table",
+      "title": "Rutas: requests, errores y p95 en el rango",
+      "description": "Una fila por servicio, método y ruta (plantilla, sin IDs) con los valores del rango elegido. Ordenada por p95; se puede ordenar por cualquier columna. El p95 se interpola dentro de los buckets del histograma: con pocos requests es aproximado.",
+      "id": 12,
+      "datasource": {
+        "type": "prometheus",
+        "uid": "grafanacloud-prom"
+      },
+      "gridPos": {
+        "h": 12,
+        "w": 24,
+        "x": 0,
+        "y": 37
+      },
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "align": "auto"
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "p95"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "s"
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "5xx"
+            },
+            "properties": [
+              {
+                "id": "custom.cellOptions",
+                "value": {
+                  "type": "color-text"
+                }
+              },
+              {
+                "id": "thresholds",
+                "value": {
+                  "mode": "absolute",
+                  "steps": [
+                    {
+                      "color": "text",
+                      "value": null
+                    },
+                    {
+                      "color": "red",
+                      "value": 1
+                    }
+                  ]
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "showHeader": true,
+        "cellHeight": "sm",
+        "sortBy": [
+          {
+            "displayName": "p95",
+            "desc": true
+          }
+        ]
+      },
+      "transformations": [
+        {
+          "id": "merge",
+          "options": {}
+        },
+        {
+          "id": "organize",
+          "options": {
+            "excludeByName": {
+              "Time": true
+            },
+            "indexByName": {
+              "job": 0,
+              "http_request_method": 1,
+              "http_route": 2,
+              "Value #A": 3,
+              "Value #B": 4,
+              "Value #C": 5,
+              "Value #D": 6
+            },
+            "renameByName": {
+              "job": "Servicio",
+              "http_request_method": "Método",
+              "http_route": "Ruta",
+              "Value #A": "Requests",
+              "Value #B": "4xx",
+              "Value #C": "5xx",
+              "Value #D": "p95"
+            }
+          }
+        }
+      ],
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "grafanacloud-prom"
+          },
+          "expr": "round(sum by (job, http_request_method, http_route) (sum_over_time(((http_server_requests_total{deployment_environment_name=\"production\"} - http_server_requests_total{deployment_environment_name=\"production\"} offset 1m >= 0) or http_server_requests_total{deployment_environment_name=\"production\"} * 1)[$__range:1m])))",
+          "refId": "A",
+          "instant": true,
+          "range": false,
+          "format": "table"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "grafanacloud-prom"
+          },
+          "expr": "round(sum by (job, http_request_method, http_route) (sum_over_time(((http_server_requests_total{deployment_environment_name=\"production\", http_response_status_code=~\"4..\"} - http_server_requests_total{deployment_environment_name=\"production\", http_response_status_code=~\"4..\"} offset 1m >= 0) or http_server_requests_total{deployment_environment_name=\"production\", http_response_status_code=~\"4..\"} * 1)[$__range:1m])) or sum by (job, http_request_method, http_route) (sum_over_time(((http_server_requests_total{deployment_environment_name=\"production\"} - http_server_requests_total{deployment_environment_name=\"production\"} offset 1m >= 0) or http_server_requests_total{deployment_environment_name=\"production\"} * 1)[$__range:1m])) * 0)",
+          "refId": "B",
+          "instant": true,
+          "range": false,
+          "format": "table"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "grafanacloud-prom"
+          },
+          "expr": "round(sum by (job, http_request_method, http_route) (sum_over_time(((http_server_requests_total{deployment_environment_name=\"production\", http_response_status_code=~\"5..\"} - http_server_requests_total{deployment_environment_name=\"production\", http_response_status_code=~\"5..\"} offset 1m >= 0) or http_server_requests_total{deployment_environment_name=\"production\", http_response_status_code=~\"5..\"} * 1)[$__range:1m])) or sum by (job, http_request_method, http_route) (sum_over_time(((http_server_requests_total{deployment_environment_name=\"production\"} - http_server_requests_total{deployment_environment_name=\"production\"} offset 1m >= 0) or http_server_requests_total{deployment_environment_name=\"production\"} * 1)[$__range:1m])) * 0)",
+          "refId": "C",
+          "instant": true,
+          "range": false,
+          "format": "table"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "grafanacloud-prom"
+          },
+          "expr": "histogram_quantile(0.95, sum by (le, job, http_request_method, http_route) (sum_over_time(((http_server_request_duration_seconds_bucket{deployment_environment_name=\"production\"} - http_server_request_duration_seconds_bucket{deployment_environment_name=\"production\"} offset 1m >= 0) or http_server_request_duration_seconds_bucket{deployment_environment_name=\"production\"} * 1)[$__range:1m])))",
+          "refId": "D",
+          "instant": true,
+          "range": false,
+          "format": "table"
+        }
+      ]
+    },
+    {
+      "type": "row",
+      "title": "Negocio",
+      "id": 13,
+      "collapsed": false,
+      "gridPos": {
+        "h": 1,
+        "w": 24,
+        "x": 0,
+        "y": 49
+      },
+      "panels": []
+    },
+    {
       "type": "stat",
       "title": "Eventos de negocio en el rango",
       "description": "Derivados de requests exitosos (2xx): posts, respuestas, retweets, likes, follows y registros.",
-      "id": 12,
+      "id": 14,
       "datasource": {
         "type": "prometheus",
         "uid": "grafanacloud-prom"
@@ -532,7 +700,7 @@
         "h": 5,
         "w": 24,
         "x": 0,
-        "y": 37
+        "y": 50
       },
       "fieldConfig": {
         "defaults": {
@@ -637,7 +805,7 @@
       "type": "timeseries",
       "title": "Eventos de negocio por intervalo",
       "description": "Cantidad de cada evento en cada intervalo (no acumulado).",
-      "id": 13,
+      "id": 15,
       "datasource": {
         "type": "prometheus",
         "uid": "grafanacloud-prom"
@@ -646,7 +814,7 @@
         "h": 9,
         "w": 24,
         "x": 0,
-        "y": 42
+        "y": 55
       },
       "interval": "2m",
       "maxDataPoints": 60,
