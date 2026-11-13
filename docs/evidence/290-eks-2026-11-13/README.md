@@ -32,6 +32,41 @@ El rate limit lleva un contador por IP: un cliente con IPv4 e IPv6 tiene dos con
 
 Correlación entre servicios con requests exitosos: `25090f2dad3510c6ed9e54cbe81a4151` (Gateway → Post → Social) y `4f091ea3a378642253e4817f4f01797f` (Gateway → Notification → Identity), registrados en #288 y #289.
 
+## Diagnóstico de pods
+
+El mismo 502 visto desde el cluster, con los comandos de la clase (`get`, `describe`, `events`, `logs`). Con el usuario IAM del grupo funcionan en `tds-group-2`; `top`, `exec` y `port-forward` están denegados. Corrido el 13/11 a las 15:42 UTC.
+
+1. `kubectl -n tds-group-2 get pods`: los cinco pods `Running` y listos, sin reinicios, cada uno con la imagen del SHA validado. Notification arrancó a las 14:59:12, apenas después de los 502.
+
+   | Pod | Listo | Reinicios | Inicio (UTC) | Imagen |
+   |---|---|---|---|---|
+   | `api-gateway-6d7d5868d4-pjnnm` | sí | 0 | 11/11 18:43:08 | `api-gateway:7c9db17` |
+   | `identity-service-567f588f5-95cqt` | sí | 0 | 13/11 13:53:45 | `identity-service:abe4d53` |
+   | `notification-service-847c988dbf-fl6qb` | sí | 0 | 13/11 14:59:12 | `notification-service:bac1fb6` |
+   | `post-service-c569ccd84-tlhfh` | sí | 0 | 13/11 13:44:48 | `post-service:0df600f` |
+   | `social-service-6479cc767b-7558b` | sí | 0 | 13/11 13:43:11 | `social-service:c43f293` |
+
+2. `kubectl -n tds-group-2 get events --sort-by=.lastTimestamp`: los dos reinicios controlados de notification, en el mismo minuto que los 502. Los eventos duran alrededor de una hora en el cluster; quedan copiados acá.
+
+   ```text
+   14:58:27  Killing    notification-service-847c988dbf-rjhvp
+   14:58:29  Scheduled  notification-service-7fff5f6d95-hdvmr
+   14:58:31  Started    notification-service-7fff5f6d95-hdvmr
+   14:59:11  Killing    notification-service-7fff5f6d95-hdvmr
+   14:59:12  Scheduled  notification-service-847c988dbf-fl6qb
+   14:59:13  Started    notification-service-847c988dbf-fl6qb
+   ```
+
+3. `kubectl -n tds-group-2 describe pod notification-service-847c988dbf-fl6qb`: `Status: Running`, `Restart Count: 0`, requests 100m / 128Mi y limits 500m / 512Mi, liveness por TCP y readiness `GET /health`. Sus eventos van de `Scheduled` a `Started` sin errores ni reintentos de imagen.
+
+4. `kubectl -n tds-group-2 logs deploy/api-gateway --since=1h | grep '"level":"error"'`: los nueve 502 en el stdout del Gateway, con el `trace_id` que se abre en Tempo:
+
+   ```text
+   {"level":"error","timestamp":"2026-11-13T14:58:27.953Z","service":"api-gateway","route":"/api/notifications/unread-count","method":"GET","status":502,"duration_ms":20,"request_id":"7031a21d-51b8-4d6f-b644-4db8f523fb2e","trace_id":"bba5262a6b471e8dbb1fc6d78e6f14bc","span_id":"389759c3965a3256","trace_sampled":true,"msg":"HTTP request completed"}
+   ```
+
+Recorrido: el dashboard marca 502 en una ruta del Gateway, los eventos muestran que notification se estaba reiniciando a esa hora y el log del pod da el `trace_id` para ver el request en Tempo.
+
 ## Revisión de datos sensibles
 
 Período 13:40–15:10 UTC:
