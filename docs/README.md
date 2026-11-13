@@ -34,6 +34,7 @@ Para agregar uno, copiá la estructura del [0002](adr/0002-una-base-por-servicio
 Cada spec dice qué se decidió en una issue, qué queda afuera y cómo se valida. Vive en el repo del servicio que la implementa. Si atraviesa varios servicios, vive acá.
 
 udesa-x (transversales)
+- [#34 Post con Video](specs/34-post-con-video.md): subida, validación de MP4, lectura con `Range` y reproducción en la app
 - [#30 Trending Topics](specs/30-trending-topics.md): contrato, privacidad y evidencia de implementación local
 - [#268 Observabilidad](specs/268-observabilidad.md): Grafana Cloud acordado, entrega incremental y decisiones restantes
 - [#65 Base de notificaciones push e in-app](specs/65-base-de-notificaciones.md)
