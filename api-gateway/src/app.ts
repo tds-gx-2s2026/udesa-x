@@ -26,6 +26,7 @@ const CLIENT_CONTROLLED_HEADERS = [
 // Same JSON `{ error }` body as the gateway's 404/401/502; the limiter still
 // sets the RateLimit and Retry-After headers before sending it.
 const RATE_LIMITED = { error: 'Too many requests, please try again later' };
+const CLIENT_TIMEOUT_MARGIN_MS = 1000;
 
 export interface AppDependencies {
   telemetry?: Telemetry;
@@ -138,7 +139,10 @@ function proxy(target: string, timeout: number, telemetry?: Telemetry): RequestH
     target,
     changeOrigin: true,
     xfwd: true,
-    timeout,
+    // The client socket must outlive the upstream one. With equal values the client
+    // timer expires first and http-proxy drops the connection without the 502; it
+    // still has to exist to free clients left open by an upstream that aborts mid-body.
+    timeout: timeout + CLIENT_TIMEOUT_MARGIN_MS,
     proxyTimeout: timeout,
     on: {
       proxyReq: (proxyRequest, request) => telemetry?.proxyStart(request, (name, value) => proxyRequest.setHeader(name, value)),
