@@ -39,6 +39,7 @@ udesa-x (transversales)
 - [#45/#148 Evidencia Android local con FCM real](evidence/45-android-2026-11-02/README.md): foreground, background, arranque en frío, rotación, token inválido y logout.
 - [#30 Trending Topics](specs/30-trending-topics.md): contrato, privacidad y evidencia de implementación local
 - [#268 Observabilidad](specs/268-observabilidad.md): Grafana Cloud acordado, entrega incremental y decisiones restantes
+- [#290 Dashboard y validación en EKS](specs/290-dashboard-y-validacion-eks.md): dashboard público, log → trace y casos de error
 - [#65 Base de notificaciones push e in-app](specs/65-base-de-notificaciones.md)
 - [#9 Eliminación de cuenta](specs/9-eliminacion-de-cuenta.md)
 - [#191 Contrato de URL pública de media](specs/191-url-publica-de-media.md)
@@ -97,6 +98,7 @@ post-service:
 
 - [#45 / #148: validación Android contra producción (02/11/2026)](evidence/45-production-2026-11-02/README.md): FCM real, perfil del seguidor, lectura, rotación y logout.
 
-- [Observabilidad: conectar Grafana Cloud (#287)](observabilidad-grafana-cloud.md): secrets, activación y validación pendiente.
+- [Observabilidad: Grafana Cloud, dashboard y cómo cuenta (#287, #290)](observabilidad-grafana-cloud.md): secrets, activación, dashboard versionado y consultas.
+- [#290: validación en EKS (13/11/2026)](evidence/290-eks-2026-11-13/README.md): dashboard público, log → trace, 401/403/404/429/502, diagnóstico de pods, timeout local y revisión de datos sensibles.
 
 - [#287: alineación con la Clase 9](specs/287-alineacion-clase-9.md): herramientas usadas, recomendaciones y alcance pendiente de la entrega.
