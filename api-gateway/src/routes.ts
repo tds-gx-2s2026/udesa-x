@@ -1,4 +1,4 @@
-export type ServiceName = 'identity' | 'post' | 'social' | 'notification';
+export type ServiceName = 'identity' | 'post' | 'social' | 'notification' | 'messaging';
 
 export type Role = 'USER' | 'MODERATOR' | 'SUPERADMIN';
 export interface PublicRoute {
@@ -9,6 +9,8 @@ export interface PublicRoute {
   service: ServiceName;
   rewrite: (path: string) => string;
   description: string;
+  // Only answers WebSocket handshakes; every other route rejects them.
+  websocket?: boolean;
 }
 
 const keep = (path: string): string => path;
@@ -449,6 +451,39 @@ export const PUBLIC_ROUTES: readonly PublicRoute[] = [
     rewrite: stripSocial,
     description: 'Followers and following lists',
   },
+  {
+    methods: ['GET', 'POST'],
+    telemetryPath: '/api/conversations',
+    publicPattern: /^\/conversations\/?$/,
+    service: 'messaging',
+    rewrite: keep,
+    description: 'List or open direct message conversations (#135)',
+  },
+  {
+    methods: ['GET', 'POST'],
+    telemetryPath: '/api/conversations/:id/messages',
+    publicPattern: new RegExp(`^/conversations/${UUID}/messages/?$`, 'i'),
+    service: 'messaging',
+    rewrite: keep,
+    description: 'Read history or send a direct message (#135)',
+  },
+  {
+    methods: ['POST'],
+    telemetryPath: '/api/conversations/:id/read',
+    publicPattern: new RegExp(`^/conversations/${UUID}/read/?$`, 'i'),
+    service: 'messaging',
+    rewrite: keep,
+    description: 'Mark a conversation as read (#135)',
+  },
+  {
+    methods: ['GET'],
+    telemetryPath: '/api/ws/messages',
+    publicPattern: /^\/ws\/messages\/?$/,
+    service: 'messaging',
+    rewrite: keep,
+    description: 'Receive direct messages over WebSocket (#135)',
+    websocket: true,
+  },
 ];
 
 export interface RouteMatch {
@@ -457,6 +492,7 @@ export interface RouteMatch {
   service: ServiceName;
   upstreamPath: string;
   description: string;
+  websocket: boolean;
 }
 
 export function matchPublicRoute(method: string, path: string): RouteMatch | null {
@@ -476,6 +512,7 @@ export function matchPublicRoute(method: string, path: string): RouteMatch | nul
         service: route.service,
         upstreamPath: withoutTrailingSlash(route.rewrite(path)),
         description: route.description,
+        websocket: route.websocket ?? false,
       }
     : null;
 }

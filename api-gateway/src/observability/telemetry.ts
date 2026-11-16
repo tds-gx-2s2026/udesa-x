@@ -68,6 +68,7 @@ export function createTelemetry(env: NodeJS.ProcessEnv = process.env, exporters?
   const ids = new WeakMap<Request, string>();
   const incoming = new WeakMap<Request, Span>();
   const outgoing = new WeakMap<Request, Span>();
+  const finishers = new WeakMap<Request, (status?: number) => void>();
   const inject = (span: Span) => {
     const carrier: Record<string, string> = {};
     propagator.inject(trace.setSpan(ROOT_CONTEXT, span), carrier, { set: (target, key, value) => { target[key] = value; } });
@@ -87,10 +88,13 @@ export function createTelemetry(env: NodeJS.ProcessEnv = process.env, exporters?
       attributes: { 'http.request.method': method, 'http.route': route } }, ROOT_CONTEXT, (span) => {
       incoming.set(request, span);
       let finished = false;
-      const finish = () => {
+      // A WebSocket handshake never finishes its synthetic response: `handshakeEnd` passes
+      // the status the upstream answered (101 when the tunnel opens).
+      const finish = (handshakeStatus?: number) => {
         if (finished) return;
         finished = true;
-        const status = response.writableFinished ? response.statusCode : 499;
+        finishers.delete(request);
+        const status = handshakeStatus ?? (response.writableFinished ? response.statusCode : 499);
         const elapsed = (performance.now() - started) / 1000;
         const attributes = { 'http.request.method': method, 'http.route': route, 'http.response.status_code': status };
         requests.add(1, attributes);
@@ -111,10 +115,18 @@ export function createTelemetry(env: NodeJS.ProcessEnv = process.env, exporters?
         incoming.delete(request);
         span.end();
       };
-      response.once('finish', finish);
-      response.once('close', finish);
+      finishers.set(request, finish);
+      response.once('finish', () => finish());
+      response.once('close', () => finish());
       next();
     });
+  };
+  const proxyEnd = (request: Request, status: number) => {
+    const span = outgoing.get(request);
+    if (!span) return;
+    span.setAttribute('http.response.status_code', status);
+    if (status >= 500) span.setStatus({ code: SpanStatusCode.ERROR });
+    span.end(); outgoing.delete(request);
   };
   return {
     middleware,
@@ -138,12 +150,12 @@ export function createTelemetry(env: NodeJS.ProcessEnv = process.env, exporters?
       const requestId = ids.get(request);
       if (requestId) setHeader('x-request-id', requestId);
     },
-    proxyEnd(request: Request, status: number) {
-      const span = outgoing.get(request);
-      if (!span) return;
-      span.setAttribute('http.response.status_code', status);
-      if (status >= 500) span.setStatus({ code: SpanStatusCode.ERROR });
-      span.end(); outgoing.delete(request);
+    proxyEnd,
+    // Closes the request log, metric and span when the upstream answers a WebSocket handshake.
+    // The tunnel can stay open for hours, so the request ends with the handshake, not the socket.
+    handshakeEnd(request: Request, status: number) {
+      proxyEnd(request, status);
+      finishers.get(request)?.(status);
     },
     async flush() { await Promise.allSettled([spanProcessor.forceFlush(), metricReader.forceFlush(), logProcessor.forceFlush()]); },
     async shutdown() {

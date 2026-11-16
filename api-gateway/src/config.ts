@@ -8,6 +8,7 @@ export interface GatewayConfig {
   postUrl: string;
   socialUrl: string;
   notificationUrl: string;
+  messagingUrl: string;
   corsOrigins: string[];
   rateLimitWindowMs: number;
   rateLimitMax: number;
@@ -24,6 +25,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): GatewayConfig 
     postUrl: url(env.POST_SERVICE_URL, 'http://post-service:3000'),
     socialUrl: url(env.SOCIAL_SERVICE_URL, 'http://social-service:8000'),
     notificationUrl: url(env.NOTIFICATION_SERVICE_URL, 'http://notification-service:8000'),
+    messagingUrl: url(env.MESSAGING_SERVICE_URL, 'http://messaging-service:8000'),
     corsOrigins: csv(env.CORS_ORIGINS),
     rateLimitWindowMs: integer(env.RATE_LIMIT_WINDOW_MS, 15 * 60 * 1000),
     rateLimitMax: integer(env.RATE_LIMIT_MAX, 300),

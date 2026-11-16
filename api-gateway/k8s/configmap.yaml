@@ -8,6 +8,7 @@ data:
   post-service-url: "http://post-service:3000"
   social-service-url: "http://social-service:8000"
   notification-service-url: "http://notification-service:8000"
+  messaging-service-url: "http://messaging-service:8000"
 
   cors-origins: "https://tds-group-2.tds-linar.udesa.edu.ar"
 

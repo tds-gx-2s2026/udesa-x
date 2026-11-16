@@ -13,6 +13,7 @@ const config: GatewayConfig = {
   postUrl: 'http://post.invalid',
   socialUrl: 'http://social.invalid',
   notificationUrl: 'http://notification.invalid',
+  messagingUrl: 'http://messaging.invalid',
   corsOrigins: ['https://mobile.example'],
   rateLimitWindowMs: 60_000,
   rateLimitMax: 100,
