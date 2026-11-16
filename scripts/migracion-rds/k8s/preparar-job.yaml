@@ -47,7 +47,7 @@ spec:
               value: "10"
           envFrom:
             - secretRef:
-                name: ${JOB} # PGPASSWORD, IDENTITY_DB_PASSWORD, IDENTITY_APP_DB_PASSWORD, SOCIAL_DB_PASSWORD
+                name: ${JOB} # PGPASSWORD y las contraseñas de cada rol (*_DB_PASSWORD)
           volumeMounts:
             - name: preparar
               mountPath: /preparar

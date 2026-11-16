@@ -3,6 +3,7 @@ import type { Request, Response } from 'express';
 import { afterEach, describe, expect, it } from 'vitest';
 import request from 'supertest';
 import { createServer, type Server } from 'node:http';
+import type { AddressInfo } from 'node:net';
 import { SignJWT } from 'jose';
 import { InMemorySpanExporter } from '@opentelemetry/sdk-trace-node';
 import { InMemoryLogRecordExporter } from '@opentelemetry/sdk-logs';
@@ -47,6 +48,7 @@ describe('telemetry config and route templates', () => {
   });
   it('never labels metrics with dynamic identifiers', () => {
     expect(routeTemplate('GET', '/api/posts/trending')).toBe('/api/posts/trending');
+    expect(routeTemplate('GET', '/api/posts/for-you')).toBe('/api/posts/for-you');
     expect(routeTemplate('GET', '/api/posts/private-post-id')).toBe('/api/posts/:id');
     expect(routeTemplate('OPTIONS', '/api/posts/feed')).toBe('/api/posts/feed');
     expect(routeTemplate('GET', '/api/health')).toBe('/api/health');
@@ -104,6 +106,23 @@ describe('gateway signals', () => {
     await telemetry!.flush();
     expect(spans.getFinishedSpans().some((s) => s.status.code === 2)).toBe(true);
     expect(JSON.parse(String(logs.getFinishedLogRecords()[0]!.body)).level).toBe('error');
+  });
+  it('represents an upstream timeout as a 502 error span and log after the configured timeout', async () => {
+    const { logs, spans } = memory();
+    upstream = createServer(() => {});
+    await new Promise<void>((resolve) => upstream!.listen(0, '127.0.0.1', resolve));
+    const url = `http://127.0.0.1:${(upstream.address() as AddressInfo).port}`;
+    const app = createApp({ ...config(url), upstreamTimeoutMs: 150 }, { telemetry, authenticate: async () => {} });
+    const response = await request(app).get('/api/posts/feed');
+    upstream.closeAllConnections();
+    expect(response.status).toBe(502);
+    expect(response.body).toEqual({ error: 'Upstream service unavailable' });
+    await telemetry!.flush();
+    expect(spans.getFinishedSpans().filter((s) => s.status.code === 2).map((s) => s.name).sort())
+      .toEqual(['GET /api/posts/feed', 'Proxy upstream request']);
+    const record = JSON.parse(String(logs.getFinishedLogRecords()[0]!.body));
+    expect(record).toMatchObject({ level: 'error', status: 502, route: '/api/posts/feed' });
+    expect(record.duration_ms).toBeGreaterThanOrEqual(150);
   });
   it('preserves Identity failures without exporting exception text', async () => {
     const { logs } = memory();

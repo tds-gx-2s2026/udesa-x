@@ -59,6 +59,7 @@ Las rutas `/api/identity/admin/admins/**` (#50) solo admiten el rol `SUPERADMIN`
 | GET | `/api/posts/trending` | `/posts/trending` |
 | GET, DELETE | `/api/posts/:id` | `/posts/:id` |
 | GET | `/api/posts/feed` | `/posts/feed` |
+| GET | `/api/posts/for-you` | `/posts/for-you` |
 | POST, DELETE, GET | `/api/posts/:id/retweet` | `/posts/:id/retweet` |
 | GET, POST | `/api/posts/:id/replies` | `/posts/:id/replies` |
 | PUT, DELETE | `/api/posts/:id/like` | `/posts/:id/like` |
@@ -147,7 +148,7 @@ Luego el Gateway genera su propia cadena `X-Forwarded-*` y responde con un `X-Se
 
 ## Normalización de rutas
 
-Antes de buscar en la allowlist se rechazan segmentos `.` y `..`, porcentajes (incluidas codificaciones simples o múltiples), barras invertidas, punto y coma y caracteres de control/espacio. Los parámetros de query no se modifican. `feed`, `search` y `media` son nombres reservados, no IDs de posts.
+Antes de buscar en la allowlist se rechazan segmentos `.` y `..`, porcentajes (incluidas codificaciones simples o múltiples), barras invertidas, punto y coma y caracteres de control/espacio. Los parámetros de query no se modifican. `feed`, `for-you`, `search`, `trending`, `media` y `bookmarks` son nombres reservados, no IDs de posts.
 
 ## URLs de media
 

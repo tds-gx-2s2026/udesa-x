@@ -1,7 +1,7 @@
 name: RDS - preparar bases
 
-# Crea en la instancia RDS del grupo los roles identity_owner, identity_app y social_owner,
-# la base social_db y los permisos de cada base (#254). Corre
+# Crea en la instancia RDS del grupo los roles identity_owner, identity_app, social_owner y
+# messaging_owner, las bases social_db y messaging_db y los permisos de cada base (#254, #135). Corre
 # scripts/migracion-rds/preparar-bases.sql desde un Job dentro del cluster,
 # porque la instancia es privada. Es idempotente: volver a correrlo solo
 # vuelve a fijar contraseñas y permisos.
@@ -10,7 +10,7 @@ name: RDS - preparar bases
 # puede asumir desde main.
 #
 # Secrets del repo: RDS_ADMIN_PASSWORD, IDENTITY_DB_PASSWORD,
-# IDENTITY_APP_DB_PASSWORD, SOCIAL_DB_PASSWORD.
+# IDENTITY_APP_DB_PASSWORD, SOCIAL_DB_PASSWORD, MESSAGING_DB_PASSWORD.
 on:
   workflow_dispatch:
 
@@ -40,8 +40,9 @@ jobs:
           IDENTITY_DB_PASSWORD: ${{ secrets.IDENTITY_DB_PASSWORD }}
           IDENTITY_APP_DB_PASSWORD: ${{ secrets.IDENTITY_APP_DB_PASSWORD }}
           SOCIAL_DB_PASSWORD: ${{ secrets.SOCIAL_DB_PASSWORD }}
+          MESSAGING_DB_PASSWORD: ${{ secrets.MESSAGING_DB_PASSWORD }}
         run: |
-          for nombre in RDS_ADMIN_PASSWORD IDENTITY_DB_PASSWORD IDENTITY_APP_DB_PASSWORD SOCIAL_DB_PASSWORD; do
+          for nombre in RDS_ADMIN_PASSWORD IDENTITY_DB_PASSWORD IDENTITY_APP_DB_PASSWORD SOCIAL_DB_PASSWORD MESSAGING_DB_PASSWORD; do
             if [ -z "${!nombre}" ]; then
               echo "::error::Falta el secret $nombre."
               exit 1
@@ -68,10 +69,12 @@ jobs:
           IDENTITY_DB_PASSWORD: ${{ secrets.IDENTITY_DB_PASSWORD }}
           IDENTITY_APP_DB_PASSWORD: ${{ secrets.IDENTITY_APP_DB_PASSWORD }}
           SOCIAL_DB_PASSWORD: ${{ secrets.SOCIAL_DB_PASSWORD }}
+          MESSAGING_DB_PASSWORD: ${{ secrets.MESSAGING_DB_PASSWORD }}
         run: |
           umask 077
-          printf 'PGPASSWORD=%s\nIDENTITY_DB_PASSWORD=%s\nIDENTITY_APP_DB_PASSWORD=%s\nSOCIAL_DB_PASSWORD=%s\n' \
-            "$RDS_ADMIN_PASSWORD" "$IDENTITY_DB_PASSWORD" "$IDENTITY_APP_DB_PASSWORD" "$SOCIAL_DB_PASSWORD" > "$RUNNER_TEMP/rds.env"
+          printf 'PGPASSWORD=%s\nIDENTITY_DB_PASSWORD=%s\nIDENTITY_APP_DB_PASSWORD=%s\nSOCIAL_DB_PASSWORD=%s\nMESSAGING_DB_PASSWORD=%s\n' \
+            "$RDS_ADMIN_PASSWORD" "$IDENTITY_DB_PASSWORD" "$IDENTITY_APP_DB_PASSWORD" "$SOCIAL_DB_PASSWORD" \
+            "$MESSAGING_DB_PASSWORD" > "$RUNNER_TEMP/rds.env"
           kubectl create secret generic "$JOB" -n "$NAMESPACE" --from-env-file="$RUNNER_TEMP/rds.env"
           rm -f "$RUNNER_TEMP/rds.env"
           curl -fsSo "$RUNNER_TEMP/rds-ca.pem" https://truststore.pki.rds.amazonaws.com/global/global-bundle.pem
