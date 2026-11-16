@@ -1,6 +1,6 @@
 # Spec #135: Mensajes directos (backend)
 
-Estado: borrador. Las decisiones de arquitectura están en el [ADR 0008](../adr/0008-mensajes-directos-en-servicio-propio-con-websockets.md).
+Estado: decisiones del ADR 0008 confirmadas por Fran el 16/11/2026; implementación integrada pendiente de los PRs y validaciones indicados abajo. Las decisiones de arquitectura están en el [ADR 0008](../adr/0008-mensajes-directos-en-servicio-propio-con-websockets.md).
 
 ## Reglas
 

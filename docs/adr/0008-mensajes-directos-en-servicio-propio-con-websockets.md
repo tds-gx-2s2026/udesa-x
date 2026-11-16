@@ -1,6 +1,7 @@
 # ADR 0008: Los mensajes directos viven en un servicio propio y se entregan por WebSocket
 
-- Estado: propuesta
+- Estado: aceptado
+- Aprobación: Fran, 2026-11-16. Confirma servicio propio, una réplica, REST para envío y WebSocket de recepción, bloqueo que impide enviar y push sin texto ni entrada in-app.
 - Propuesta: 2026-11-05, en [#135](https://github.com/tds-gx-2s2026/udesa-x/issues/135)
 - Escrita: 2026-11-05
 
