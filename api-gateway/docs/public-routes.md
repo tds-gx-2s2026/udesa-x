@@ -68,7 +68,7 @@ Las rutas `/api/identity/admin/admins/**` (#50) solo admiten el rol `SUPERADMIN`
 | GET | `/api/posts/media/:identifier` | `/media/:identifier` |
 | GET | `/api/profiles/:userId` | `/profiles/:userId` |
 
-El prefijo `/api/posts/media` distingue las imágenes de publicaciones de las imágenes de Identity. `/api/profiles/:userId` compone identidad, grafo social y publicaciones, por eso su dueño público es Post.
+El prefijo `/api/posts/media` distingue las imágenes y videos de publicaciones de las imágenes de Identity. El Gateway reenvía `Range` y devuelve el `206` o el `416` de Post con sus headers ([#34](../../docs/specs/34-post-con-video.md)). `/api/profiles/:userId` compone identidad, grafo social y publicaciones, por eso su dueño público es Post.
 
 ## Social
 
@@ -157,7 +157,7 @@ La fuente de verdad de la emisión y la resolución de URLs de media, con prefij
 Contrato que cumplen los servicios (identity y post configuran el prefijo con `MEDIA_PUBLIC_PREFIX`):
 
 - Identity debe emitir `/api/identity/media/default-avatar.svg` y `/api/identity/media/{key}` en `UserProfileResponse`.
-- Post debe emitir `/api/posts/media/{storageKey}` en `post-image.ts`.
+- Post debe emitir `/api/posts/media/{storageKey}` en `post-image.ts` y `post-video.ts`.
 - Los avatares de `feed-card.ts` deben usar `/api/identity/media/...`, incluso el avatar por defecto.
 - Los endpoints privados de almacenamiento siguen atendiendo `/media/...`; el Gateway elimina el prefijo público.
 
