@@ -14,6 +14,7 @@ export interface GatewayConfig {
   rateLimitMax: number;
   mediaRateLimitMax: number;
   upstreamTimeoutMs: number;
+  requestTimeoutMs: number;
 }
 
 export function loadConfig(env: NodeJS.ProcessEnv = process.env): GatewayConfig {
@@ -30,17 +31,20 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): GatewayConfig 
     rateLimitMax: integer(env.RATE_LIMIT_MAX, 300),
     mediaRateLimitMax: integer(env.MEDIA_RATE_LIMIT_MAX, 1000),
     upstreamTimeoutMs: integer(env.UPSTREAM_TIMEOUT_MS, 30_000),
+    // Node corta a los 5 min todo request que no terminó de llegar; un video de 512 MiB
+    // desde un celular puede tardar más (#34).
+    requestTimeoutMs: integer(env.HTTP_REQUEST_TIMEOUT_MS, 15 * 60 * 1000, 'HTTP_REQUEST_TIMEOUT_MS'),
     jwtSecret: secret(env.JWT_SECRET, "JWT_SECRET", 32),
     internalApiKey: secret(env.INTERNAL_API_KEY, "INTERNAL_API_KEY", 1),
     identityStateTimeoutMs: integer(env.IDENTITY_STATE_TIMEOUT_MS, 2000),
   };
 }
 
-function integer(value: string | undefined, fallback: number): number {
+function integer(value: string | undefined, fallback: number, name?: string): number {
   if (value === undefined) return fallback;
   const parsed = Number(value);
   if (!Number.isSafeInteger(parsed) || parsed <= 0) {
-    throw new Error(`Expected a positive integer, received: ${value}`);
+    throw new Error(`${name ? `${name}: ` : ''}Expected a positive integer, received: ${value}`);
   }
   return parsed;
 }

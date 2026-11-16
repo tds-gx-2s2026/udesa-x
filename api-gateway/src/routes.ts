@@ -22,6 +22,21 @@ const UUID = '[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}';
 
 export const PUBLIC_ROUTES: readonly PublicRoute[] = [
   {
+    methods: ['POST'], telemetryPath: '/api/identity/users/me/feedback',
+    publicPattern: /^\/identity\/users\/me\/feedback\/?$/,
+    service: 'identity', rewrite: stripIdentity, description: 'Submit feedback (#16)',
+  },
+  {
+    methods: ['GET'], telemetryPath: '/api/social/mutes',
+    publicPattern: /^\/social\/mutes\/?$/,
+    service: 'social', rewrite: stripSocial, description: 'Private mute list (#44)',
+  },
+  {
+    methods: ['POST', 'DELETE'], telemetryPath: '/api/social/mutes/:id',
+    publicPattern: new RegExp(`^/social/mutes/${UUID}/?$`, 'i'),
+    service: 'social', rewrite: stripSocial, description: 'Mute and unmute (#44)',
+  },
+  {
     methods: ['POST'],
     telemetryPath: '/api/identity/auth/admin/login',
     publicPattern: /^\/identity\/auth\/admin\/login\/?$/,
