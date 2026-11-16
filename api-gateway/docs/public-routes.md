@@ -59,6 +59,7 @@ Las rutas `/api/identity/admin/admins/**` (#50) solo admiten el rol `SUPERADMIN`
 | GET | `/api/posts/trending` | `/posts/trending` |
 | GET, DELETE | `/api/posts/:id` | `/posts/:id` |
 | GET | `/api/posts/feed` | `/posts/feed` |
+| GET | `/api/posts/for-you` | `/posts/for-you` |
 | POST, DELETE, GET | `/api/posts/:id/retweet` | `/posts/:id/retweet` |
 | GET, POST | `/api/posts/:id/replies` | `/posts/:id/replies` |
 | PUT, DELETE | `/api/posts/:id/like` | `/posts/:id/like` |
@@ -67,7 +68,7 @@ Las rutas `/api/identity/admin/admins/**` (#50) solo admiten el rol `SUPERADMIN`
 | GET | `/api/posts/media/:identifier` | `/media/:identifier` |
 | GET | `/api/profiles/:userId` | `/profiles/:userId` |
 
-El prefijo `/api/posts/media` distingue las imágenes de publicaciones de las imágenes de Identity. `/api/profiles/:userId` compone identidad, grafo social y publicaciones, por eso su dueño público es Post.
+El prefijo `/api/posts/media` distingue las imágenes y videos de publicaciones de las imágenes de Identity. El Gateway reenvía `Range` y devuelve el `206` o el `416` de Post con sus headers ([#34](../../docs/specs/34-post-con-video.md)). `/api/profiles/:userId` compone identidad, grafo social y publicaciones, por eso su dueño público es Post.
 
 ## Social
 
@@ -147,7 +148,7 @@ Luego el Gateway genera su propia cadena `X-Forwarded-*` y responde con un `X-Se
 
 ## Normalización de rutas
 
-Antes de buscar en la allowlist se rechazan segmentos `.` y `..`, porcentajes (incluidas codificaciones simples o múltiples), barras invertidas, punto y coma y caracteres de control/espacio. Los parámetros de query no se modifican. `feed`, `search` y `media` son nombres reservados, no IDs de posts.
+Antes de buscar en la allowlist se rechazan segmentos `.` y `..`, porcentajes (incluidas codificaciones simples o múltiples), barras invertidas, punto y coma y caracteres de control/espacio. Los parámetros de query no se modifican. `feed`, `for-you`, `search`, `trending`, `media` y `bookmarks` son nombres reservados, no IDs de posts.
 
 ## URLs de media
 
@@ -156,7 +157,7 @@ La fuente de verdad de la emisión y la resolución de URLs de media, con prefij
 Contrato que cumplen los servicios (identity y post configuran el prefijo con `MEDIA_PUBLIC_PREFIX`):
 
 - Identity debe emitir `/api/identity/media/default-avatar.svg` y `/api/identity/media/{key}` en `UserProfileResponse`.
-- Post debe emitir `/api/posts/media/{storageKey}` en `post-image.ts`.
+- Post debe emitir `/api/posts/media/{storageKey}` en `post-image.ts` y `post-video.ts`.
 - Los avatares de `feed-card.ts` deben usar `/api/identity/media/...`, incluso el avatar por defecto.
 - Los endpoints privados de almacenamiento siguen atendiendo `/media/...`; el Gateway elimina el prefijo público.
 

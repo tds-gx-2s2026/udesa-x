@@ -28,29 +28,34 @@ su -c "CREATE ROLE udesax_admin LOGIN CREATEDB CREATEROLE PASSWORD 'admin'" \
 preparar() {
   docker exec -i -e PGPASSWORD=admin -e IDENTITY_DB_PASSWORD=pw-identity \
     -e IDENTITY_APP_DB_PASSWORD="${1-pw-identity-app}" -e SOCIAL_DB_PASSWORD=pw-social \
-    "$CONTENEDOR" psql -X -h localhost -U udesax_admin -d identity_db -f /scripts/preparar-bases.sql
+    -e MESSAGING_DB_PASSWORD=pw-messaging "$CONTENEDOR" psql -X -h localhost -U udesax_admin -d identity_db -f /scripts/preparar-bases.sql
 }
 
 sin_contrasena_app() {
   docker exec -i -e PGPASSWORD=admin -e IDENTITY_DB_PASSWORD=pw-identity -e SOCIAL_DB_PASSWORD=pw-social \
-    "$CONTENEDOR" psql -X -h localhost -U udesax_admin -d identity_db -f /scripts/preparar-bases.sql
+    -e MESSAGING_DB_PASSWORD=pw-messaging "$CONTENEDOR" psql -X -h localhost -U udesax_admin -d identity_db -f /scripts/preparar-bases.sql
 }
 
 sin_contrasena_owner() {
   docker exec -i -e PGPASSWORD=admin -e IDENTITY_APP_DB_PASSWORD=pw-identity-app -e SOCIAL_DB_PASSWORD=pw-social \
-    "$CONTENEDOR" psql -X -h localhost -U udesax_admin -d identity_db -f /scripts/preparar-bases.sql
+    -e MESSAGING_DB_PASSWORD=pw-messaging "$CONTENEDOR" psql -X -h localhost -U udesax_admin -d identity_db -f /scripts/preparar-bases.sql
 }
 
 sin_contrasena_social() {
   docker exec -i -e PGPASSWORD=admin -e IDENTITY_DB_PASSWORD=pw-identity -e IDENTITY_APP_DB_PASSWORD=pw-identity-app \
-    "$CONTENEDOR" psql -X -h localhost -U udesax_admin -d identity_db -f /scripts/preparar-bases.sql
+    -e MESSAGING_DB_PASSWORD=pw-messaging "$CONTENEDOR" psql -X -h localhost -U udesax_admin -d identity_db -f /scripts/preparar-bases.sql
+}
+
+sin_contrasena_messaging() {
+  docker exec -i -e PGPASSWORD=admin -e IDENTITY_DB_PASSWORD=pw-identity -e IDENTITY_APP_DB_PASSWORD=pw-identity-app \
+    -e SOCIAL_DB_PASSWORD=pw-social "$CONTENEDOR" psql -X -h localhost -U udesax_admin -d identity_db -f /scripts/preparar-bases.sql
 }
 
 rechazo_sin_contrasena_app_seguro() {
   local salida
   if salida=$(sin_contrasena_app 2>&1); then return 1; fi
-  [[ "$salida" == *"Faltan IDENTITY_DB_PASSWORD, IDENTITY_APP_DB_PASSWORD o SOCIAL_DB_PASSWORD."* \
-    && "$salida" != *"pw-identity"* && "$salida" != *"pw-social"* ]]
+  [[ "$salida" == *"Faltan IDENTITY_DB_PASSWORD, IDENTITY_APP_DB_PASSWORD, SOCIAL_DB_PASSWORD o MESSAGING_DB_PASSWORD."* \
+    && "$salida" != *"pw-identity"* && "$salida" != *"pw-social"* && "$salida" != *"pw-messaging"* ]]
 }
 
 # Devuelve 0 si el rol puede conectarse a la base con esa contraseña.
@@ -75,6 +80,7 @@ esperar() {
 esperar falla "sin IDENTITY_APP_DB_PASSWORD no corre" sin_contrasena_app
 esperar falla "sin IDENTITY_DB_PASSWORD no corre" sin_contrasena_owner
 esperar falla "sin SOCIAL_DB_PASSWORD no corre" sin_contrasena_social
+esperar falla "sin MESSAGING_DB_PASSWORD no corre" sin_contrasena_messaging
 esperar pasa "contraseña ausente informa el requisito sin exponer las otras" rechazo_sin_contrasena_app_seguro
 esperar falla "con IDENTITY_APP_DB_PASSWORD vacía no corre" preparar ""
 rol_existe() { [ "$(su -A -t -d identity_db -c "SELECT count(*) FROM pg_roles WHERE rolname = '$1'")" = "1" ]; }
@@ -85,6 +91,13 @@ esperar pasa "identity_owner usa identity_db" puede identity_owner identity_db p
 esperar pasa "identity_app usa identity_db después de repetir el script" conecta identity_app identity_db pw-identity-app
 esperar pasa "social_owner usa social_db" puede social_owner social_db pw-social
 esperar pasa "el administrador sigue entrando a social_db" conecta udesax_admin social_db admin
+esperar pasa "messaging_owner usa messaging_db" puede messaging_owner messaging_db pw-messaging
+esperar pasa "el administrador sigue entrando a messaging_db" conecta udesax_admin messaging_db admin
+esperar falla "messaging_owner no se conecta a identity_db" conecta messaging_owner identity_db pw-messaging
+esperar falla "messaging_owner no se conecta a social_db" conecta messaging_owner social_db pw-messaging
+esperar falla "social_owner no se conecta a messaging_db" conecta social_owner messaging_db pw-social
+esperar falla "identity_app no se conecta a messaging_db" conecta identity_app messaging_db pw-identity-app
+esperar falla "otro rol no se conecta a messaging_db" conecta intruso messaging_db intruso
 esperar falla "identity_owner no se conecta a social_db" conecta identity_owner social_db pw-identity
 esperar falla "identity_app no se conecta a social_db" conecta identity_app social_db pw-identity-app
 esperar falla "social_owner no se conecta a identity_db" conecta social_owner identity_db pw-social
@@ -102,7 +115,7 @@ sin_contrasenas() {
 }
 es_superusuario() {
   [ "$(su -A -t -d postgres -c "SELECT bool_or(rolsuper OR rolreplication OR rolcreatedb OR rolcreaterole)
-        FROM pg_roles WHERE rolname IN ('identity_owner', 'identity_app', 'social_owner')")" = t ]
+        FROM pg_roles WHERE rolname IN ('identity_owner', 'identity_app', 'social_owner', 'messaging_owner')")" = t ]
 }
 configuracion_app() {
   [ "$(su -A -t -d identity_db -c "SELECT rolcanlogin AND rolconnlimit > 10
@@ -111,6 +124,7 @@ configuracion_app() {
         AND NOT has_database_privilege(oid, 'identity_db', 'CREATE')
         AND NOT has_database_privilege(oid, 'identity_db', 'TEMP')
         AND NOT has_database_privilege(oid, 'social_db', 'CONNECT')
+        AND NOT has_database_privilege(oid, 'messaging_db', 'CONNECT')
         FROM pg_roles WHERE rolname = 'identity_app'")" = t ]
 }
 # Una falla de conexión o de sintaxis no cuenta como un rechazo por privilegios.
@@ -146,6 +160,7 @@ esperar pasa "identity_app usa la contraseña nueva" conecta identity_app identi
 esperar falla "identity_app rechaza la contraseña anterior" conecta identity_app identity_db pw-identity-app
 esperar pasa "identity_owner sigue usando su contraseña" conecta identity_owner identity_db pw-identity
 esperar pasa "social_owner sigue usando su contraseña" conecta social_owner social_db pw-social
+esperar pasa "messaging_owner sigue usando su contraseña" conecta messaging_owner messaging_db pw-messaging
 
 desnormalizar_app() {
   su -c "ALTER ROLE identity_app CREATEDB CREATEROLE NOLOGIN"

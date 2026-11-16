@@ -20,6 +20,21 @@ const UUID = '[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}';
 
 export const PUBLIC_ROUTES: readonly PublicRoute[] = [
   {
+    methods: ['POST'], telemetryPath: '/api/identity/users/me/feedback',
+    publicPattern: /^\/identity\/users\/me\/feedback\/?$/,
+    service: 'identity', rewrite: stripIdentity, description: 'Submit feedback (#16)',
+  },
+  {
+    methods: ['GET'], telemetryPath: '/api/social/mutes',
+    publicPattern: /^\/social\/mutes\/?$/,
+    service: 'social', rewrite: stripSocial, description: 'Private mute list (#44)',
+  },
+  {
+    methods: ['POST', 'DELETE'], telemetryPath: '/api/social/mutes/:id',
+    publicPattern: new RegExp(`^/social/mutes/${UUID}/?$`, 'i'),
+    service: 'social', rewrite: stripSocial, description: 'Mute and unmute (#44)',
+  },
+  {
     methods: ['POST'],
     telemetryPath: '/api/identity/auth/admin/login',
     publicPattern: /^\/identity\/auth\/admin\/login\/?$/,
@@ -195,6 +210,14 @@ export const PUBLIC_ROUTES: readonly PublicRoute[] = [
   },
   {
     methods: ['GET'],
+    telemetryPath: '/api/posts/for-you',
+    publicPattern: /^\/posts\/for-you\/?$/,
+    service: 'post',
+    rewrite: keep,
+    description: 'For You feed',
+  },
+  {
+    methods: ['GET'],
     telemetryPath: '/api/posts/search',
     publicPattern: /^\/posts\/search\/?$/,
     service: 'post',
@@ -212,7 +235,7 @@ export const PUBLIC_ROUTES: readonly PublicRoute[] = [
   {
     methods: ['GET', 'DELETE'],
     telemetryPath: '/api/posts/:id',
-    publicPattern: /^\/posts\/(?!trending(?:\/|$)|feed(?:\/|$)|search(?:\/|$)|media(?:\/|$)|bookmarks(?:\/|$))[^/]+\/?$/,
+    publicPattern: /^\/posts\/(?!trending(?:\/|$)|feed(?:\/|$)|for-you(?:\/|$)|search(?:\/|$)|media(?:\/|$)|bookmarks(?:\/|$))[^/]+\/?$/,
     service: 'post',
     rewrite: keep,
     description: 'Read or delete post',

@@ -143,8 +143,8 @@ RDS - preparar bases → Run workflow) corre
 [`preparar-bases.sql`](../../scripts/migracion-rds/preparar-bases.sql) desde un Job
 con `sslmode=verify-full`. Sus efectos:
 
-- crea `social_db`;
-- crea `identity_owner` y `social_owner`, cada uno dueño solo de su base, sin
+- crea `social_db` y `messaging_db` (esta última, para los mensajes directos de #135);
+- crea `identity_owner`, `social_owner` y `messaging_owner`, cada uno dueño solo de su base, sin
   superusuario, sin crear bases ni roles, y con límite de 30 conexiones;
 - crea `identity_app` con `LOGIN`, sin crear bases ni roles y con límite de 30 conexiones
   (el pool usa 10); solo le da `CONNECT` a `identity_db`, sin permisos de tablas;
@@ -153,8 +153,8 @@ con `sslmode=verify-full`. Sus efectos:
 - imprime como evidencia los dueños, quién se conecta a cada base (incluido `identity_app`),
   los atributos de los tres roles, `password_encryption` y la versión de TLS.
 
-Necesita los secrets `RDS_ADMIN_PASSWORD`, `IDENTITY_DB_PASSWORD`, `IDENTITY_APP_DB_PASSWORD` y
-`SOCIAL_DB_PASSWORD` en `udesa-x`. El workflow los valida y los pasa al Job mediante un Secret
+Necesita los secrets `RDS_ADMIN_PASSWORD`, `IDENTITY_DB_PASSWORD`, `IDENTITY_APP_DB_PASSWORD`,
+`SOCIAL_DB_PASSWORD` y `MESSAGING_DB_PASSWORD` en `udesa-x`. El workflow los valida y los pasa al Job mediante un Secret
 temporal. Es idempotente, y también sirve para rotar las contraseñas.
 `scripts/migracion-rds/test/probar-preparar.sh` lo prueba en Docker con
 un administrador sin superusuario, como en RDS: aislamiento entre bases, contraseña
@@ -163,7 +163,7 @@ que `identity_app` no cree bases, roles ni tablas y no tenga permisos de tablas 
 
 Identity migra con `identity_owner` y la aplicación usa `identity_app` (#253); los permisos de
 objetos los aplica el callback de Flyway después de cada migración. Social sigue usando
-`social_owner` para ambos papeles. Nunca se usa el administrador de RDS en los pods de los servicios.
+`social_owner` para ambos papeles, y Messaging, `messaging_owner`. Nunca se usa el administrador de RDS en los pods de los servicios.
 
 ### 5.2 Conexión de los servicios
 
@@ -175,6 +175,7 @@ objetos los aplica el callback de Flyway después de cada migración. Social sig
 | identity-service | `DB_MIGRATION_USERNAME` | `identity_owner` |
 | identity-service | `DB_MIGRATION_PASSWORD` | la misma que `IDENTITY_DB_PASSWORD` |
 | social-service | `DATABASE_URL` | `postgresql://social_owner:<SOCIAL_DB_PASSWORD>@tds-group-2-db.cze2woweg3po.us-east-2.rds.amazonaws.com:5432/social_db?sslmode=require` |
+| messaging-service | `DATABASE_URL` | `postgresql://messaging_owner:<MESSAGING_DB_PASSWORD>@tds-group-2-db.cze2woweg3po.us-east-2.rds.amazonaws.com:5432/messaging_db?sslmode=verify-full&sslrootcert=/app/certs/rds-us-east-2-bundle.pem` |
 
 El Secret de Kubernetes de Identity separa `db-username`/`db-password` (aplicación) de
 `db-migration-username`/`db-migration-password` (solo el initContainer `migrate`).

@@ -16,6 +16,7 @@ describe('gateway config', () => {
       rateLimitMax: 300,
       mediaRateLimitMax: 1000,
       upstreamTimeoutMs: 30_000,
+      requestTimeoutMs: 900_000,
     });
   });
 
@@ -34,6 +35,7 @@ describe('gateway config', () => {
         RATE_LIMIT_MAX: '25',
         MEDIA_RATE_LIMIT_MAX: '400',
         UPSTREAM_TIMEOUT_MS: '2500',
+        HTTP_REQUEST_TIMEOUT_MS: '1200000',
       }),
     ).toMatchObject({
       port: 9000,
@@ -47,11 +49,17 @@ describe('gateway config', () => {
       rateLimitMax: 25,
       mediaRateLimitMax: 400,
       upstreamTimeoutMs: 2_500,
+      requestTimeoutMs: 1_200_000,
     });
   });
 
   it.each(['0', '-1', '1.2', 'invalid'])('rejects invalid positive integers: %s', (value) => {
     expect(() => loadConfig({ PORT: value })).toThrow('Expected a positive integer');
+  });
+
+  it.each(['0', '-1', '1.5', 'quince'])('names HTTP_REQUEST_TIMEOUT_MS when it is invalid: %s', (value) => {
+    expect(() => loadConfig({ JWT_SECRET: 'a'.repeat(32), INTERNAL_API_KEY: 'test-key', HTTP_REQUEST_TIMEOUT_MS: value }))
+      .toThrow(`HTTP_REQUEST_TIMEOUT_MS: Expected a positive integer, received: ${value}`);
   });
 
   it.each(['-1', '1.2', '', 'true', '9007199254740992'])('rejects invalid proxy hops: %s', (value) => {
