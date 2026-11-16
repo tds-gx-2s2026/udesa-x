@@ -8,6 +8,14 @@ describe('public route allowlist', () => {
     expect(matchPublicRoute('POST', '/posts/trending')).toBeNull();
   });
 
+  it('exposes the For You feed only for GET and reserves it from post deletion', () => {
+    const route = matchPublicRoute('GET', '/posts/for-you');
+    expect(route).toMatchObject({ service: 'post', upstreamPath: '/posts/for-you' });
+    expect(matchPublicRoute('GET', '/posts/for-you/')).toMatchObject({ upstreamPath: '/posts/for-you' });
+    expect(matchPublicRoute('DELETE', '/posts/for-you')).toBeNull();
+    expect(matchPublicRoute('POST', '/posts/for-you')).toBeNull();
+  });
+
   it.each([
     ['POST', '/identity/auth/login', 'identity', '/auth/login'],
     ['POST', '/identity/auth/admin/login', 'identity', '/auth/admin/login'],

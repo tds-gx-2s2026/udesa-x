@@ -195,6 +195,14 @@ export const PUBLIC_ROUTES: readonly PublicRoute[] = [
   },
   {
     methods: ['GET'],
+    telemetryPath: '/api/posts/for-you',
+    publicPattern: /^\/posts\/for-you\/?$/,
+    service: 'post',
+    rewrite: keep,
+    description: 'For You feed',
+  },
+  {
+    methods: ['GET'],
     telemetryPath: '/api/posts/search',
     publicPattern: /^\/posts\/search\/?$/,
     service: 'post',
@@ -212,7 +220,7 @@ export const PUBLIC_ROUTES: readonly PublicRoute[] = [
   {
     methods: ['GET', 'DELETE'],
     telemetryPath: '/api/posts/:id',
-    publicPattern: /^\/posts\/(?!trending(?:\/|$)|feed(?:\/|$)|search(?:\/|$)|media(?:\/|$)|bookmarks(?:\/|$))[^/]+\/?$/,
+    publicPattern: /^\/posts\/(?!trending(?:\/|$)|feed(?:\/|$)|for-you(?:\/|$)|search(?:\/|$)|media(?:\/|$)|bookmarks(?:\/|$))[^/]+\/?$/,
     service: 'post',
     rewrite: keep,
     description: 'Read or delete post',
