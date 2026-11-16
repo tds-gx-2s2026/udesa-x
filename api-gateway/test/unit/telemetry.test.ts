@@ -48,6 +48,7 @@ describe('telemetry config and route templates', () => {
   });
   it('never labels metrics with dynamic identifiers', () => {
     expect(routeTemplate('GET', '/api/posts/trending')).toBe('/api/posts/trending');
+    expect(routeTemplate('GET', '/api/posts/for-you')).toBe('/api/posts/for-you');
     expect(routeTemplate('GET', '/api/posts/private-post-id')).toBe('/api/posts/:id');
     expect(routeTemplate('OPTIONS', '/api/posts/feed')).toBe('/api/posts/feed');
     expect(routeTemplate('GET', '/api/health')).toBe('/api/health');
