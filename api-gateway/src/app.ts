@@ -190,8 +190,17 @@ function proxy(target: string, timeout: number, telemetry?: Telemetry): RequestH
     on: {
       proxyReq: (proxyRequest, request) => telemetry?.proxyStart(request, (name, value) => proxyRequest.setHeader(name, value)),
       proxyRes: (proxyResponse, request) => telemetry?.proxyEnd(request, proxyResponse.statusCode ?? 502),
+      // A handshake goes through `proxyReqWs` instead of `proxyReq`, and http-proxy answers the
+      // client itself without emitting `proxyRes`: the upstream's answer is read here.
+      proxyReqWs: (proxyRequest, request) => {
+        telemetry?.proxyStart(request, (name, value) => proxyRequest.setHeader(name, value));
+        proxyRequest.once('upgrade', () => telemetry?.handshakeEnd(request, 101));
+        proxyRequest.once('response', (proxyResponse) => telemetry?.handshakeEnd(request, proxyResponse.statusCode ?? 502));
+      },
       error: (_error, request, response) => {
-        telemetry?.proxyEnd(request, 502);
+        // For a handshake `response` is the client socket. After the tunnel opens this is a no-op.
+        if (!('headersSent' in response)) telemetry?.handshakeEnd(request, 502);
+        else telemetry?.proxyEnd(request, 502);
         if (response.writableEnded) return;
         if (!('headersSent' in response) || response.headersSent) {
           response.destroy();

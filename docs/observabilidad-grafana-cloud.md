@@ -33,6 +33,8 @@ En `api-gateway`: `npm ci`, `npm run lint`, `npm run build`, `npm run test:unit`
 
 Las pruebas nuevas verifican correlación real Gateway → Identity/proxy, ID externo reemplazado, autorización vigente, ausencia de datos sensibles, rutas plantilla, señales en memoria y exportación OTLP/protobuf de las tres señales a un receptor HTTP local aislado. El receptor HTTP se inyecta solo en el test: la configuración productiva exige HTTPS. También se prueba un destino que responde 503, sin modificar las respuestas de negocio.
 
+El handshake del WebSocket de mensajes (`/api/ws/messages`, #135) se registra cuando responde el servicio y no cuando se cierra el túnel, que puede durar horas. Log, métrica y span llevan el status real: `101` si se abre el túnel, el del servicio si lo rechaza, `502` si está caído y `499` solo si el cliente se va antes de la respuesta. El `traceparent` y el `x-request-id` del Gateway llegan al servicio igual que en un request HTTP. Lo cubre `test/integration/websocket-telemetry.test.ts`.
+
 ## Verificación pendiente con Cloud/EKS
 
 - Registrar stack/plan/retención y verificar que las credenciales tengan solo los permisos requeridos.
