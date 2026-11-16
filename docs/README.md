@@ -36,6 +36,9 @@ Para agregar uno, copiá la estructura del [0002](adr/0002-una-base-por-servicio
 Cada spec dice qué se decidió en una issue, qué queda afuera y cómo se valida. Vive en el repo del servicio que la implementa. Si atraviesa varios servicios, vive acá.
 
 udesa-x (transversales)
+- [#27 Hashtags](specs/27-hashtags.md): regla de detección, guardado normalizado, búsqueda por hashtag y links en la app
+- [#32 Citar post (Quote Tweet)](specs/32-citar-post.md): tipo `QUOTE`, post original embebido, contador de citas y tombstone del original *(borrador)*
+- [#45/#148 Evidencia Android local con FCM real](evidence/45-android-2026-11-02/README.md): foreground, background, arranque en frío, rotación, token inválido y logout.
 - [#44 Silenciar usuario](specs/44-silenciar-usuario.md): relación privada, feed y supresión de push
 - [#16 Feedback](specs/16-feedback.md): persistencia, límite por usuario y entrega SMTP reintentable
 - [#34 Post con Video](specs/34-post-con-video.md): subida, validación de MP4, lectura con `Range` y reproducción en la app
