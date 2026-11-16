@@ -3,13 +3,14 @@ import { createApp } from './app.js';
 import { loadConfig } from './config.js';
 
 import { createTelemetry } from './observability/telemetry.js';
+import { startServer } from './server.js';
 
 const logger = createAppLogger();
 const telemetry = createTelemetry();
 const config = loadConfig();
 const app = createApp(config, { telemetry });
 
-const server = app.listen(config.port, () => {
+const server = startServer(app, config, () => {
   logger.info({ port: config.port }, 'api-gateway listening');
 });
 
