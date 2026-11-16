@@ -29,9 +29,9 @@ Todas las rutas requieren `Authorization: Bearer`. El usuario sale siempre del t
 - **Paginación (CA.4):** sin cursor devuelve los últimos 50, el máximo por página. `before=<seq>` trae los anteriores; `after=<seq>`, los posteriores, para recuperar al reconectar.
 - **Reintentos:** `clientMessageId` lo genera la app. Reintentar con el mismo id devuelve el mensaje original y no publica ni genera otro push.
 
-## Contratos internos que faltan
+## Contratos internos
 
-`messaging-service` ya usa estas rutas, pero **todavía no existen** en sus servicios dueños. Hasta entonces, el envío en el entorno real responde `503`, porque no se puede verificar el grafo social, y el outbox acumula los pushes mientras `NOTIFICATION_SERVICE_URL` esté vacío.
+`messaging-service` usa estas rutas de sus servicios dueños. Están implementadas en PRs de la #135 de cada repo; qué falta desplegar está en [Estado de las dependencias](#estado-de-las-dependencias).
 
 ### social-service
 
@@ -51,7 +51,7 @@ Todas las rutas requieren `Authorization: Bearer`. El usuario sale siempre del t
 { "allowDmsFromAnyone": false }
 ```
 
-`404` si la cuenta no existe o está eliminada. messaging lo trata como "no permite".
+`404` si la cuenta no existe o está eliminada. messaging lo trata como "no permite". Hasta que se implemente #81, la ruta responde siempre `false`: sólo se puede escribir con follow mutuo.
 
 Identity también tiene que agregar a messaging a los servicios que avisa en una baja: `POST /internal/users/:id/deleted`, con API key. La ruta ya existe y es idempotente ([ADR 0005](../adr/0005-baja-de-cuenta-con-reconciliacion.md)).
 
@@ -73,18 +73,29 @@ Identity también tiene que agregar a messaging a los servicios que avisa en una
 
 Tiene que deduplicar por `eventId`, porque el outbox reintenta. El texto del push sería "`actorUsername` te envió un mensaje"; el contenido del mensaje nunca se manda a FCM.
 
+## Estado de las dependencias
+
+Al 16/11/2026, `messaging-service` está desplegado en EKS con `messaging_db` en RDS (creada por "RDS - preparar bases", #254) y la migración inicial aplicada. Para usarlo desde la app falta mergear y desplegar:
+
+| Pieza | Dónde | Mientras no se despliega |
+|---|---|---|
+| Rutas REST y WebSocket, y su telemetría | Gateway, este PR (#274) | La app recibe `404` |
+| `GET /internal/users/:a/relationship/:b` | social-service, `feat/135-relacion-dm` | Abrir una conversación o enviar responde `503` |
+| `dm-preferences` y aviso de baja a messaging | identity-service, `feat/135-dm-identity` | Abrir o enviar responde `503`, y una baja no borra los mensajes |
+| `POST /internal/push-events` | notification-service, `feat/135-push-mensajes` | Los pushes quedan en el outbox y se reintentan cada 10 minutos |
+| Pantallas de mensajes y conexión al WebSocket | udesa-x-mobile, `feat/135-mensajes-directos` | No hay forma de usarlo desde la app |
+
 ## Fuera de alcance
 
-- La app mobile (issue hermana de #135), salvo la guía del protocolo.
-- Las rutas internas de arriba, CI y deploy de `messaging-service`.
 - Imágenes, "visto", "escribiendo…", grupos y borrado de mensajes por parte del usuario.
+- "Permitir DMs de cualquiera" como preferencia editable: es #81.
 
 ## Cómo se valida
 
 | Criterio | Evidencia | Falta |
 |---|---|---|
-| CA.1 | `tests/unit/test_permissions.py` y `tests/integration/test_conversations_api.py`, con social e identity falsos | Las rutas internas reales y #81 |
-| CA.2 | Tests de integración contra PostgreSQL | Probarlo contra RDS |
-| CA.3 | `tests/integration/test_websocket.py` y `test_outbox.py`, con notification falso | La ruta real de push |
-| CA.4 | `test_ca4_loads_latest_50_and_paginates_older` | La pantalla en mobile |
-| Gateway | `api-gateway/test/integration/websocket.test.ts` | Probarlo detrás del ALB |
+| CA.1 | `tests/unit/test_permissions.py` y `tests/integration/test_conversations_api.py`, con social e identity falsos. Prueba local de punta a punta con identity, social y notification reales (31 de 31 comprobaciones) | Probarlo en EKS. "Cualquiera" depende de #81 |
+| CA.2 | Tests de integración contra PostgreSQL, y la migración inicial aplicada en RDS | Enviar un mensaje en EKS |
+| CA.3 | `tests/integration/test_websocket.py` y `test_outbox.py`. Prueba local con la app en un emulador de Android: recepción en tiempo real, reconexión tras una caída de messaging y push entregado después de una caída de notification | El push en un build de Android contra EKS |
+| CA.4 | `test_ca4_loads_latest_50_and_paginates_older` y la pantalla de conversación de la app | — |
+| Gateway | `api-gateway/test/integration/websocket.test.ts` y `websocket-telemetry.test.ts` | Probarlo detrás del ALB |
