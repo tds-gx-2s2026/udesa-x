@@ -68,7 +68,7 @@ El compose usa `host.docker.internal` para alcanzar esos procesos sin acoplar su
 | `RATE_LIMIT_WINDOW_MS` | `900000` | Ventana del límite global. |
 | `RATE_LIMIT_MAX` | `300` | Solicitudes máximas por IP y ventana. |
 | `MEDIA_RATE_LIMIT_MAX` | `1000` | Cuota separada, por IP y ventana, para `GET` de media (`/api/identity/media/**`, `/api/posts/media/*`). |
-| `UPSTREAM_TIMEOUT_MS` | `30000` | Timeout de inactividad de sockets del proxy; no es un plazo total ni garantiza que una escritura fallida no se haya persistido. |
+| `UPSTREAM_TIMEOUT_MS` | `30000` | Timeout de inactividad del socket hacia el servicio; si vence antes de que el servicio responda, el Gateway contesta 502. No es un plazo total ni garantiza que una escritura fallida no se haya persistido. |
 | `TRUST_PROXY_HOPS` | `0` | Cantidad de proxies confiables entre cliente y Gateway; 0 para acceso directo. |
 
 El Gateway se despliega en EKS (`tds-group-2`) con los manifiestos de [`api-gateway/k8s/`](k8s/); el Ingress que lo expone bajo `/api` vive en [`k8s/`](../k8s/).

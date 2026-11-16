@@ -1,6 +1,6 @@
 # Conectar el primer corte a Grafana Cloud (#287)
 
-Estado: Gateway implementado en rama de trabajo, exportación validada localmente; stack Cloud creado e ingesta OTLP validada desde Gateway local; despliegue y validación en EKS pendientes. Diseño: [ADR 0009](adr/0009-observabilidad-en-grafana-cloud.md).
+Estado (13/11/2026): Gateway, Identity, Post, Social y Notification exportan desde EKS con `OTEL_ENABLED=true`. Dashboard, log → trace y validación en EKS: [#290](#dashboard-290). Diseño: [ADR 0009](adr/0009-observabilidad-en-grafana-cloud.md).
 
 ## Lo que necesita aportar Fran
 
@@ -10,7 +10,7 @@ Estado: Gateway implementado en rama de trabajo, exportación validada localment
    - Secret `GRAFANA_OTLP_ENDPOINT`: endpoint HTTPS base de OTLP que muestra Grafana, normalmente terminado en `/otlp`; sin `/v1/traces`, `/v1/metrics` ni `/v1/logs`.
    - Secret `GRAFANA_OTLP_AUTHORIZATION`: valor completo de Authorization, `Basic ...`. Si la guía presenta `OTEL_EXPORTER_OTLP_HEADERS`, extraer el valor de Authorization, sin el prefijo `Authorization=` y sin codificación de espacios. No pegarlo en chats, issues o PRs.
 4. Cuando código/configuración estén revisados y los secrets cargados, establecer la variable Actions `OTEL_ENABLED=true`. Por defecto es `false`. Cambiar la variable no redespliega: hace falta una nueva ejecución autorizada del workflow de deploy.
-5. Dar al tutor acceso Viewer al stack/dashboard mediante su identidad acordada con el equipo. No compartir credenciales personales.
+5. Acceso del tutor: dashboard compartido con link público de solo lectura (#290). No se invita a nadie a la org: el plan Free admite 3 usuarios activos por mes y ya están ocupados. No compartir credenciales personales.
 
 No hace falta compartir contraseñas, tokens de Grafana ni credenciales de AWS conmigo en el chat. Puedo preparar y probar código, contrato y manifiestos sin ellos; la recepción en Cloud necesita esos pasos.
 
@@ -38,10 +38,19 @@ Las pruebas nuevas verifican correlación real Gateway → Identity/proxy, ID ex
 - Registrar stack/plan/retención y verificar que las credenciales tengan solo los permisos requeridos.
 - Revisar el PR y coordinar despliegue con el equipo; no aplicar Namespace/Ingress.
 - Confirmar en Explore las tres señales de `service.name=api-gateway` y el SHA desplegado.
-- Generar tráfico sintético sin cuentas ajenas: éxito, 401, 403, 404, rate limit, 5xx y timeout. Comprobar que no aparecen datos sensibles.
+- Tráfico sintético (éxito, 401, 403, 404, rate limit y 5xx) y revisión de datos sensibles: hecho en #290. El timeout se reprodujo en local y expuso un error del Gateway, corregido en [#297](https://github.com/tds-gx-2s2026/udesa-x/pull/297).
 - Verificar un trace muestreado con span SERVER y los CLIENT de Identity/proxy. Al instrumentar los backends (#288/#289), debe continuar el mismo trace.
-- Armar dashboard y configurar enlaces Loki → Tempo en #290, usando los nombres y datasources efectivos del stack. Revisar que los labels no tengan IDs ni URLs dinámicas.
-- Confirmar acceso Viewer del tutor, volumen y retención. Conservar evidencia sin secretos antes de cerrar #287/#268.
+- Dashboard y log → trace: hecho en #290. Los enlaces Loki → Tempo ya vienen configurados en el datasource de logs del stack (campo derivado `trace_id`).
+- Volumen y retención: el stack está en Trial y pasa a Free (14 días de retención). Conservar evidencia sin secretos antes de cerrar #287/#268.
+
+## Dashboard (#290)
+
+- Fuente: [`observabilidad/dashboard-servicios.json`](observabilidad/dashboard-servicios.json). Para actualizarlo: Grafana → Dashboards → New → Import → subir el archivo → Import (Overwrite). Si se edita en Grafana, exportar el JSON y reemplazar este archivo.
+- Link público de solo lectura y evidencia: [validación del 13/11/2026](evidence/290-eks-2026-11-13/README.md). Los dashboards compartidos externamente no admiten variables: los paneles muestran los cinco servicios a la vez.
+- Todas las consultas filtran `deployment_environment_name="production"`.
+- Cómo se cuenta: las métricas llegan cada 60 s, son acumulativas y no traen el cero inicial. Con este tráfico, `increase()`/`rate()` pierden el primer valor de cada serie y lo que cae entre ventanas, así que cada panel suma el incremento minuto a minuto de cada serie: `(x - x offset 1m >= 0) or x * 1`, dentro de `sum_over_time(...[$__interval:1m])` o `[$__range:1m]`. Una serie nueva o reiniciada aporta su valor actual; una que deja de exportar (deploy de otro SHA) sigue contando dentro del lookback. Validado contra los contadores reales en la evidencia.
+- Latencia: el mismo cálculo sobre los buckets del histograma, con `histogram_quantile`.
+- Tabla por ruta: las mismas consultas sobre `$__range`, agrupadas por servicio, método y ruta plantilla, unidas con la transformación *Merge*. Con pocos requests el p95 de una ruta es aproximado: se interpola dentro del bucket.
 
 ## Reparto del trabajo
 

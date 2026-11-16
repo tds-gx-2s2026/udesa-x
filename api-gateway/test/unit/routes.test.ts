@@ -2,6 +2,20 @@ import { describe, expect, it } from 'vitest';
 import { isMediaRead, matchPublicRoute, PUBLIC_ROUTES } from '../../src/routes.js';
 
 describe('public route allowlist', () => {
+  it('exposes trending only for GET and reserves it from post deletion', () => {
+    expect(matchPublicRoute('GET', '/posts/trending')).toMatchObject({ service: 'post', upstreamPath: '/posts/trending' });
+    expect(matchPublicRoute('DELETE', '/posts/trending')).toBeNull();
+    expect(matchPublicRoute('POST', '/posts/trending')).toBeNull();
+  });
+
+  it('exposes the For You feed only for GET and reserves it from post deletion', () => {
+    const route = matchPublicRoute('GET', '/posts/for-you');
+    expect(route).toMatchObject({ service: 'post', upstreamPath: '/posts/for-you' });
+    expect(matchPublicRoute('GET', '/posts/for-you/')).toMatchObject({ upstreamPath: '/posts/for-you' });
+    expect(matchPublicRoute('DELETE', '/posts/for-you')).toBeNull();
+    expect(matchPublicRoute('POST', '/posts/for-you')).toBeNull();
+  });
+
   it.each([
     ['POST', '/identity/auth/login', 'identity', '/auth/login'],
     ['POST', '/identity/auth/admin/login', 'identity', '/auth/admin/login'],
