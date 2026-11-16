@@ -1,6 +1,6 @@
 # #16 Feedback — propuesta de implementación
 
-Estado: base aprobada por Fran el 14/11/2026. Destinatarios reales aún sin definir; pruebas usan destinatarios ficticios y SMTP mock. No está desplegado.
+Estado: base aprobada por Fran el 14/11/2026. Destinatario autorizado por Fran el 16/11/2026 y configurado en GitHub Secrets de Identity; pruebas usan destinatarios ficticios y SMTP mock. Pendiente despliegue y verificación de recepción.
 
 ## Alcance definido
 
@@ -10,7 +10,7 @@ Formulario en Ajustes, texto obligatorio de hasta 500 caracteres, metadata míni
 
 Identity guarda el reporte; POST /users/me/feedback autenticado y expuesto únicamente mediante Gateway. Body: content, platform (ios/android), appVersion. El usuario se deriva de Authentication, no de un ID confiado al cliente. Normalizar espacios; validar en ambos extremos.
 
-Máximo dos reportes aceptados en una ventana móvil de una hora, con serialización por usuario en PostgreSQL para evitar superar el límite con solicitudes concurrentes. Persistencia y estado de correo en una transacción; envío posterior con reintentos y backoff. El fallo SMTP no pierde el reporte ni induce al usuario a duplicarlo. Destinatario configurable, todavía no aportado; no inventarlo ni enviar correo real durante pruebas.
+Máximo dos reportes aceptados en una ventana móvil de una hora, con serialización por usuario en PostgreSQL para evitar superar el límite con solicitudes concurrentes. Persistencia y estado de correo en una transacción; envío posterior con reintentos y backoff. El fallo SMTP no pierde el reporte ni induce al usuario a duplicarlo. Destinatario configurable mediante FEEDBACK_SUPPORT_RECIPIENTS; autorizado por Fran y configurado el 16/11/2026. Las pruebas automatizadas usan SMTP fake; la recepción real sigue pendiente.
 
 La metadata nunca incluye token, identificador de dispositivo, email adicional ni datos de hardware. El texto del usuario y el correo no se incluyen en telemetría. El historial podrá ser consumido por #61 mediante su propia API y autorización cuando se acuerde ese alcance.
 
