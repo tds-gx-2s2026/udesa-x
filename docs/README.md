@@ -38,6 +38,7 @@ Cada spec dice qué se decidió en una issue, qué queda afuera y cómo se valid
 udesa-x (transversales)
 - [#44 Silenciar usuario](specs/44-silenciar-usuario.md): relación privada, feed y supresión de push
 - [#16 Feedback](specs/16-feedback.md): persistencia, límite por usuario y entrega SMTP reintentable
+- [#34 Post con Video](specs/34-post-con-video.md): subida, validación de MP4, lectura con `Range` y reproducción en la app
 - [#30 Trending Topics](specs/30-trending-topics.md): contrato, privacidad y evidencia de implementación local
 - [#268 Observabilidad](specs/268-observabilidad.md): Grafana Cloud acordado, entrega incremental y decisiones restantes
 - [#290 Dashboard y validación en EKS](specs/290-dashboard-y-validacion-eks.md): dashboard público, log → trace y casos de error

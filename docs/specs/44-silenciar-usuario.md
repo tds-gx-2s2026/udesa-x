@@ -30,3 +30,5 @@ Social migra primero (tabla mutes); Post consume mutedAuthorIds de /internal/fee
 La política de push es GET /internal/users/:recipientId/muted/:actorId, solo API key. Notification recibe SOCIAL_SERVICE_URL y SOCIAL_SERVICE_TIMEOUT_MS en su ConfigMap/Deployment; sin configuración o respuesta fiable se omite el push, sin borrar el registro in-app. Desplegar Notification después de Social; nunca añadir esta ruta interna al Gateway.
 
 Gateway expone /api/social/mutes (GET) y /api/social/mutes/:id (POST/DELETE) autenticadas. Mobile agrega la acción de silenciar en perfiles y la lista en Ajustes; unmute se realiza desde esa lista. Los cambios confirmados invalidan el feed montado. No se modifican follows ni bloqueos.
+
+POST /mutes/:userId responde 201 con `{ "muted": true }` incluso si ya existía. DELETE responde 200 con `{ "muted": false }` incluso sin relación previa: es idempotente, a diferencia del 404 por ausencia de DELETE /blocks/:userId.
