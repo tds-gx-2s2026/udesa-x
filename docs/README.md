@@ -24,6 +24,8 @@ Un ADR registra una decisión que afecta a más de un servicio o que cuesta reve
 | [0005](adr/0005-baja-de-cuenta-con-reconciliacion.md) | La baja de cuenta se propaga con reintentos, no con una transacción entre servicios |
 | [0006](adr/0006-media-en-s3-con-irsa.md) | Las imágenes se guardan en S3, y los pods reciben credenciales temporales de AWS (IRSA) |
 | [0007](adr/0007-notificaciones-en-servicio-propio-con-outbox.md) | Las notificaciones viven en un servicio propio y reciben los eventos por HTTP con outbox |
+| [0010](adr/0010-feedback-en-identity-y-entrega-reintentable.md) | Feedback en Identity y correo con reintentos |
+
 
 Para agregar uno, copiá la estructura del [0002](adr/0002-una-base-por-servicio.md) (Contexto, Decisión, Alternativas descartadas, Consecuencias) y usá el número siguiente.
 
@@ -34,6 +36,8 @@ Para agregar uno, copiá la estructura del [0002](adr/0002-una-base-por-servicio
 Cada spec dice qué se decidió en una issue, qué queda afuera y cómo se valida. Vive en el repo del servicio que la implementa. Si atraviesa varios servicios, vive acá.
 
 udesa-x (transversales)
+- [#44 Silenciar usuario](specs/44-silenciar-usuario.md): relación privada, feed y supresión de push
+- [#16 Feedback](specs/16-feedback.md): persistencia, límite por usuario y entrega SMTP reintentable
 - [#34 Post con Video](specs/34-post-con-video.md): subida, validación de MP4, lectura con `Range` y reproducción en la app
 - [#30 Trending Topics](specs/30-trending-topics.md): contrato, privacidad y evidencia de implementación local
 - [#268 Observabilidad](specs/268-observabilidad.md): Grafana Cloud acordado, entrega incremental y decisiones restantes
