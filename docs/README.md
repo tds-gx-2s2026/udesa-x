@@ -54,6 +54,7 @@ udesa-x (transversales)
 - [#254 Migración de PostgreSQL de Neon a RDS](specs/254-migracion-rds.md): destino, ensayo con controles de integridad, corte y rollback (borrador)
 - [#255 Propuestas de funcionalidades con IA](propuestas-ia.md): las tres alternativas para elegir con el tutor *(borradores)*
 - [#47 Centro de notificaciones in-app](specs/47-centro-de-notificaciones.md): recepción de eventos, API del centro, rutas del Gateway y pantalla de la app
+- [#48 Notificación de mención](specs/48-notificacion-de-mencion.md): evento `post.mentioned`, preview, una vez por autor e hilo, y lo que tiene que mandar el emisor (#108)
 - [#27 Hashtags](specs/27-hashtags.md): regla de detección, guardado normalizado, búsqueda por hashtag y links en la app
 - [#32 Citar post (Quote Tweet)](specs/32-citar-post.md): tipo `QUOTE`, post original embebido, contador de citas y tombstone del original *(borrador)*
 - [#135 Mensajes directos](specs/135-mensajes-directos.md): reglas de envío, API, WebSocket, contratos internos y estado del despliegue *(borrador)*
