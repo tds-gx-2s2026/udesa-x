@@ -37,6 +37,9 @@ Las rutas aceptan una barra final opcional, pero el Gateway la saca antes de ree
 | POST | `/api/identity/admin/users/:id/reactivate` | `/admin/users/:id/reactivate` |
 | GET | `/api/identity/admin/users/export` | `/admin/users/export` |
 | GET | `/api/identity/admin/audit-logs` | `/admin/audit-logs` |
+| GET | `/api/identity/admin/feedback` | `/admin/feedback` |
+| POST | `/api/identity/admin/feedback/:id/read` | `/admin/feedback/:id/read` |
+| POST | `/api/identity/admin/feedback/:id/resolve` | `/admin/feedback/:id/resolve` |
 | GET, POST | `/api/identity/admin/admins` | `/admin/admins` |
 | POST | `/api/identity/admin/admins/:uuid/temporary-password` | `/admin/admins/:uuid/temporary-password` |
 
@@ -46,7 +49,7 @@ El buscador (`GET /api/identity/admin/users`) y el detalle (`GET /api/identity/a
 
 `/api/identity/admin/users/export` es exclusiva de `SUPERADMIN`, según el rol actual que devuelve `session-state` (#169). Un `USER` o `MODERATOR` recibe `403` sin que el request llegue a Identity, que igual vuelve a exigir el rol.
 
-Las rutas `/api/identity/admin/admins/**` (#50) solo admiten el rol `SUPERADMIN`, leído del estado de sesión actual; con otro rol el Gateway responde `403` antes de llegar a Identity, que igual vuelve a validar al actor. `first-password` es anónima, como el login administrativo: es el cambio obligatorio de la contraseña temporal y todavía no hay sesión. `GET /api/identity/admin/audit-logs` (#55) es una consulta de solo lectura exclusiva de `SUPERADMIN`, según el rol actual que devuelve `session-state`. Fuera de las rutas enumeradas, el resto de `/api/identity/admin/**` sigue sin publicarse.
+Las rutas `/api/identity/admin/admins/**` (#50) solo admiten el rol `SUPERADMIN`, leído del estado de sesión actual; con otro rol el Gateway responde `403` antes de llegar a Identity, que igual vuelve a validar al actor. `first-password` es anónima, como el login administrativo: es el cambio obligatorio de la contraseña temporal y todavía no hay sesión. `GET /api/identity/admin/audit-logs` (#55) es una consulta de solo lectura exclusiva de `SUPERADMIN`, según el rol actual que devuelve `session-state`. La bandeja de feedback (`/api/identity/admin/feedback`, `.../:id/read` y `.../:id/resolve`, #61) admite `MODERATOR` y `SUPERADMIN`; `:id` debe ser un UUID y el query (`status`, `page`) se reenvía sin cambios. Fuera de las rutas enumeradas, el resto de `/api/identity/admin/**` sigue sin publicarse.
 
 `GET /api/identity/auth/verify-email` y `GET /api/identity/auth/reset-password` son anónimas: son los links del mail, que abren una página HTML servida por Identity. El formulario de nueva contraseña hace `POST` form-urlencoded a `/api/identity/auth/reset-password`; el Gateway no parsea bodies y reenvía el body y el `Content-Type` sin tocarlos.
 

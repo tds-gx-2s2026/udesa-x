@@ -155,6 +155,26 @@ export const PUBLIC_ROUTES: readonly PublicRoute[] = [
     description: 'Admin audit logs',
   },
   {
+    // #61: bandeja de feedback del backoffice. Identity vuelve a chequear el rol y que el admin este activo.
+    roles: ['MODERATOR', 'SUPERADMIN'],
+    methods: ['GET'],
+    telemetryPath: '/api/identity/admin/feedback',
+    publicPattern: /^\/identity\/admin\/feedback\/?$/,
+    service: 'identity',
+    rewrite: stripIdentity,
+    description: 'Admin feedback inbox (#61)',
+  },
+  {
+    // #61: marcar un reporte como leido o resuelto.
+    roles: ['MODERATOR', 'SUPERADMIN'],
+    methods: ['POST'],
+    telemetryPath: '/api/identity/admin/feedback/:id/:action',
+    publicPattern: new RegExp(`^/identity/admin/feedback/${UUID}/(read|resolve)/?$`, 'i'),
+    service: 'identity',
+    rewrite: stripIdentity,
+    description: 'Admin mark feedback as read or resolved (#61)',
+  },
+  {
     methods: ['GET', 'PATCH', 'DELETE'],
     telemetryPath: '/api/identity/users/me',
     publicPattern: /^\/identity\/users\/me\/?$/,

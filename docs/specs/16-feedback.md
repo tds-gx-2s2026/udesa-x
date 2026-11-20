@@ -12,7 +12,7 @@ Identity guarda el reporte; POST /users/me/feedback autenticado y expuesto únic
 
 Máximo dos reportes aceptados en una ventana móvil de una hora, con serialización por usuario en PostgreSQL para evitar superar el límite con solicitudes concurrentes. Persistencia y estado de correo en una transacción; envío posterior con reintentos y backoff. El fallo SMTP no pierde el reporte ni induce al usuario a duplicarlo. Destinatario configurable mediante FEEDBACK_SUPPORT_RECIPIENTS; autorizado por Fran y configurado el 16/11/2026. Las pruebas automatizadas usan SMTP fake; la recepción real sigue pendiente.
 
-La metadata nunca incluye token, identificador de dispositivo, email adicional ni datos de hardware. El texto del usuario y el correo no se incluyen en telemetría. El historial podrá ser consumido por #61 mediante su propia API y autorización cuando se acuerde ese alcance.
+La metadata nunca incluye token, identificador de dispositivo, email adicional ni datos de hardware. El texto del usuario y el correo no se incluyen en telemetría. El historial lo consume #61 mediante su propia API y autorización ([spec](61-bandeja-de-feedback.md)).
 
 ## Evidencia necesaria
 
