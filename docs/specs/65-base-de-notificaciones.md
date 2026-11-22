@@ -52,6 +52,7 @@ Social y post los escriben en su `outbox`. Notificaciones los recibe en `POST /i
 | `post.liked` | post | Like a un post de otro | `POST` | H2 |
 | `post.replied` | post | Respuesta a un post de otro | `POST` (la respuesta) | H2 |
 | `post.reposted` | post | Repost de un post de otro | `POST` (el original) | H2 |
+| `post.mentioned` | post (#108) | Mención con `@handle` en un post, respuesta o cita. Lleva `threadId` y `preview`: ver [spec 48](48-notificacion-de-mencion.md) | `POST` (el que menciona) | E.4 H4 |
 
 Reglas para los productores:
 
