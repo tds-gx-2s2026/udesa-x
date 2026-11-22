@@ -41,6 +41,7 @@ udesa-x (transversales)
 - [#45/#148 Evidencia Android local con FCM real](evidence/45-android-2026-11-02/README.md): foreground, background, arranque en frío, rotación, token inválido y logout.
 - [#44 Silenciar usuario](specs/44-silenciar-usuario.md): relación privada, feed y supresión de push
 - [#16 Feedback](specs/16-feedback.md): persistencia, límite por usuario y entrega SMTP reintentable
+- [#61 Bandeja de feedback](specs/61-bandeja-de-feedback.md): estados Leído/Resuelto, rutas admin y conservación del reporte
 - [#34 Post con Video](specs/34-post-con-video.md): subida, validación de MP4, lectura con `Range` y reproducción en la app
 - [#30 Trending Topics](specs/30-trending-topics.md): contrato, privacidad y evidencia de implementación local
 - [#268 Observabilidad](specs/268-observabilidad.md): Grafana Cloud acordado, entrega incremental y decisiones restantes

@@ -57,6 +57,9 @@ describe('public route allowlist', () => {
     ['GET', '/identity/admin/users/export', 'identity', '/admin/users/export'],
     ['GET', '/identity/admin/audit-logs', 'identity', '/admin/audit-logs'],
     ['GET', '/identity/admin/audit-logs/', 'identity', '/admin/audit-logs'],
+    ['GET', '/identity/admin/feedback', 'identity', '/admin/feedback'],
+    ['POST', '/identity/admin/feedback/550e8400-e29b-41d4-a716-446655440000/read', 'identity', '/admin/feedback/550e8400-e29b-41d4-a716-446655440000/read'],
+    ['POST', '/identity/admin/feedback/550E8400-E29B-41D4-A716-446655440000/resolve', 'identity', '/admin/feedback/550E8400-E29B-41D4-A716-446655440000/resolve'],
     ['POST', '/social/reports/550e8400-e29b-41d4-a716-446655440000', 'social', '/reports/550e8400-e29b-41d4-a716-446655440000'],
     ['GET', '/social/admin/reports', 'social', '/admin/reports'],
     ['GET', '/social/admin/reports/cases', 'social', '/admin/reports/cases'],
@@ -145,6 +148,11 @@ describe('public route allowlist', () => {
     ['PATCH', '/identity/admin/audit-logs'],
     ['DELETE', '/identity/admin/audit-logs'],
     ['HEAD', '/identity/admin/audit-logs'],
+    ['POST', '/identity/admin/feedback'],
+    ['GET', '/identity/admin/feedback/550e8400-e29b-41d4-a716-446655440000/read'],
+    ['POST', '/identity/admin/feedback/not-a-uuid/resolve'],
+    ['POST', '/identity/admin/feedback/550e8400-e29b-41d4-a716-446655440000/reopen'],
+    ['DELETE', '/identity/admin/feedback/550e8400-e29b-41d4-a716-446655440000'],
     ['POST', '/identity/admin/audit-logs/'],
     ['PUT', '/identity/admin/audit-logs/'],
     ['PATCH', '/identity/admin/audit-logs/'],
@@ -225,6 +233,9 @@ describe('public route allowlist', () => {
     ['POST', '/social/admin/reports/cases/550e8400-e29b-41d4-a716-446655440000/resolve'],
     ['GET', '/identity/admin/users'],
     ['GET', '/identity/admin/users/550e8400-e29b-41d4-a716-446655440000'],
+    ['GET', '/identity/admin/feedback'],
+    ['POST', '/identity/admin/feedback/550e8400-e29b-41d4-a716-446655440000/read'],
+    ['POST', '/identity/admin/feedback/550e8400-e29b-41d4-a716-446655440000/resolve'],
   ])('restricts %s %s to administrative roles', (method, path) => {
     const match = matchPublicRoute(method, path);
     expect(match?.anonymous).toBe(false);
