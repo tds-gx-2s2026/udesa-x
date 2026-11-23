@@ -59,6 +59,7 @@ udesa-x (transversales)
 - [#255 Propuesta de IA](propuestas-ia.md): versión v2 elegida, estado por sprint, cola y pendientes de infraestructura
 - [#284 Base desplegable de ai-service](https://github.com/tds-gx-2s2026/ai-service/pull/1): runtime, CI y runbook de ECR/EKS (en revisión; asistente pendiente)
 - [#284 Agente Explorar](https://github.com/tds-gx-2s2026/ai-service/pull/2): herramientas de lectura, Bedrock, citas y SSE privado (en revisión; Gateway/IRSA pendientes)
+- [#286 Interfaz Explorar](https://github.com/tds-gx-2s2026/udesa-x-mobile/pull/65): entrada desde Buscar, progreso SSE y citas (Draft; validación visual/nativa pendiente)
 - [#47 Centro de notificaciones in-app](specs/47-centro-de-notificaciones.md): recepción de eventos, API del centro, rutas del Gateway y pantalla de la app
 - [#48 Notificación de mención](specs/48-notificacion-de-mencion.md): evento `post.mentioned`, preview, una vez por autor e hilo, y lo que tiene que mandar el emisor (#108)
 - [#27 Hashtags](specs/27-hashtags.md): regla de detección, guardado normalizado, búsqueda por hashtag y links en la app
