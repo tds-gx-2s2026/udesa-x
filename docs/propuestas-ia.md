@@ -27,7 +27,7 @@ Auditoría de los trackers y de `main` en post-service, udesa-x y ai-service. El
 | #285 Verificar y notas de contexto | 13 | Faltan workers, proveedor web, caché, borradores y publicación humana de notas. La política de caché de la propuesta requiere una decisión nueva (ver abajo). |
 | #286 App del asistente | 13 | Falta interfaz del asistente/SSE, Verificar, resultados/fuentes, feedback y edición/confirmación de notas. Depende de los contratos #284/#285. |
 | #294 Langfuse | 12 | Base e instrumentación de embeddings integradas (#59/#63 de Post). Pendientes evidencia real de tokens/costo, acceso del tutor y criterio de correlación. #279 agrega evals, scores y observabilidad de agentes. |
-| #277 Cola | 12 | Fran eligió el flujo de generación de embeddings el 23/11. Tecnología y permisos por confirmar; no hay implementación ni despliegue de cola acreditados. |
+| #277 Cola | 12 | Fran eligió el flujo de generación de embeddings el 23/11. SQS con IRSA confirmado por Fran; implementación en curso y permisos/despliegue pendientes. |
 
 Los sprints son la asignación actual del backlog, incluidos arrastres de sprints anteriores; no equivalen a estado Done.
 
@@ -50,7 +50,7 @@ La implementación debe conservar el límite de dominio de Post y el formato de 
 - Mantener la validación de elegibilidad y la escritura condicional: un post borrado/cambiado no debe recibir un vector obsoleto. Evitar doble procesamiento con el job anterior y definir el backfill.
 - Conservar observabilidad saneada, permisos mínimos y credenciales fuera de Git. Probar productor/consumidor contra broker o emulador en CI y demostrar el flujo desplegado.
 
-La elección entre SQS/IRSA y RabbitMQ sigue pendiente. Este apartado no la aprueba implícitamente ni cambia los eventos de notificaciones del ADR 0007. Antes de implementar el adaptador y la infraestructura se registra el acuerdo en un ADR nuevo; después se actualizan #277 y el criterio de job de #281 para reflejar la cola.
+Fran confirmó SQS con IRSA el 23/11/2026. El [ADR 0011](adr/0011-embeddings-por-sqs-con-irsa.md) registra el flujo y sus garantías. No cambia los eventos de notificaciones del ADR 0007. Permisos AWS, implementación y evidencia productiva siguen pendientes.
 
 ## Decisiones y evidencia faltantes de IA
 

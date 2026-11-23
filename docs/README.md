@@ -27,6 +27,8 @@ Un ADR registra una decisión que afecta a más de un servicio o que cuesta reve
 | [0008](adr/0008-mensajes-directos-en-servicio-propio-con-websockets.md) | Los mensajes directos viven en un servicio propio y se entregan por WebSocket *(propuesta)* |
 | [0010](adr/0010-feedback-en-identity-y-entrega-reintentable.md) | Feedback en Identity y correo con reintentos |
 
+- [0011](adr/0011-embeddings-por-sqs-con-irsa.md): cola SQS/IRSA para generación de embeddings, rollout y garantías.
+
 Para agregar uno, copiá la estructura del [0002](adr/0002-una-base-por-servicio.md) (Contexto, Decisión, Alternativas descartadas, Consecuencias) y usá el número siguiente.
 
 - [0009](adr/0009-observabilidad-en-grafana-cloud.md): Grafana Cloud, exportación directa y contrato de señales (primer corte en revisión)
