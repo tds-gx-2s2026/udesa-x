@@ -23,7 +23,7 @@ Auditoría de los trackers, código y recursos AWS/EKS. Se leyó la versión com
 | #282 Backend «Para vos» | 11 | Tracker cerrado y backend/Gateway integrados. El cierre no sustituye la evidencia de evaluación: comprobar precision@10 >= 0,7 frente a popularidad con los usuarios sintéticos de la propuesta; el spike de vecinos no mide ese recorrido completo. |
 | #283 Pestaña «Para vos» | 12 | Mobile #61 sigue Draft: pendientes carrera refresh/paginación y sincronización de mute/unmute. Falta integración nativa con el backend desplegado. |
 | #280 Conjunto de embeddings/feed/búsqueda | 12 | No se cierra hasta completar #281/#283 y el E2E productivo. Este documento actualiza el estado antiguo de propuestas. |
-| #284 ai-service y Explorar | 13 | En main sólo está el spike. [AI #1](https://github.com/tds-gx-2s2026/ai-service/pull/1) agrega la base HTTP, imagen, CI y CD por SHA con activación explícita, sin rutas de usuario ni AWS runtime. Faltan revisión/merge/despliegue de la base y los criterios funcionales: JWT backend, tools read-only, SSE, límites y fallbacks. |
+| #284 ai-service y Explorar | 13 | En main sólo está el spike. [AI #1](https://github.com/tds-gx-2s2026/ai-service/pull/1) agrega la base HTTP, imagen, CI y CD por SHA con activación explícita, sin rutas de usuario ni AWS runtime. [AI #2](https://github.com/tds-gx-2s2026/ai-service/pull/2) agrega agente privado con JWT delegado a Identity, tools read-only, SSE, citas validadas y fallbacks; límites confirmados en ADR 0012 (4 llamadas de modelo, hasta 3 tools/ronda, 45 s). Faltan revisión/merge, IRSA/Haiku, #281 productivo, Gateway/cuotas, evals y evidencia desplegada. |
 | #285 Verificar y notas de contexto | 13 | Faltan workers, proveedor web, caché, borradores y publicación humana de notas. La política de caché de la propuesta requiere una decisión nueva (ver abajo). |
 | #286 App del asistente | 13 | Falta interfaz del asistente/SSE, Verificar, resultados/fuentes, feedback y edición/confirmación de notas. Depende de los contratos #284/#285. |
 | #294 Langfuse | 12 | Base e instrumentación de embeddings integradas (#59/#63 de Post). Pendientes evidencia real de tokens/costo, acceso del tutor y criterio de correlación. #279 agrega evals, scores y observabilidad de agentes. |
@@ -55,7 +55,7 @@ Fran confirmó SQS con IRSA el 23/11/2026. El [ADR 0011](adr/0011-embeddings-por
 ## Decisiones y evidencia faltantes de IA
 
 - **Caché de verificaciones:** el [spike](https://github.com/tds-gx-2s2026/ai-service/blob/main/spikes/embeddings/README.md) demuestra que el umbral 0,92 no separa paráfrasis de afirmaciones distintas. No implementar ese umbral como garantía de equivalencia. La alternativa candidata (recuperar candidatos y confirmar equivalencia con LLM) requiere acuerdo y evals antes de reemplazar el criterio de #285.
-- **Agentes:** elegir proveedor web (Brave/Tavily), tope de vueltas del orquestador y presupuesto diario; verificar invocación runtime al modelo solicitado en #284. El perfil `tds-group-2-haiku-55-eks` ya figura ACTIVE; no recrearlo ni tomar ese estado como prueba de acceso desde un pod.
+- **Agentes:** elegir proveedor web (Brave/Tavily) y presupuesto diario de web; los límites de Explorar ya están confirmados en ADR 0012; verificar invocación runtime al modelo solicitado en #284. El perfil `tds-group-2-haiku-55-eks` ya figura ACTIVE; no recrearlo ni tomar ese estado como prueba de acceso desde un pod.
 - **Evaluación:** completar dataset de feed con usuarios/interacciones, fechas y popularidad. Las métricas del spike de embeddings no acreditan precision@10 del feed ni las evals de agentes (incluidos pass^3 y seguridad).
 - **Observabilidad:** validar Langfuse en producción y luego incorporar spans, tokens/costo, versión de prompt, scores y alertas que pide #279. No cerrar #294 sólo por integrar el adaptador.
 
@@ -79,3 +79,5 @@ Fran confirmó SQS con IRSA el 23/11/2026. El [ADR 0011](adr/0011-embeddings-por
 - **Entrega:** completar datasets (~300 posts, 10 usuarios sintéticos, 50 afirmaciones), fixtures web en CI, pass^3 y criterios de seguridad; ampliar regresión/smoke a AI y cola y repetir sobre SHAs finales en Sprint 14. Existen pruebas generales previas; falta extenderlas y evidenciar la entrega nueva.
 
 No se cierran #277/#279/#284 por tener infraestructura preparada o un health check verde.
+
+La implementación de Explorar recibió 403 AccessDenied al probar el perfil Haiku con la identidad CLI y posts ficticios. Se verificó fallback; no se obtuvo respuesta exitosa del modelo ni se ampliaron permisos IAM. No confundir pruebas simuladas aprobadas con integración Bedrock/IRSA productiva.
