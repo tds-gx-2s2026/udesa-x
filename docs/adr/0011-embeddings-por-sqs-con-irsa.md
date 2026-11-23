@@ -28,6 +28,6 @@ Post ya guarda las publicaciones sin esperar a Bedrock. El job actual busca pend
 
 ## Consecuencias y validación
 
-Pruebas unitarias, productor/consumidor contra emulador SQS y MongoDB real en CI; interrupción/reintento, duplicados, fallos de persistencia y borrado concurrente. Preparar infraestructura y políticas revisables; no aplicar Namespace/Ingress ni desplegar con credenciales vencidas. #277 permanece abierto hasta evidencia EKS/SQS real. La sesión AWS disponible al decidir estaba vencida: permisos y aprovisionamiento no verificados.
+Pruebas unitarias, productor/consumidor contra emulador SQS y MongoDB real en CI; interrupción/reintento, duplicados, fallos de persistencia y borrado concurrente. Preparar infraestructura y políticas revisables; no aplicar Namespace/Ingress ni desplegar con credenciales vencidas. #277 permanece abierto hasta evidencia EKS/SQS real. Actualización 23/11: sesión renovada, SQS y DLQ creadas; rol dedicado con boundary y políticas revisadas creado tras autorización explícita de Fran. Prueba CLI de entrega aprobada. Falta aplicar la ServiceAccount (nuestro usuario no puede crearla), revisión/merge y prueba IRSA desde EKS. No recrear recursos que ya existen.
 
 Rollback: detener consumidor/publicador, retirar configuración SQS y restaurar el job anterior; los `embeddingPending` sin vector siguen siendo recuperables. La cola y DLQ no se borran automáticamente.

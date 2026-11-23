@@ -15,7 +15,7 @@ Los enlaces de la tabla conservan las alternativas históricas. La versión apro
 
 ## Estado contrastado el 23/11/2026
 
-Auditoría de los trackers y de `main` en post-service, udesa-x y ai-service. El PDF v2 no pudo recuperarse con la cuenta Drive disponible: este resumen se apoya en los criterios de los issues, contratos y código, y no afirma haber leído el documento completo.
+Auditoría de los trackers, código y recursos AWS/EKS. Se leyó la versión completa de cinco páginas de «UdeSA-X - Propuesta IA v2.pdf» aportada por Fran (secciones 1–8), además de los criterios de los issues. Hay una diferencia a resolver: algunos issues citan §9 y 200 búsquedas web globales/día, que no figuran en esa versión del PDF.
 
 | Trabajo | Sprint actual | Hecho / pendiente |
 |---|---|---|
@@ -23,11 +23,11 @@ Auditoría de los trackers y de `main` en post-service, udesa-x y ai-service. El
 | #282 Backend «Para vos» | 11 | Tracker cerrado y backend/Gateway integrados. El cierre no sustituye la evidencia de evaluación: comprobar precision@10 >= 0,7 frente a popularidad con los usuarios sintéticos de la propuesta; el spike de vecinos no mide ese recorrido completo. |
 | #283 Pestaña «Para vos» | 12 | Mobile #61 sigue Draft: pendientes carrera refresh/paginación y sincronización de mute/unmute. Falta integración nativa con el backend desplegado. |
 | #280 Conjunto de embeddings/feed/búsqueda | 12 | No se cierra hasta completar #281/#283 y el E2E productivo. Este documento actualiza el estado antiguo de propuestas. |
-| #284 ai-service y Explorar | 13 | El repo sólo contiene `spikes/embeddings`: falta servicio ejecutable, autenticación delegada a Identity, tools read-only, SSE, límites, fallbacks, CI y despliegue. |
+| #284 ai-service y Explorar | 13 | En main sólo está el spike. [AI #1](https://github.com/tds-gx-2s2026/ai-service/pull/1) agrega la base HTTP, imagen, CI y CD por SHA con activación explícita, sin rutas de usuario ni AWS runtime. Faltan revisión/merge/despliegue de la base y los criterios funcionales: JWT backend, tools read-only, SSE, límites y fallbacks. |
 | #285 Verificar y notas de contexto | 13 | Faltan workers, proveedor web, caché, borradores y publicación humana de notas. La política de caché de la propuesta requiere una decisión nueva (ver abajo). |
 | #286 App del asistente | 13 | Falta interfaz del asistente/SSE, Verificar, resultados/fuentes, feedback y edición/confirmación de notas. Depende de los contratos #284/#285. |
 | #294 Langfuse | 12 | Base e instrumentación de embeddings integradas (#59/#63 de Post). Pendientes evidencia real de tokens/costo, acceso del tutor y criterio de correlación. #279 agrega evals, scores y observabilidad de agentes. |
-| #277 Cola | 12 | Fran eligió el flujo de generación de embeddings el 23/11. SQS con IRSA confirmado por Fran; implementación en curso y permisos/despliegue pendientes. |
+| #277 Cola | 12 | [Post #64](https://github.com/tds-gx-2s2026/post-service/pull/64) contiene implementación y CI con SQS emulado/Mongo. SQS, DLQ y rol dedicado ya creados; falta aplicar post-service-sa con un operador autorizado, revisión/merge y prueba real de IRSA y embeddings desplegados. |
 
 Los sprints son la asignación actual del backlog, incluidos arrastres de sprints anteriores; no equivalen a estado Done.
 
@@ -50,19 +50,32 @@ La implementación debe conservar el límite de dominio de Post y el formato de 
 - Mantener la validación de elegibilidad y la escritura condicional: un post borrado/cambiado no debe recibir un vector obsoleto. Evitar doble procesamiento con el job anterior y definir el backfill.
 - Conservar observabilidad saneada, permisos mínimos y credenciales fuera de Git. Probar productor/consumidor contra broker o emulador en CI y demostrar el flujo desplegado.
 
-Fran confirmó SQS con IRSA el 23/11/2026. El [ADR 0011](adr/0011-embeddings-por-sqs-con-irsa.md) registra el flujo y sus garantías. No cambia los eventos de notificaciones del ADR 0007. Permisos AWS, implementación y evidencia productiva siguen pendientes.
+Fran confirmó SQS con IRSA el 23/11/2026. El [ADR 0011](adr/0011-embeddings-por-sqs-con-irsa.md) registra el flujo y sus garantías. No cambia los eventos de notificaciones del ADR 0007. SQS, DLQ y rol dedicado con boundary y confianza restringida a `tds-group-2:post-service-sa` fueron creados y verificados. El envío/recepción/eliminación de un mensaje de prueba con la identidad CLI pasó; eso no acredita IRSA desde EKS. Falta que un operador autorizado aplique la ServiceAccount, revisión/merge de Post #64, activación y evidencia productiva.
 
 ## Decisiones y evidencia faltantes de IA
 
 - **Caché de verificaciones:** el [spike](https://github.com/tds-gx-2s2026/ai-service/blob/main/spikes/embeddings/README.md) demuestra que el umbral 0,92 no separa paráfrasis de afirmaciones distintas. No implementar ese umbral como garantía de equivalencia. La alternativa candidata (recuperar candidatos y confirmar equivalencia con LLM) requiere acuerdo y evals antes de reemplazar el criterio de #285.
-- **Agentes:** elegir proveedor web (Brave/Tavily), tope de vueltas del orquestador y presupuesto diario; confirmar disponibilidad/acceso al modelo solicitado en #284.
+- **Agentes:** elegir proveedor web (Brave/Tavily), tope de vueltas del orquestador y presupuesto diario; verificar invocación runtime al modelo solicitado en #284. El perfil `tds-group-2-haiku-55-eks` ya figura ACTIVE; no recrearlo ni tomar ese estado como prueba de acceso desde un pod.
 - **Evaluación:** completar dataset de feed con usuarios/interacciones, fechas y popularidad. Las métricas del spike de embeddings no acreditan precision@10 del feed ni las evals de agentes (incluidos pass^3 y seguridad).
 - **Observabilidad:** validar Langfuse en producción y luego incorporar spans, tokens/costo, versión de prompt, scores y alertas que pide #279. No cerrar #294 sólo por integrar el adaptador.
 
 ## Orden de ejecución
 
-1. Acordar tecnología de cola y verificar permisos; integrar la cola de embeddings sobre el código de Post existente.
+1. Completar la aplicación de la ServiceAccount de Post y revisión/merge de #64; habilitar SQS y probar el flujo productivo. La tecnología y los permisos del rol ya fueron acordados.
 2. Completar búsqueda semántica #281 y corregir/mergear Mobile #61; verificar el conjunto #280 en producción y la evaluación del feed.
-3. Implementar #284 sobre los contratos de búsqueda, con las decisiones operativas acordadas.
+3. Revisar la base AI #1 y configurar su despliegue; completar #284 sobre los contratos de búsqueda, con las decisiones operativas acordadas.
 4. Resolver el diseño de caché y proveedor web; implementar #285 y después integrar #286.
 5. Completar evals, observabilidad, accesos y fallbacks del conjunto #279/#294.
+
+## Infraestructura pendiente de IA (sprints 12–14)
+
+- **Base AI:** ECR `tds-group-2/ai-service` existe sin imágenes al auditar. AI #1 prepara el servicio privado, CI y despliegue; `AI_DEPLOY_ENABLED` desactivado por defecto. No despliega el asistente ni consume AWS. El rol OIDC de Actions ya confía en los repos del grupo/main; verificar sus permisos y secrets para este repo.
+- **Quota:** EKS tenía 6/8 pods, 1 CPU y 1 GiB libres en límites. La base pide 100m/128Mi y limita 500m/512Mi, una réplica Recreate. Revisar de nuevo antes del deploy y medir para el orquestador real. Los tres workers de la propuesta son agentes lógicos dentro de ai-service, no tres pods nuevos.
+- **Identidad runtime AI:** preparar y revisar IRSA dedicado para el perfil Haiku existente, con boundary del curso. No usar el rol compartido S3 ni ampliar el rol de embeddings Titan/Cohere. La base no monta tokens y no necesita esta identidad todavía.
+- **Gateway:** rutas nuevas, streaming SSE y límites diarios específicos; probar tiempos de espera/cierre de streams. No exponer rutas hasta cumplir autorización y cuotas.
+- **Atlas:** `claim_checks` con segundo índice vectorial y TTL 24h, y borradores `context_notes` con TTL 24h. No se inspeccionó Atlas productivo: verificar índices y capacidad antes de afirmar que están listos. La propuesta reutiliza Atlas; no pide otra base.
+- **Web:** proveedor, credenciales, presupuesto, allowlist de dominios y web_fetch restringido a URLs encontradas por el mismo worker; nunca enviar publicaciones protegidas a los workers.
+- **Observabilidad:** integrar trazas de agentes/tools/modelo, costo/tokens/prompt version, correlación OTEL, scores, métricas y alertas; enmascarar usernames/email y verificar acceso del tutor. La instrumentación Post ya integrada no acredita todo este recorrido.
+- **Entrega:** completar datasets (~300 posts, 10 usuarios sintéticos, 50 afirmaciones), fixtures web en CI, pass^3 y criterios de seguridad; ampliar regresión/smoke a AI y cola y repetir sobre SHAs finales en Sprint 14. Existen pruebas generales previas; falta extenderlas y evidenciar la entrega nueva.
+
+No se cierran #277/#279/#284 por tener infraestructura preparada o un health check verde.
