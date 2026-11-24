@@ -37,6 +37,31 @@ export const PUBLIC_ROUTES: readonly PublicRoute[] = [
     service: 'social', rewrite: stripSocial, description: 'Mute and unmute (#44)',
   },
   {
+    methods: ['GET', 'POST'], telemetryPath: '/api/social/lists',
+    publicPattern: /^\/social\/lists\/?$/,
+    service: 'social', rewrite: stripSocial, description: 'List and create custom lists (#42)',
+  },
+  {
+    methods: ['PATCH', 'DELETE'], telemetryPath: '/api/social/lists/:id',
+    publicPattern: new RegExp(`^/social/lists/${UUID}/?$`, 'i'),
+    service: 'social', rewrite: stripSocial, description: 'Rename and delete a custom list (#42)',
+  },
+  {
+    methods: ['GET'], telemetryPath: '/api/social/lists/:id/members',
+    publicPattern: new RegExp(`^/social/lists/${UUID}/members/?$`, 'i'),
+    service: 'social', rewrite: stripSocial, description: 'List members of a custom list (#42)',
+  },
+  {
+    methods: ['PUT', 'DELETE'], telemetryPath: '/api/social/lists/:id/members/:userId',
+    publicPattern: new RegExp(`^/social/lists/${UUID}/members/${UUID}/?$`, 'i'),
+    service: 'social', rewrite: stripSocial, description: 'Add and remove a list member (#42)',
+  },
+  {
+    methods: ['GET'], telemetryPath: '/api/posts/feed/lists/:id',
+    publicPattern: new RegExp(`^/posts/feed/lists/${UUID}/?$`, 'i'),
+    service: 'post', rewrite: keep, description: 'Feed of a custom list (#42)',
+  },
+  {
     methods: ['POST'],
     telemetryPath: '/api/identity/auth/admin/login',
     publicPattern: /^\/identity\/auth\/admin\/login\/?$/,
