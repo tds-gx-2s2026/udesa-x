@@ -1,3 +1,5 @@
+import { createAssistantQuota, type AssistantQuota } from './assistant-quota.js';
+import { assistantProxy } from './assistant-proxy.js';
 import type { Telemetry } from './observability/telemetry.js';
 import { AuthenticationError, createAuthenticator } from './auth.js';
 import cors from 'cors';
@@ -35,7 +37,8 @@ export interface AppDependencies {
   telemetry?: Telemetry;
   proxies?: Record<ServiceName, ExpressRequestHandler>;
   hostname?: string;
-  authenticate?: ReturnType<typeof createAuthenticator>;
+  authenticate?: (authorization: string | undefined, route: Parameters<ReturnType<typeof createAuthenticator>>[1]) => Promise<string | void>;
+  assistantQuota?: AssistantQuota;
 }
 
 const pendingUpgrades = new WeakMap<IncomingMessage, { socket: Duplex; head: Buffer }>();
@@ -64,6 +67,9 @@ export function createUpgradeHandler(app: Express) {
 
 export function createApp(config: GatewayConfig, dependencies: AppDependencies = {}) {
   const app = express();
+  const quota = config.assistant ? dependencies.assistantQuota ?? createAssistantQuota(config.assistant.redisUrl) : undefined;
+  const stopping = new AbortController();
+  app.once('gateway:shutdown', () => { stopping.abort(); quota?.close(); });
   app.disable('x-powered-by');
   if (dependencies.telemetry) app.use(dependencies.telemetry.middleware);
   app.set('trust proxy', config.trustProxyHops || false);
@@ -99,6 +105,7 @@ export function createApp(config: GatewayConfig, dependencies: AppDependencies =
   );
 
   router.use((request: Request, response: Response, next: NextFunction) => {
+    if (/^\/ai\/assistant\/?$/.test(request.path) && !config.assistant) return notFound(response);
     if (request.method !== 'OPTIONS') return next();
     const requestedMethod = request.header('Access-Control-Request-Method');
     if (request.path === '/health' && (!requestedMethod || requestedMethod === 'GET')) {
@@ -124,7 +131,7 @@ export function createApp(config: GatewayConfig, dependencies: AppDependencies =
     response.status(200).json({ status: 'ok', service: 'api-gateway' });
   });
 
-  const proxies = dependencies.proxies ?? createProxies(config, dependencies.telemetry);
+  const proxies = dependencies.proxies ?? createProxies(config, dependencies.telemetry, stopping.signal);
   const authenticate = dependencies.authenticate ?? createAuthenticator(config, dependencies.telemetry);
   router.use(async (request: Request, response: Response, next: NextFunction) => {
     if (request.path.startsWith('/internal')) {
@@ -139,13 +146,39 @@ export function createApp(config: GatewayConfig, dependencies: AppDependencies =
       return response.status(426).json({ error: 'This route requires a WebSocket connection' });
     }
     if (!match.websocket && upgrade) return notFound(response);
-    try { await authenticate(request.header('Authorization'), match); }
+    let subject: string | void;
+    try { subject = await authenticate(request.header('Authorization'), match); }
     catch (error) {
       const status = error instanceof AuthenticationError ? error.status : 503;
       response.setHeader('Cache-Control', 'no-store');
       return response.status(status).json({ error: status === 401 ? 'Invalid or expired access token' : status === 403 ? 'Forbidden' : 'Identity service unavailable' });
     }
 
+    if (match.service === 'ai') {
+      response.setHeader('Cache-Control', 'no-store');
+      return express.json({ limit: '16kb', strict: true })(request, response, (error?: unknown) => {
+        if (error) {
+          const oversized = typeof error === 'object' && 'status' in error && error.status === 413;
+          response.status(oversized ? 413 : 400).json({ error: 'Invalid assistant request' }); return;
+        }
+        void (async () => {
+          if (response.destroyed) return;
+          if (stopping.signal.aborted) { response.status(503).json({ error: 'Assistant unavailable' }); return; }
+          const value: unknown = request.body;
+          if (!value || typeof value !== 'object' || Array.isArray(value)) { response.status(400).json({ error: 'Invalid assistant request' }); return; }
+          const input = value as Record<string, unknown>;
+          if (Object.keys(input).some((key) => !['pregunta', 'post_id'].includes(key)) || typeof input.pregunta !== 'string' || input.pregunta.trim().length < 2 || input.pregunta.length > 2000 || (input.post_id !== undefined && (typeof input.post_id !== 'string' || !/^[a-f0-9]{24}$/i.test(input.post_id)))) { response.status(400).json({ error: 'Invalid assistant request' }); return; }
+          if (typeof subject !== 'string' || !quota) { response.status(503).json({ error: 'Assistant quota unavailable' }); return; }
+          let admission;
+          try { admission = await quota.consume(subject); }
+          catch { response.status(503).json({ error: 'Assistant quota unavailable' }); return; }
+          if (!admission.allowed) { response.setHeader('Retry-After', admission.retryAfter); response.status(429).json({ error: 'Daily assistant limit reached (20 queries per user)' }); return; }
+          if (response.destroyed) return;
+          for (const header of CLIENT_CONTROLLED_HEADERS) delete request.headers[header];
+          proxies.ai(request, response, next);
+        })().catch(next);
+      });
+    }
     for (const header of CLIENT_CONTROLLED_HEADERS) delete request.headers[header];
     if (upgrade) {
       // The query is dropped on purpose: nothing uses it, and a token there would end up in logs.
@@ -167,8 +200,9 @@ export function createApp(config: GatewayConfig, dependencies: AppDependencies =
   return app;
 }
 
-function createProxies(config: GatewayConfig, telemetry?: Telemetry): Record<ServiceName, ExpressRequestHandler> {
+function createProxies(config: GatewayConfig, telemetry?: Telemetry, stopping?: AbortSignal): Record<ServiceName, ExpressRequestHandler> {
   return {
+    ai: assistantProxy(config.assistant?.aiUrl ?? 'http://ai-service:3000', fetch, stopping),
     identity: proxy(config.identityUrl, config.upstreamTimeoutMs, telemetry),
     post: proxy(config.postUrl, config.upstreamTimeoutMs, telemetry),
     social: proxy(config.socialUrl, config.upstreamTimeoutMs, telemetry),

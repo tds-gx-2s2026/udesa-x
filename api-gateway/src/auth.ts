@@ -12,7 +12,7 @@ export function createAuthenticator(config: GatewayConfig, telemetry?: Telemetry
   const key = new TextEncoder().encode(config.jwtSecret);
   // Match JJWT Keys.hmacShaKeyFor + signWith(key), without accepting other algorithms.
   const algorithm = key.byteLength >= 64 ? 'HS512' : key.byteLength >= 48 ? 'HS384' : 'HS256';
-  return async (authorization: string | undefined, route: RouteMatch): Promise<void> => {
+  return async (authorization: string | undefined, route: RouteMatch): Promise<string | undefined> => {
     if (route.anonymous) return;
     const bearer = /^Bearer ([^\s,]+)$/i.exec(authorization ?? '');
     if (!bearer) throw new AuthenticationError(401);
@@ -42,5 +42,6 @@ export function createAuthenticator(config: GatewayConfig, telemetry?: Telemetry
     } catch { throw new AuthenticationError(503); }
     if (!state.active) throw new AuthenticationError(401);
     if (!route.roles.includes(state.role as Role)) throw new AuthenticationError(403);
+    return sub;
   };
 }

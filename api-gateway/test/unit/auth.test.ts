@@ -38,7 +38,7 @@ describe('authenticator', () => {
   });
 
   it('asks Identity for the live state of the token session with the internal key only', async () => {
-    await expect(authenticate(await bearer(), protectedRoute)).resolves.toBeUndefined();
+    await expect(authenticate(await bearer(), protectedRoute)).resolves.toBe(sub);
     expect(fetchMock).toHaveBeenCalledOnce();
     const [url, init] = fetchMock.mock.calls[0] as [string, RequestInit];
     expect(url).toBe('http://identity.invalid/internal/auth/session-state');
@@ -59,7 +59,7 @@ describe('authenticator', () => {
   });
 
   it('accepts the bearer scheme in any case', async () => {
-    await expect(authenticate((await bearer()).replace('Bearer', 'bEaReR'), protectedRoute)).resolves.toBeUndefined();
+    await expect(authenticate((await bearer()).replace('Bearer', 'bEaReR'), protectedRoute)).resolves.toBe(sub);
   });
 
   it.each([
@@ -81,7 +81,7 @@ describe('authenticator', () => {
 
   it.each([[32, 'HS256'], [48, 'HS384'], [64, 'HS512']] as const)('uses the JJWT algorithm for a %s-byte key', async (bytes, alg) => {
     const key = 's'.repeat(bytes);
-    await expect(createAuthenticator({ ...config, jwtSecret: key })(await bearer(claims(), key, alg), protectedRoute)).resolves.toBeUndefined();
+    await expect(createAuthenticator({ ...config, jwtSecret: key })(await bearer(claims(), key, alg), protectedRoute)).resolves.toBe(sub);
   });
 
   it('returns 401 when Identity reports the session as inactive', async () => {
@@ -120,7 +120,7 @@ describe('authenticator', () => {
   it('authorizes with the current role from Identity, not the role in the JWT', async () => {
     await rejectsWith(403, authenticate(await bearer({ ...claims(), role: 'SUPERADMIN' }), superadminRoute));
     fetchMock.mockResolvedValue(json({ active: true, sub, sid, role: 'SUPERADMIN' }));
-    await expect(authenticate(await bearer(), superadminRoute)).resolves.toBeUndefined();
+    await expect(authenticate(await bearer(), superadminRoute)).resolves.toBe(sub);
   });
 
   it('checks the role only after confirming the session is active', async () => {

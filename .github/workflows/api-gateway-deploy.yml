@@ -96,13 +96,15 @@ jobs:
       # Los archivos completados quedan en RUNNER_TEMP (fuera del repo) y nunca se imprimen.
       - name: Completar el Secret y el Deployment
         env:
+          ASSISTANT_ENABLED: ${{ vars.ASSISTANT_ENABLED || 'false' }}
+          ASSISTANT_REDIS_URL: ${{ secrets.ASSISTANT_REDIS_URL }}
           JWT_SECRET: ${{ secrets.JWT_SECRET }}
           INTERNAL_API_KEY: ${{ secrets.INTERNAL_API_KEY }}
           OTEL_ENABLED: ${{ vars.OTEL_ENABLED || 'false' }}
           GRAFANA_OTLP_ENDPOINT: ${{ secrets.GRAFANA_OTLP_ENDPOINT }}
           GRAFANA_OTLP_AUTHORIZATION: ${{ secrets.GRAFANA_OTLP_AUTHORIZATION }}
         run: |
-          envsubst '${JWT_SECRET} ${INTERNAL_API_KEY} ${OTEL_ENABLED} ${GRAFANA_OTLP_ENDPOINT} ${GRAFANA_OTLP_AUTHORIZATION}' \
+          envsubst '${ASSISTANT_ENABLED} ${ASSISTANT_REDIS_URL} ${JWT_SECRET} ${INTERNAL_API_KEY} ${OTEL_ENABLED} ${GRAFANA_OTLP_ENDPOINT} ${GRAFANA_OTLP_AUTHORIZATION}' \
             < api-gateway/k8s/secret.template.yaml > "$RUNNER_TEMP/secret.yaml"
           # Si cambia la configuración o un secreto, cambia el hash y se reinicia el pod.
           CONFIG_HASH=$(cat api-gateway/k8s/configmap.yaml "$RUNNER_TEMP/secret.yaml" | sha256sum | cut -c1-16)
