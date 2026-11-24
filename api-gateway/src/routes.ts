@@ -21,6 +21,10 @@ const postMedia = (path: string): string => path.replace(/^\/posts\/media/, '/me
 const UUID = '[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}';
 
 export const PUBLIC_ROUTES: readonly PublicRoute[] = [
+  { methods: ['GET'], telemetryPath: '/api/posts/semantic-search',
+    publicPattern: /^\/posts\/semantic-search\/?$/, service: 'post', rewrite: keep,
+    description: 'Semantic post search for the assistant (#281)',
+  },
   { methods: ['POST'], telemetryPath: '/api/ai/assistant',
     publicPattern: /^\/ai\/assistant\/?$/, service: 'ai', rewrite: keep,
     description: 'Read-only Explore assistant (#284)',

@@ -11,7 +11,7 @@ Estado: aceptado por Fran el 24/11/2026 para Redis dedicado con persistencia; im
 - Gateway verifica firma JWT y sesión en Identity en cada solicitud, sin caché. Sólo usa el `sub` autenticado para la cuota; nunca headers ni IDs del cliente.
 - Redis es privado, una réplica StatefulSet con PVC, AOF y `appendfsync always`. No es una cola ni almacena publicaciones, preguntas, JWT o respuestas. Sólo UUID, contadores y vencimiento.
 - Un script Lua consulta TIME de Redis, aplica días calendario UTC y comprueba/incrementa atómicamente total 20 y subcupo 10. La clave vence a medianoche UTC. Las solicitudes rechazadas por límite no incrementan contadores.
-- La consulta Explorar consume sólo total; el adaptador soporta el subcupo de Verificar, cuya ruta sigue pendiente de #285. El cliente no puede autoidentificar una solicitud como otra modalidad.
+- Tanto Explorar como la búsqueda semántica pública consumen total; las tools privadas de AI no cobran otra admisión Gateway. el adaptador soporta el subcupo de Verificar, cuya ruta sigue pendiente de #285. El cliente no puede autoidentificar una solicitud como otra modalidad.
 - Se cobra una admisión antes del POST al agente. Cancelaciones/fallas posteriores no reembolsan el cupo: evita reintentos ambiguos y protege presupuesto. Nunca se repite automáticamente el POST.
 - Redis caído, lleno o sin permisos produce 503 antes del modelo. No hay fallback a memoria. Límite agotado produce 429 claro y Retry-After hasta el próximo día UTC.
 - ACL permite sólo las operaciones de cuota sobre `ai:quota:*`; no permite acceder a datos ajenos ni administrar Redis. Contraseña y URL provienen de Secrets.

@@ -105,7 +105,7 @@ export function createApp(config: GatewayConfig, dependencies: AppDependencies =
   );
 
   router.use((request: Request, response: Response, next: NextFunction) => {
-    if (/^\/ai\/assistant\/?$/.test(request.path) && !config.assistant) return notFound(response);
+    if (/^\/(?:ai\/assistant|posts\/semantic-search)\/?$/.test(request.path) && !config.assistant) return notFound(response);
     if (request.method !== 'OPTIONS') return next();
     const requestedMethod = request.header('Access-Control-Request-Method');
     if (request.path === '/health' && (!requestedMethod || requestedMethod === 'GET')) {
@@ -154,6 +154,14 @@ export function createApp(config: GatewayConfig, dependencies: AppDependencies =
       return response.status(status).json({ error: status === 401 ? 'Invalid or expired access token' : status === 403 ? 'Forbidden' : 'Identity service unavailable' });
     }
 
+    if (match.service === 'post' && match.upstreamPath === '/posts/semantic-search') {
+      const q = request.query.q;
+      const validInteger = (value: unknown, max: number) => value === undefined || (typeof value === 'string' && /^\d+$/.test(value) && Number(value) >= 1 && Number(value) <= max);
+      if (Object.keys(request.query).some((key) => !['q', 'days', 'limit'].includes(key)) || typeof q !== 'string' || q.trim().length < 2 || q.length > 200 || !validInteger(request.query.days, 30) || !validInteger(request.query.limit, 20)) {
+        return response.status(400).json({ error: 'Invalid semantic search query' });
+      }
+      if (!await admitAssistant(subject, quota, response) || response.destroyed) return;
+    }
     if (match.service === 'ai') {
       response.setHeader('Cache-Control', 'no-store');
       return express.json({ limit: '16kb', strict: true })(request, response, (error?: unknown) => {
@@ -168,11 +176,7 @@ export function createApp(config: GatewayConfig, dependencies: AppDependencies =
           if (!value || typeof value !== 'object' || Array.isArray(value)) { response.status(400).json({ error: 'Invalid assistant request' }); return; }
           const input = value as Record<string, unknown>;
           if (Object.keys(input).some((key) => !['pregunta', 'post_id'].includes(key)) || typeof input.pregunta !== 'string' || input.pregunta.trim().length < 2 || input.pregunta.length > 2000 || (input.post_id !== undefined && (typeof input.post_id !== 'string' || !/^[a-f0-9]{24}$/i.test(input.post_id)))) { response.status(400).json({ error: 'Invalid assistant request' }); return; }
-          if (typeof subject !== 'string' || !quota) { response.status(503).json({ error: 'Assistant quota unavailable' }); return; }
-          let admission;
-          try { admission = await quota.consume(subject); }
-          catch { response.status(503).json({ error: 'Assistant quota unavailable' }); return; }
-          if (!admission.allowed) { response.setHeader('Retry-After', admission.retryAfter); response.status(429).json({ error: 'Daily assistant limit reached (20 queries per user)' }); return; }
+          if (!await admitAssistant(subject, quota, response)) return;
           if (response.destroyed) return;
           for (const header of CLIENT_CONTROLLED_HEADERS) delete request.headers[header];
           proxies.ai(request, response, next);
@@ -254,4 +258,15 @@ function queryOf(originalUrl: string): string {
 
 function notFound(response: Response): Response {
   return response.status(404).json({ error: 'Route not exposed by API Gateway' });
+}
+
+async function admitAssistant(subject: string | void, quota: AssistantQuota | undefined, response: Response): Promise<boolean> {
+  response.setHeader('Cache-Control', 'no-store');
+  if (typeof subject !== 'string' || !quota) { response.status(503).json({ error: 'Assistant quota unavailable' }); return false; }
+  let admission;
+  try { admission = await quota.consume(subject); }
+  catch { if (!response.destroyed) response.status(503).json({ error: 'Assistant quota unavailable' }); return false; }
+  if (response.destroyed) return false;
+  if (!admission.allowed) { response.setHeader('Retry-After', admission.retryAfter); response.status(429).json({ error: 'Daily assistant limit reached (20 queries per user)' }); return false; }
+  return true;
 }

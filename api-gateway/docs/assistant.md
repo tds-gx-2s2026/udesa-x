@@ -17,3 +17,5 @@ Variables:
 [Decisión y presupuesto](../../docs/adr/0013-cuotas-del-asistente-en-redis-persistente.md) · [Templates y pasos Redis](../../k8s/assistant-redis/README.md).
 
 Verificación local: `npm ci`, `npm run lint`, `npm run build`, `npm run test:unit`, `REDIS_TEST_URL=redis://127.0.0.1:16379 npm run test:integration` contra Redis aislado de prueba. Las integraciones crean UUID/usuarios ACL sintéticos; no apuntarlas a producción.
+
+`GET /api/posts/semantic-search?q=&days=&limit=` comparte el cupo de 20 consultas y el flag. Valida q (2–200), days (1–30), limit (1–20) antes de cobrar y deriva a Post con el JWT. La herramienta privada de AI llama directamente a Post y no cobra una segunda admisión pública. El resultado de Post usa tarjetas existentes y requiere la implementación #281 revisada antes de habilitar el flag.

@@ -64,6 +64,16 @@ describe('assistant admission', () => {
       expect(() => loadConfig({ JWT_SECRET: 'x'.repeat(32), INTERNAL_API_KEY: 'test', ASSISTANT_ENABLED: 'true', ASSISTANT_REDIS_URL: 'redis://localhost', AI_SERVICE_URL: value })).toThrow('AI_SERVICE_URL');
     }
   });
+  it('shares the daily quota with public semantic searches and validates before charging', async () => {
+    const { app, consume, called } = setup();
+    expect((await request(app).get('/api/posts/semantic-search?q=clase&days=14&limit=10')).status).toBe(200);
+    expect(consume).toHaveBeenCalledWith(subject);
+    expect((await request(app).get('/api/posts/semantic-search?q=a&limit=21')).status).toBe(400);
+    expect(consume).toHaveBeenCalledTimes(1);
+    consume.mockResolvedValueOnce({ allowed: false, retryAfter: 99 });
+    expect((await request(app).post('/api/ai/assistant').send({ pregunta: 'hola' })).status).toBe(429);
+    expect(called).toHaveBeenCalledTimes(1);
+  });
   it('validates the enabling flag and Redis URL without exposing credentials', () => {
     const env = { JWT_SECRET: 'x'.repeat(32), INTERNAL_API_KEY: 'test' };
     expect(() => loadConfig({ ...env, ASSISTANT_ENABLED: 'yes' })).toThrow('ASSISTANT_ENABLED');
