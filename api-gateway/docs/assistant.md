@@ -18,4 +18,4 @@ Variables:
 
 Verificación local: `npm ci`, `npm run lint`, `npm run build`, `npm run test:unit`, `REDIS_TEST_URL=redis://127.0.0.1:16379 npm run test:integration` contra Redis aislado de prueba. Las integraciones crean UUID/usuarios ACL sintéticos; no apuntarlas a producción.
 
-`GET /api/posts/semantic-search?q=&days=&limit=` comparte el cupo de 20 consultas y el flag. Valida q (2–200), days (1–30), limit (1–20) antes de cobrar y deriva a Post con el JWT. La herramienta privada de AI llama directamente a Post y no cobra una segunda admisión pública. El resultado de Post usa tarjetas existentes y requiere la implementación #281 revisada antes de habilitar el flag.
+`GET /api/posts/semantic-search?q=&days=&limit=` comparte el cupo de 20 consultas y el flag. Valida q (2–200), days (1–30), limit (1–20) antes de cobrar y deriva a Post con el JWT. La herramienta privada de AI llama directamente a Post y no cobra una segunda admisión pública. El resultado de Post usa el contrato mínimo `{items:[{id,content,createdAt}]}` de Post #66 y requiere la implementación #281 revisada antes de habilitar el flag.
