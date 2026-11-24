@@ -1,6 +1,6 @@
 # #42 Listas Personalizadas — diseño
 
-Estado: diseño en revisión (Fede, 24/11/2026). Issues: [#42](https://github.com/tds-gx-2s2026/udesa-x/issues/42)
+Estado: implementada en ramas `feat/42-listas-personalizadas` (social, post, udesa-x, mobile), pendiente de revisión del equipo. El E2E `e2e/lists.e2e.ts` está escrito pero se corre recién después del deploy. Issues: [#42](https://github.com/tds-gx-2s2026/udesa-x/issues/42)
 (padre, 3 SP), [#139](https://github.com/tds-gx-2s2026/udesa-x/issues/139) (BACK) y
 [#140](https://github.com/tds-gx-2s2026/udesa-x/issues/140) (FRONT). Sprint 13.
 
@@ -94,7 +94,7 @@ o es de otro responde **404** (no se distingue).
 
 | Método y ruta | Comportamiento |
 |---|---|
-| `GET /lists` | Listas del viewer, `createdAt` desc, sin paginar (tope en §4.6): `[{id, name, memberCount, createdAt}]`. Con `?member={userId}` agrega `containsMember: bool` a cada una (para la hoja «Agregar a lista…» del perfil). |
+| `GET /lists` | Listas del viewer, `createdAt` desc, sin paginar (tope en §4.6): `{items: [{id, name, memberCount, createdAt}]}`. Con `?member={userId}` agrega `containsMember: bool` a cada una (para la hoja «Agregar a lista…» del perfil). |
 | `POST /lists` `{name}` | `201` con la lista. Nombre recortado, 1–25 caracteres. Tope de listas excedido → `409 LIST_LIMIT_REACHED`. Nombre ya usado por el viewer (sin distinguir mayúsculas) → `409 LIST_NAME_TAKEN`; la unicidad la garantiza el índice, y una carrera entre dos `POST` iguales termina en ese mismo 409. |
 | `PATCH /lists/{id}` `{name}` | Renombrar. Mismas validaciones; renombrar a su propio nombre actual (aunque cambie mayúsculas) no es conflicto. |
 | `DELETE /lists/{id}` | `204`. Borra la lista y sus miembros (cascade). No toca `follows` (CA.4). |
@@ -136,9 +136,10 @@ hacer la misma limpieza; se deja un helper único `remove_from_owner_lists(db, o
 - `404` si la lista no existe o no es del viewer.
 - `authorIds`: miembros que el viewer sigue con follow `ACCEPTED` y sin block en ninguna dirección. La
   condición de follow se vuelve a verificar acá como defensa, aunque §4.3 ya los limpie.
-- Los silenciados **no se sacan de la lista** pero se devuelven en `mutedAuthorIds` y post los excluye del
-  feed, igual que «Siguiendo» (decisión de quien escribe la spec: silenciar es «no quiero ver», no «sacalo de
-  mis listas»).
+- Los silenciados **no se sacan de la lista** (silenciar es «no quiero ver», no «sacalo de mis listas») pero no
+  entran en `authorIds`. `mutedAuthorIds` trae **todos** los silenciados del viewer, no sólo los miembros, igual
+  que `/internal/feed-authors`: post lo usa también para descartar reposts cuyo original es de un silenciado, así
+  que con sólo los miembros un repost de un silenciado ajeno a la lista se vería en la lista y no en «Siguiendo».
 
 ### 4.5 post-service — feed de una lista
 
