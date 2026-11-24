@@ -13,21 +13,21 @@ El enunciado pide al menos una funcionalidad de IA acordada con el tutor. Se pre
 Los enlaces de la tabla conservan las alternativas históricas. La versión aprobada referenciada por los trackers es la [Propuesta IA v2](https://drive.google.com/file/d/1J0_mQXZmVabPJBwq-39QUvoKYceYzBvi/view). Sus criterios implementables están desglosados en #280–#286 y #294. Deben verificarse los modelos disponibles, permisos y costos; un nombre escrito en un tracker no prueba disponibilidad en la cuenta.
 
 
-## Estado contrastado el 23/11/2026
+## Estado contrastado el 24/11/2026
 
 Auditoría de los trackers, código y recursos AWS/EKS. Se leyó la versión completa de cinco páginas de «UdeSA-X - Propuesta IA v2.pdf» aportada por Fran (secciones 1–8), además de los criterios de los issues. Hay una diferencia a resolver: algunos issues citan §9 y 200 búsquedas web globales/día, que no figuran en esa versión del PDF.
 
 | Trabajo | Sprint actual | Hecho / pendiente |
 |---|---|---|
-| #281 Embeddings y búsqueda semántica | 12 | Cliente Bedrock, job de pendientes, guardado BSON float32 y protección frente a borrado/cambio integrados. Modelo elegido en el spike: Cohere Embed v4, 512 dimensiones. No existe todavía `GET /posts/semantic-search` ni su ruta Gateway. Faltan integración productiva y criterios completos. |
+| #281 Embeddings y búsqueda semántica | 12 | Cliente Bedrock, job de pendientes, guardado BSON float32 y protección frente a borrado/cambio integrados. Modelo elegido en el spike: Cohere Embed v4, 512 dimensiones. En main todavía falta la búsqueda semántica. [Post #66 de Martín](https://github.com/tds-gx-2s2026/post-service/pull/66) implementa el endpoint; [Post #68](https://github.com/tds-gx-2s2026/post-service/pull/68) agrega cancelación y prueba HTTP/Atlas real sobre su rama. [Gateway #307](https://github.com/tds-gx-2s2026/udesa-x/pull/307) agrega la ruta pública bajo cuota Redis y flag apagado. Faltan revisión/merge y evidencia productiva. |
 | #282 Backend «Para vos» | 11 | Tracker cerrado y backend/Gateway integrados. El cierre no sustituye la evidencia de evaluación: comprobar precision@10 >= 0,7 frente a popularidad con los usuarios sintéticos de la propuesta; el spike de vecinos no mide ese recorrido completo. |
 | #283 Pestaña «Para vos» | 12 | Mobile #61 sigue Draft. [Mobile #64](https://github.com/tds-gx-2s2026/udesa-x-mobile/pull/64) corrige refresh/paginación, mute/unmute y compatibilidad de temas/main, con 1.093 tests locales aprobados y revisión solicitada a Fede. Falta integrar/revisar el arreglo y verificar la feature nativa con el backend desplegado. |
 | #280 Conjunto de embeddings/feed/búsqueda | 12 | No se cierra hasta completar #281/#283 y el E2E productivo. Este documento actualiza el estado antiguo de propuestas. |
-| #284 ai-service y Explorar | 13 | En main sólo está el spike. [AI #1](https://github.com/tds-gx-2s2026/ai-service/pull/1) agrega la base HTTP, imagen, CI y CD por SHA con activación explícita, sin rutas de usuario ni AWS runtime. [AI #2](https://github.com/tds-gx-2s2026/ai-service/pull/2) agrega agente privado con JWT delegado a Identity, tools read-only, SSE, citas validadas y fallbacks; límites confirmados en ADR 0012 (4 llamadas de modelo, hasta 3 tools/ronda, 45 s). Faltan revisión/merge, IRSA/Haiku, #281 productivo, Gateway/cuotas, evals y evidencia desplegada. |
+| #284 ai-service y Explorar | 13 | En main sólo está el spike. [AI #1](https://github.com/tds-gx-2s2026/ai-service/pull/1) agrega la base HTTP, imagen, CI y CD por SHA con activación explícita, sin rutas de usuario ni AWS runtime. [AI #2](https://github.com/tds-gx-2s2026/ai-service/pull/2) agrega agente privado con JWT delegado a Identity, tools read-only, SSE, citas validadas y fallbacks; límites confirmados en ADR 0012 (4 llamadas de modelo, hasta 3 tools/ronda, 45 s). El rol dedicado Haiku ya fue creado con autorización explícita de Fran y permisos mínimos; falta ai-service-sa por operador y smoke IRSA. [Gateway #307](https://github.com/tds-gx-2s2026/udesa-x/pull/307) implementa SSE y cuotas Redis persistentes confirmadas por Fran. Faltan revisión/merge, Redis/PVC por operador, #281 productivo, evals y evidencia desplegada. |
 | #285 Verificar y notas de contexto | 13 | Faltan workers, proveedor web, caché, borradores y publicación humana de notas. La política de caché de la propuesta requiere una decisión nueva (ver abajo). |
-| #286 App del asistente | 13 | [Mobile #65](https://github.com/tds-gx-2s2026/udesa-x-mobile/pull/65) prepara interfaz Explorar/SSE con entrada en Buscar, citas, cancelación y errores, en Draft: pruebas locales aprobadas pero visual/nativo/E2E pendientes. Falta revisar/integrar y habilitar #284; Verificar, feedback y notas siguen dependiendo de contratos #285/observabilidad. |
+| #286 App del asistente | 13 | [Mobile #65](https://github.com/tds-gx-2s2026/udesa-x-mobile/pull/65) prepara interfaz Explorar/SSE con entrada en Buscar, citas, cancelación y errores, en Draft: pruebas locales aprobadas (558 unitarios, 554 componentes), correcciones de refresh ante 401 sin repetir POST, BOM y enlaces Android; visual/nativo/E2E pendientes. Falta revisar/integrar y habilitar #284; Verificar, feedback y notas siguen dependiendo de contratos #285/observabilidad. |
 | #294 Langfuse | 12 | Base e instrumentación de embeddings integradas (#59/#63 de Post). Pendientes evidencia real de tokens/costo, acceso del tutor y criterio de correlación. #279 agrega evals, scores y observabilidad de agentes. |
-| #277 Cola | 12 | [Post #64](https://github.com/tds-gx-2s2026/post-service/pull/64) contiene implementación y CI con SQS emulado/Mongo. SQS, DLQ y rol dedicado ya creados; falta aplicar post-service-sa con un operador autorizado, revisión/merge y prueba real de IRSA y embeddings desplegados. |
+| #277 Cola | 12 | [Post #64](https://github.com/tds-gx-2s2026/post-service/pull/64) contiene implementación y CI aprobado con SQS emulado/Mongo, lotes de diez y recuperación automática de pendientes a los 30 minutos confirmada por Fran. SQS, DLQ, rol dedicado y post-service-sa ya están creados; faltan revisión/merge y prueba real de IRSA/embeddings desplegados. |
 
 Los sprints son la asignación actual del backlog, incluidos arrastres de sprints anteriores; no equivalen a estado Done.
 
@@ -50,7 +50,7 @@ La implementación debe conservar el límite de dominio de Post y el formato de 
 - Mantener la validación de elegibilidad y la escritura condicional: un post borrado/cambiado no debe recibir un vector obsoleto. Evitar doble procesamiento con el job anterior y definir el backfill.
 - Conservar observabilidad saneada, permisos mínimos y credenciales fuera de Git. Probar productor/consumidor contra broker o emulador en CI y demostrar el flujo desplegado.
 
-Fran confirmó SQS con IRSA el 23/11/2026. El [ADR 0011](adr/0011-embeddings-por-sqs-con-irsa.md) registra el flujo y sus garantías. No cambia los eventos de notificaciones del ADR 0007. SQS, DLQ y rol dedicado con boundary y confianza restringida a `tds-group-2:post-service-sa` fueron creados y verificados. El envío/recepción/eliminación de un mensaje de prueba con la identidad CLI pasó; eso no acredita IRSA desde EKS. Falta que un operador autorizado aplique la ServiceAccount, revisión/merge de Post #64, activación y evidencia productiva.
+Fran confirmó SQS con IRSA el 23/11/2026. El [ADR 0011](adr/0011-embeddings-por-sqs-con-irsa.md) registra el flujo y sus garantías. No cambia los eventos de notificaciones del ADR 0007. SQS, DLQ y rol dedicado con boundary y confianza restringida a `tds-group-2:post-service-sa` fueron creados y verificados. El envío/recepción/eliminación de un mensaje de prueba con la identidad CLI pasó; eso no acredita IRSA desde EKS. La cátedra ya aplicó post-service-sa y su anotación al rol correcto fue verificada el 24/11. Faltan revisión/merge de Post #64, activación y evidencia productiva.
 
 ## Decisiones y evidencia faltantes de IA
 
@@ -81,3 +81,11 @@ Fran confirmó SQS con IRSA el 23/11/2026. El [ADR 0011](adr/0011-embeddings-por
 No se cierran #277/#279/#284 por tener infraestructura preparada o un health check verde.
 
 La implementación de Explorar recibió 403 AccessDenied al probar el perfil Haiku con la identidad CLI y posts ficticios. Se verificó fallback; no se obtuvo respuesta exitosa del modelo ni se ampliaron permisos IAM. No confundir pruebas simuladas aprobadas con integración Bedrock/IRSA productiva.
+
+
+### Permisos concretos pendientes — 24/11
+
+- AI: el rol `tds-group-2-ai-haiku` y su política dedicada ya existen. El operador debe aplicar la ServiceAccount de [AI #2, ops/haiku](https://github.com/tds-gx-2s2026/ai-service/tree/feat/284-explore-agent/ops/haiku). No recrear el perfil ni ampliar el rol de Post. El boundary y la invocación efectiva se comprueban desde el pod, todavía no disponibles.
+- Redis: la cuenta del grupo no puede crear StatefulSets, PVC ni NetworkPolicies y no puede listar StorageClasses. El operador debe revisar/aplicar los templates de [Gateway #307](https://github.com/tds-gx-2s2026/udesa-x/pull/307) y definir StorageClass/Secret. No se ejecutaron recursos nuevos en EKS. AOF/fsync always probado con reinicio real local; no prueba PVC productivo.
+- Quota: AI+Redis completarían 8/8 pods; los seis Deployments actuales usan Recreate, verificado por lectura. No se pidió ampliar Namespace ni tocar Ingress.
+- Ningún issue se cierra con las pruebas locales. El asistente conserva el flag apagado hasta dependencias, revisión y E2E.
