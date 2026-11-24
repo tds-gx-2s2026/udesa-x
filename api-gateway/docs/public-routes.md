@@ -73,6 +73,25 @@ Las rutas `/api/identity/admin/admins/**` (#50) solo admiten el rol `SUPERADMIN`
 
 El prefijo `/api/posts/media` distingue las imágenes y videos de publicaciones de las imágenes de Identity. El Gateway reenvía `Range` y devuelve el `206` o el `416` de Post con sus headers ([#34](../../docs/specs/34-post-con-video.md)). `/api/profiles/:userId` compone identidad, grafo social y publicaciones, por eso su dueño público es Post.
 
+## AI
+
+| Método público | Ruta pública | Upstream |
+|---|---|---|
+| POST | `/api/ai/assistant` | `/ai/assistant` |
+
+Explorar (#284) requiere `AI_ASSISTANT_ENABLED=true`, un JWT válido y una sesión vigente. Con el flag
+apagado, el POST y su preflight responden 404. El Gateway reenvía el Bearer y el JSON
+`{ "pregunta": "…", "post_id": "opcional" }`. El upstream recibe el path canónico.
+Los parámetros de consulta se descartan porque el contrato del asistente usa el body.
+
+La cuota es de 20 consultas en 24 horas por usuario autenticado. Al agotarla, el Gateway responde
+429 con un mensaje en español y `Retry-After`. La cuota general por IP se sigue aplicando.
+La [configuración](../README.md#explorar-284) describe los límites del almacenamiento en memoria.
+
+El Gateway transmite los eventos SSE a medida que llegan, con `Cache-Control: no-store` y
+`X-Accel-Buffering: no`. Cerrar la conexión del cliente cancela la conexión hacia AI.
+La ruta tiene un timeout de inactividad de 50 s, separado del plazo de 45 s de AI.
+
 ## Social
 
 | Método público | Ruta pública | Upstream |

@@ -77,6 +77,30 @@ describe('gateway config', () => {
       JWT_SECRET: 'a'.repeat(32), INTERNAL_API_KEY: 'test-key', NOTIFICATION_SERVICE_URL: value,
     })).toThrow();
   });
+
+  describe('assistant configuration', () => {
+    const secrets = { JWT_SECRET: 'a'.repeat(32), INTERNAL_API_KEY: 'test-key' };
+
+    it('requires opting in even when an upstream is configured', () => {
+      expect(loadConfig({ ...secrets, AI_SERVICE_URL: 'http://ai-service:3000' }).aiServiceUrl).toBeUndefined();
+      expect(loadConfig({ ...secrets, AI_ASSISTANT_ENABLED: 'false', AI_SERVICE_URL: 'invalid' }).aiServiceUrl).toBeUndefined();
+    });
+
+    it('canonicalizes the configured origin', () => {
+      expect(loadConfig({ ...secrets, AI_ASSISTANT_ENABLED: 'true', AI_SERVICE_URL: 'http://ai-service:3000/' }).aiServiceUrl)
+        .toBe('http://ai-service:3000');
+    });
+
+    it('rejects an invalid feature flag', () => {
+      expect(() => loadConfig({ ...secrets, AI_ASSISTANT_ENABLED: 'yes' })).toThrow('AI_ASSISTANT_ENABLED');
+    });
+
+    it.each([undefined, 'invalid', 'ftp://ai', 'http://user:pass@ai', 'http://ai/path', 'http://ai/?x=y', 'http://ai/#hash'])(
+      'requires a plain HTTP(S) origin when enabled (%s)', (origin) => {
+        expect(() => loadConfig({ ...secrets, AI_ASSISTANT_ENABLED: 'true', AI_SERVICE_URL: origin })).toThrow('AI_SERVICE_URL');
+      },
+    );
+  });
 });
 
 it.each([{}, {JWT_SECRET:'short',INTERNAL_API_KEY:'key'}, {JWT_SECRET:'a'.repeat(32)}])('fails startup without valid server credentials: %j', env => {

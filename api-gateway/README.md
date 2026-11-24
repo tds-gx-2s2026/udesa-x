@@ -64,6 +64,8 @@ El compose usa `host.docker.internal` para alcanzar esos procesos sin acoplar su
 | `SOCIAL_SERVICE_URL` | `http://social-service:8000` | Origen privado de Social. |
 | `NOTIFICATION_SERVICE_URL` | `http://notification-service:8000` | Origen privado de Notification. |
 | `MESSAGING_SERVICE_URL` | `http://messaging-service:8000` | Origen privado de Messaging. |
+| `AI_ASSISTANT_ENABLED` | `false` | Habilita el POST autenticado de Explorar. |
+| `AI_SERVICE_URL` | vacío | Origen HTTP(S) privado de AI, obligatorio al habilitar Explorar. |
 | `CORS_ORIGINS` | vacío | Lista CSV de orígenes web permitidos. Las apps nativas no dependen de CORS. |
 | `RATE_LIMIT_WINDOW_MS` | `900000` | Ventana del límite global. |
 | `RATE_LIMIT_MAX` | `300` | Solicitudes máximas por IP y ventana. |
@@ -77,6 +79,17 @@ El Gateway se despliega en EKS (`tds-group-2`) con los manifiestos de [`api-gate
 En el cluster el tráfico llega por CloudFront y después por el ALB (dos proxies), así que el deploy usa `TRUST_PROXY_HOPS=2` y el Gateway solo es accesible a través de esa cadena. Todas las rutas de acceso deben tener la misma cantidad de saltos; el balanceador debe administrar `X-Forwarded-For`. El Gateway usa esa IP para la cuota antes de eliminar los headers de forwarding al enviar al backend.
 
 Los preflights CORS y OPTIONS inválidos consumen cuota. `GET /api/health` y `OPTIONS /api/health` quedan exentos. Las lecturas de media usan su propia cuota (`MEDIA_RATE_LIMIT_MAX`): una página del feed carga muchas imágenes y, con la cuota general, agotaría el límite de la API para todos los clientes detrás de la misma IP. Las subidas de media siguen en la cuota general. Al agotar cualquiera de las dos cuotas el Gateway responde `429` con `{"error":"Too many requests, please try again later"}` y los headers `RateLimit`, `RateLimit-Policy` y `Retry-After`.
+
+### Explorar (#284)
+
+El [contrato de Explorar](docs/public-routes.md#ai) puede probarse con Identity y AI simulados mediante
+`npx vitest run test/integration/assistant.test.ts`. La ruta se habilita con `AI_ASSISTANT_ENABLED=true`
+y un `AI_SERVICE_URL` privado, por ejemplo `http://127.0.0.1:3000` en desarrollo.
+
+El Gateway aplica 20 consultas por usuario en una ventana de 24 horas desde su primera consulta.
+Usa el almacén en memoria de los otros límites del Gateway. Cada instancia cuenta por separado y un
+reinicio reinicia las ventanas. Para sostener el límite entre reinicios o réplicas hace falta un
+almacén compartido y persistente. La cuota de Verificar forma parte de la integración de #285.
 
 **URLs de media:** identity y post emiten URLs públicas con los prefijos documentados en [el contrato](docs/public-routes.md#urls-de-media). El prefijo se configura por entorno con `MEDIA_PUBLIC_PREFIX`.
 

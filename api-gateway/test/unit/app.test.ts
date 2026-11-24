@@ -31,8 +31,82 @@ function fakeProxies(spy = vi.fn()): Record<ServiceName, RequestHandler> {
     spy({ url: req.url, headers: req.headers });
     res.status(200).json({ proxied: true });
   };
-  return { identity: handler, post: handler, social: handler, notification: handler, messaging: handler };
+  return { identity: handler, post: handler, social: handler, notification: handler, messaging: handler, ai: handler };
 }
+
+describe('assistant route and quota', () => {
+  const path = '/api/ai/assistant';
+  const enabledConfig = { ...config, aiServiceUrl: 'http://ai.invalid' };
+  const subject = '550e8400-e29b-41d4-a716-446655440000';
+  const otherSubject = '550e8400-e29b-41d4-a716-446655440001';
+
+  it('hides the POST and preflight by default', async () => {
+    const proxy = vi.fn();
+    const authenticate = vi.fn(async () => subject);
+    const app = createApp(config, { proxies: fakeProxies(proxy), authenticate });
+    expect((await request(app).post(path)).status).toBe(404);
+    expect((await request(app).options(path).set('Access-Control-Request-Method', 'POST')).status).toBe(404);
+    expect(authenticate).not.toHaveBeenCalled();
+    expect(proxy).not.toHaveBeenCalled();
+  });
+
+  it('allows only the assistant POST and its CORS preflight', async () => {
+    const proxy = vi.fn();
+    const authenticate = vi.fn(async () => subject);
+    const app = createApp(enabledConfig, { proxies: fakeProxies(proxy), authenticate });
+    const preflight = await request(app).options(path)
+      .set('Origin', 'https://mobile.example').set('Access-Control-Request-Method', 'POST');
+    expect(preflight.status).toBe(204);
+    expect(preflight.headers['access-control-allow-origin']).toBe('https://mobile.example');
+    expect((await request(app).get(path)).status).toBe(404);
+    expect((await request(app).post('/api/ai/internal')).status).toBe(404);
+    expect(authenticate).not.toHaveBeenCalled();
+    expect(proxy).not.toHaveBeenCalled();
+  });
+
+  it('fails closed if authentication does not return a subject', async () => {
+    const proxy = vi.fn();
+    const app = createApp(enabledConfig, { proxies: fakeProxies(proxy) });
+    const response = await request(app).post(path).set('X-User-Id', subject);
+    expect(response.status).toBe(503);
+    expect(response.headers['cache-control']).toBe('no-store');
+    expect(proxy).not.toHaveBeenCalled();
+  });
+
+  it('limits concurrent assistant requests by user, including across sessions', async () => {
+    const proxy = vi.fn();
+    const authenticate = async (authorization: string | undefined) =>
+      authorization === 'Bearer second-user' ? otherSubject : subject;
+    const app = createApp(enabledConfig, { proxies: fakeProxies(proxy), authenticate });
+    const responses = await Promise.all(Array.from({ length: 21 }, (_, index) => request(app).post(path)
+      .set('Authorization', `Bearer session-${index % 2}`).set('X-User-Id', `ignored-${index}`)));
+    expect(responses.filter((response) => response.status === 200)).toHaveLength(20);
+    const limited = responses.filter((response) => response.status === 429);
+    expect(limited).toHaveLength(1);
+    expect(limited[0]?.body.error).toMatch(/20 consultas diarias/);
+    expect(Number(limited[0]?.headers['retry-after'])).toBeGreaterThan(0);
+    expect(limited[0]?.headers['cache-control']).toBe('no-store');
+    expect(proxy).toHaveBeenCalledTimes(20);
+    expect((await request(app).post(path).set('Authorization', 'Bearer second-user')).status).toBe(200);
+    expect((await request(app).get('/api/posts/feed')).status).toBe(200);
+  });
+
+  it('allows another consultation when the 24-hour window expires', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    try {
+      const now = Date.now();
+      const app = createApp(enabledConfig, { proxies: fakeProxies(), authenticate: async () => subject });
+      const initial = await Promise.all(Array.from({ length: 20 }, () => request(app).post(path)));
+      expect(initial.every((response) => response.status === 200)).toBe(true);
+      vi.setSystemTime(now + 24 * 60 * 60 * 1000 - 1000);
+      expect((await request(app).post(path)).status).toBe(429);
+      vi.setSystemTime(now + 24 * 60 * 60 * 1000 + 1000);
+      expect((await request(app).post(path)).status).toBe(200);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+});
 
 describe('gateway app', () => {
   it.each([

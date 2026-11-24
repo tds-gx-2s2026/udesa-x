@@ -9,6 +9,7 @@ export interface GatewayConfig {
   socialUrl: string;
   notificationUrl: string;
   messagingUrl: string;
+  aiServiceUrl?: string;
   corsOrigins: string[];
   rateLimitWindowMs: number;
   rateLimitMax: number;
@@ -18,6 +19,7 @@ export interface GatewayConfig {
 }
 
 export function loadConfig(env: NodeJS.ProcessEnv = process.env): GatewayConfig {
+  const aiServiceUrl = assistantOrigin(env);
   return {
     port: integer(env.PORT, 8088),
     trustProxyHops: nonNegativeInteger(env.TRUST_PROXY_HOPS),
@@ -26,6 +28,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): GatewayConfig 
     socialUrl: url(env.SOCIAL_SERVICE_URL, 'http://social-service:8000'),
     notificationUrl: url(env.NOTIFICATION_SERVICE_URL, 'http://notification-service:8000'),
     messagingUrl: url(env.MESSAGING_SERVICE_URL, 'http://messaging-service:8000'),
+    ...(aiServiceUrl ? { aiServiceUrl } : {}),
     corsOrigins: csv(env.CORS_ORIGINS),
     rateLimitWindowMs: integer(env.RATE_LIMIT_WINDOW_MS, 15 * 60 * 1000),
     rateLimitMax: integer(env.RATE_LIMIT_MAX, 300),
@@ -38,6 +41,20 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): GatewayConfig 
     internalApiKey: secret(env.INTERNAL_API_KEY, "INTERNAL_API_KEY", 1),
     identityStateTimeoutMs: integer(env.IDENTITY_STATE_TIMEOUT_MS, 2000),
   };
+}
+
+function assistantOrigin(env: NodeJS.ProcessEnv): string | undefined {
+  const enabled = env.AI_ASSISTANT_ENABLED ?? 'false';
+  if (enabled === 'false') return;
+  if (enabled !== 'true') throw new Error('AI_ASSISTANT_ENABLED must be true or false');
+
+  const value = env.AI_SERVICE_URL ?? '';
+  const origin = URL.canParse(value) ? new URL(value) : undefined;
+  if (!origin || !['http:', 'https:'].includes(origin.protocol) || origin.pathname !== '/' ||
+      origin.username || origin.password || origin.search || origin.hash) {
+    throw new Error('AI_SERVICE_URL must be an HTTP(S) origin when the assistant is enabled');
+  }
+  return origin.origin;
 }
 
 function integer(value: string | undefined, fallback: number, name?: string): number {
