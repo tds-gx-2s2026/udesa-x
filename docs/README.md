@@ -40,6 +40,7 @@ udesa-x (transversales)
 - [#32 Citar post (Quote Tweet)](specs/32-citar-post.md): tipo `QUOTE`, post original embebido, contador de citas y tombstone del original *(borrador)*
 - [#45/#148 Evidencia Android local con FCM real](evidence/45-android-2026-11-02/README.md): foreground, background, arranque en frío, rotación, token inválido y logout.
 - [#44 Silenciar usuario](specs/44-silenciar-usuario.md): relación privada, feed y supresión de push
+- [#42 Listas personalizadas](specs/42-listas-personalizadas.md): listas privadas en Social, limpieza en unfollow/block y feed por lista *(borrador)*
 - [#16 Feedback](specs/16-feedback.md): persistencia, límite por usuario y entrega SMTP reintentable
 - [#61 Bandeja de feedback](specs/61-bandeja-de-feedback.md): estados Leído/Resuelto, rutas admin y conservación del reporte
 - [#34 Post con Video](specs/34-post-con-video.md): subida, validación de MP4, lectura con `Range` y reproducción en la app
