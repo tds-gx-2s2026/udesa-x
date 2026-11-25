@@ -97,3 +97,5 @@ Soporte optativo de OpenTelemetry (`NodeSDK`) y Pino como en Clase 9: métricas,
 ## Asistente (implementación deshabilitada por defecto)
 
 [Contrato, SSE, cuota Redis y habilitación](docs/assistant.md). Requiere revisión y dependencias; no se habilita por merge ni se despliega Redis desde el pipeline del Gateway.
+
+Integración con #306: se incorporan sus pruebas de JWT/Identity y SSE incremental/cancelación en el proxy real, manteniendo una sola implementación, flag ASSISTANT_ENABLED y cuota Redis acordados en ADR 0013. Los tests del transporte inyectan una cuota sintética; las suites Redis separadas prueban el contador real.
