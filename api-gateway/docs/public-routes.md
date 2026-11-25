@@ -73,6 +73,25 @@ Las rutas `/api/identity/admin/admins/**` (#50) solo admiten el rol `SUPERADMIN`
 
 El prefijo `/api/posts/media` distingue las imágenes y videos de publicaciones de las imágenes de Identity. El Gateway reenvía `Range` y devuelve el `206` o el `416` de Post con sus headers ([#34](../../docs/specs/34-post-con-video.md)). `/api/profiles/:userId` compone identidad, grafo social y publicaciones, por eso su dueño público es Post.
 
+## AI
+
+| Método público | Ruta pública | Upstream |
+|---|---|---|
+| POST | `/api/ai/assistant` | `/ai/assistant` |
+
+Explorar (#284) requiere `ASSISTANT_ENABLED=true`, un JWT válido y una sesión vigente. Con el flag
+apagado, el POST y su preflight responden 404. El Gateway reenvía el Bearer y el JSON
+`{ "pregunta": "…", "post_id": "opcional" }`. El upstream recibe el path canónico.
+Los parámetros de consulta se descartan porque el contrato del asistente usa el body.
+
+La cuota es de 20 consultas por usuario y día UTC, compartidas mediante Redis. Al agotarla, el Gateway responde
+429 con un mensaje claro y `Retry-After`. La cuota general por IP se sigue aplicando.
+La [configuración](assistant.md) describe el contador compartido: reiniciar sólo Gateway conserva las cuotas; reiniciar Redis las resetea.
+
+El Gateway transmite los eventos SSE a medida que llegan, con `Cache-Control: no-store` y
+`X-Accel-Buffering: no`. Cerrar la conexión del cliente cancela la conexión hacia AI.
+La ruta tiene un timeout de inactividad de 50 s, separado del plazo de 45 s de AI.
+
 ## Social
 
 | Método público | Ruta pública | Upstream |
@@ -189,3 +208,5 @@ La búsqueda de usuarios se enruta sin composición ni cambios de resultados. Id
 El login administrativo es anónimo: Identity verifica credenciales, rol y lockout. Esta ruta exacta no publica el resto de `/auth/admin/**`. Backoffice usa `VITE_GATEWAY_URL=<origen>/api`; `VITE_API_BASE_URL` queda solo como opción de desarrollo directo contra identity.
 
 Las listas de followers/following y de bloqueos se publican bajo `/api/social` (ver la tabla de arriba). Los endpoints de baja de Post #32 y Social #16 son internos y permanecen rechazados también con prefijos de servicio.
+
+`GET /api/posts/semantic-search?q=&days=&limit=` comparte ese cupo y flag; ver el [contrato del asistente](assistant.md). Redis caído responde 503 antes de llamar al modelo, sin contador local de respaldo.

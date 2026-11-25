@@ -1,4 +1,5 @@
 export interface GatewayConfig {
+  assistant?: { aiUrl: string; redisUrl: string };
   jwtSecret: string;
   internalApiKey: string;
   identityStateTimeoutMs: number;
@@ -18,7 +19,20 @@ export interface GatewayConfig {
 }
 
 export function loadConfig(env: NodeJS.ProcessEnv = process.env): GatewayConfig {
+  const flag = env.ASSISTANT_ENABLED ?? 'false';
+  if (!['true', 'false'].includes(flag)) throw new Error('ASSISTANT_ENABLED must be true or false');
+  let assistant: GatewayConfig['assistant'];
+  if (flag === 'true') {
+    try {
+      const parsed = new URL(env.ASSISTANT_REDIS_URL ?? '');
+      if (!['redis:', 'rediss:'].includes(parsed.protocol) || !parsed.hostname) throw new Error();
+    } catch { throw new Error('ASSISTANT_REDIS_URL must be a Redis URL'); }
+    const aiUrl = new URL(url(env.AI_SERVICE_URL, 'http://ai-service:3000'));
+    if (aiUrl.username || aiUrl.password || aiUrl.search || aiUrl.hash || aiUrl.pathname !== '/') throw new Error('AI_SERVICE_URL must be an HTTP(S) origin');
+    assistant = { aiUrl: aiUrl.origin, redisUrl: env.ASSISTANT_REDIS_URL! };
+  }
   return {
+    ...(assistant ? { assistant } : {}),
     port: integer(env.PORT, 8088),
     trustProxyHops: nonNegativeInteger(env.TRUST_PROXY_HOPS),
     identityUrl: url(env.IDENTITY_SERVICE_URL, 'http://identity-service:8080'),

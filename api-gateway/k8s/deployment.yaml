@@ -25,6 +25,23 @@ spec:
             - containerPort: 8088
               name: http
           env:
+            - name: ASSISTANT_ENABLED
+              valueFrom:
+                secretKeyRef:
+                  name: api-gateway-secret
+                  key: assistant-enabled
+                  optional: true
+            - name: ASSISTANT_REDIS_URL
+              valueFrom:
+                secretKeyRef:
+                  name: api-gateway-secret
+                  key: assistant-redis-url
+                  optional: true
+            - name: AI_SERVICE_URL
+              valueFrom:
+                configMapKeyRef:
+                  name: api-gateway-config
+                  key: ai-service-url
             - name: OTEL_ENABLED
               valueFrom:
                 secretKeyRef:

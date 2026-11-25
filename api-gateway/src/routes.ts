@@ -1,4 +1,4 @@
-export type ServiceName = 'identity' | 'post' | 'social' | 'notification' | 'messaging';
+export type ServiceName = 'identity' | 'post' | 'social' | 'notification' | 'messaging' | 'ai';
 
 export type Role = 'USER' | 'MODERATOR' | 'SUPERADMIN';
 export interface PublicRoute {
@@ -21,6 +21,14 @@ const postMedia = (path: string): string => path.replace(/^\/posts\/media/, '/me
 const UUID = '[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}';
 
 export const PUBLIC_ROUTES: readonly PublicRoute[] = [
+  { methods: ['GET'], telemetryPath: '/api/posts/semantic-search',
+    publicPattern: /^\/posts\/semantic-search\/?$/, service: 'post', rewrite: keep,
+    description: 'Semantic post search for the assistant (#281)',
+  },
+  { methods: ['POST'], telemetryPath: '/api/ai/assistant',
+    publicPattern: /^\/ai\/assistant\/?$/, service: 'ai', rewrite: keep,
+    description: 'Read-only Explore assistant (#284)',
+  },
   {
     methods: ['POST'], telemetryPath: '/api/identity/users/me/feedback',
     publicPattern: /^\/identity\/users\/me\/feedback\/?$/,
@@ -257,7 +265,7 @@ export const PUBLIC_ROUTES: readonly PublicRoute[] = [
   {
     methods: ['GET', 'DELETE'],
     telemetryPath: '/api/posts/:id',
-    publicPattern: /^\/posts\/(?!trending(?:\/|$)|feed(?:\/|$)|for-you(?:\/|$)|search(?:\/|$)|media(?:\/|$)|bookmarks(?:\/|$))[^/]+\/?$/,
+    publicPattern: /^\/posts\/(?![sS][eE][mM][aA][nN][tT][iI][cC]-[sS][eE][aA][rR][cC][hH](?:\/|$)|trending(?:\/|$)|feed(?:\/|$)|for-you(?:\/|$)|search(?:\/|$)|media(?:\/|$)|bookmarks(?:\/|$))[^/]+\/?$/,
     service: 'post',
     rewrite: keep,
     description: 'Read or delete post',
