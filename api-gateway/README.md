@@ -99,3 +99,6 @@ Soporte optativo de OpenTelemetry (`NodeSDK`) y Pino como en Clase 9: métricas,
 [Contrato, SSE, cuota Redis y habilitación](docs/assistant.md). Requiere revisión y dependencias; no se habilita por merge ni se despliega Redis desde el pipeline del Gateway.
 
 Integración con #306: se incorporan sus pruebas de JWT/Identity y SSE incremental/cancelación en el proxy real, manteniendo una sola implementación, flag ASSISTANT_ENABLED y cuota Redis acordados en ADR 0013. Los tests del transporte inyectan una cuota sintética; las suites Redis separadas prueban el contador real.
+
+### Correcciones de revisión del asistente — 25/11
+Las variantes no canónicas de semantic-search (incluidas mayúsculas) no pueden caer en /posts/:id: reciben 404 sin upstream ni consumo de cuota. El transporte SSE propaga traceparent/X-Request-Id mediante telemetry.proxyStart y cierra el span con proxyEnd, conservando X-Served-By.

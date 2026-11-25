@@ -26,6 +26,13 @@ describe('assistant admission', () => {
     expect(consume).toHaveBeenCalledWith(subject);
     expect(called.mock.calls[0]![0]['x-user-id']).toBeUndefined();
   });
+  it.each(['/api/posts/SEMANTIC-SEARCH', '/api/posts/Semantic-Search', '/api/posts/semantic-SEARCH/'])('rejects noncanonical semantic routes without proxying %s', async (path) => {
+    const { app, called, consume } = setup();
+    expect((await request(app).get(path + '?q=clase')).status).toBe(404);
+    expect(called).not.toHaveBeenCalled(); expect(consume).not.toHaveBeenCalled();
+    const disabled = createApp(loadConfig({ JWT_SECRET: 'x'.repeat(32), INTERNAL_API_KEY: 'test' }));
+    expect((await request(disabled).get(path + '?q=clase')).status).toBe(404);
+  });
   it('returns clear 429 and Retry-After without invoking AI', async () => {
     const { app, consume, called } = setup(); consume.mockResolvedValue({ allowed: false, retryAfter: 99 });
     const response = await request(app).post('/api/ai/assistant').send({ pregunta: 'hola' });
@@ -90,7 +97,7 @@ describe('assistant streaming proxy', () => {
     const frames = 'event: progreso\ndata: {"fase":"buscando"}\n\nevent: fin\ndata: {}\n\n';
     const fetcher = vi.fn().mockResolvedValue(new Response(frames, { headers: { 'Content-Type': 'text/event-stream' } }));
     const response = await request(app(fetcher)).post('/api/ai/assistant?token=never-forward').set('Authorization','Bearer jwt').send({ pregunta: 'hola' });
-    expect(response.status).toBe(200); expect(response.text).toBe(frames); expect(response.headers['x-accel-buffering']).toBe('no');
+    expect(response.status).toBe(200); expect(response.headers['x-served-by']).toBeTruthy(); expect(response.text).toBe(frames); expect(response.headers['x-accel-buffering']).toBe('no');
     expect(fetcher.mock.calls[0]![0]).toBe('http://ai-service:3000/ai/assistant');
     expect(fetcher.mock.calls[0]![1].headers.authorization).toBe('Bearer jwt');
     expect(fetcher).toHaveBeenCalledTimes(1);
@@ -105,4 +112,17 @@ describe('assistant streaming proxy', () => {
       expect(response.status).toBe(502); expect(response.text).not.toContain('secret');
     }
   });
+});
+
+it('propagates server telemetry into the streaming transport and closes the upstream span', async () => {
+  const start = vi.fn((_req, setHeader) => { setHeader('traceparent', 'server-trace'); setHeader('x-request-id', 'server-id'); });
+  const end = vi.fn();
+  const telemetry = { proxyStart: start, proxyEnd: end } as unknown as import('../../src/observability/telemetry.js').Telemetry;
+  const fetcher = vi.fn().mockResolvedValue(new Response('event: fin\ndata: {}\n\n', { headers: { 'Content-Type': 'text/event-stream' } }));
+  const { consume, authenticate } = setup();
+  const proxies = { ai: assistantProxy('http://ai-service:3000', fetcher, undefined, telemetry) } as Record<ServiceName, RequestHandler>;
+  const app = createApp(config(), { authenticate, proxies, assistantQuota: { consume, close() {} } });
+  await request(app).post('/api/ai/assistant').set('traceparent', 'forged').send({ pregunta: 'hola' });
+  expect(fetcher.mock.calls[0]![1].headers).toMatchObject({ traceparent: 'server-trace', 'x-request-id': 'server-id' });
+  expect(start).toHaveBeenCalledTimes(1); expect(end).toHaveBeenCalledWith(expect.anything(), 200);
 });

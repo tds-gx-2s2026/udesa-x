@@ -179,6 +179,7 @@ export function createApp(config: GatewayConfig, dependencies: AppDependencies =
           if (!await admitAssistant(subject, quota, response)) return;
           if (response.destroyed) return;
           for (const header of CLIENT_CONTROLLED_HEADERS) delete request.headers[header];
+          response.setHeader('X-Served-By', dependencies.hostname ?? process.env.HOSTNAME ?? 'api-gateway');
           proxies.ai(request, response, next);
         })().catch(next);
       });
@@ -206,7 +207,7 @@ export function createApp(config: GatewayConfig, dependencies: AppDependencies =
 
 function createProxies(config: GatewayConfig, telemetry?: Telemetry, stopping?: AbortSignal): Record<ServiceName, ExpressRequestHandler> {
   return {
-    ai: assistantProxy(config.assistant?.aiUrl ?? 'http://ai-service:3000', fetch, stopping),
+    ai: assistantProxy(config.assistant?.aiUrl ?? 'http://ai-service:3000', fetch, stopping, telemetry),
     identity: proxy(config.identityUrl, config.upstreamTimeoutMs, telemetry),
     post: proxy(config.postUrl, config.upstreamTimeoutMs, telemetry),
     social: proxy(config.socialUrl, config.upstreamTimeoutMs, telemetry),

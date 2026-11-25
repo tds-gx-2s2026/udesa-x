@@ -265,7 +265,7 @@ export const PUBLIC_ROUTES: readonly PublicRoute[] = [
   {
     methods: ['GET', 'DELETE'],
     telemetryPath: '/api/posts/:id',
-    publicPattern: /^\/posts\/(?!trending(?:\/|$)|feed(?:\/|$)|for-you(?:\/|$)|search(?:\/|$)|media(?:\/|$)|bookmarks(?:\/|$))[^/]+\/?$/,
+    publicPattern: /^\/posts\/(?![sS][eE][mM][aA][nN][tT][iI][cC]-[sS][eE][aA][rR][cC][hH](?:\/|$)|trending(?:\/|$)|feed(?:\/|$)|for-you(?:\/|$)|search(?:\/|$)|media(?:\/|$)|bookmarks(?:\/|$))[^/]+\/?$/,
     service: 'post',
     rewrite: keep,
     description: 'Read or delete post',
