@@ -1,0 +1,102 @@
+name: RDS - ver administradores
+
+# Muestra en el log las cuentas MODERATOR y SUPERADMIN de identity_db (email,
+# handle, estado y fecha de alta). No modifica nada: el script corre en una
+# transacción de solo lectura. Sirve para saber con qué email se creó el
+# SUPERADMIN del bootstrap (#66) y recuperar el acceso al backoffice con
+# "Olvidé mi contraseña".
+#
+# Corre scripts/migracion-rds/ver-administradores.sql desde un Job dentro del
+# cluster, porque la instancia es privada (igual que rds-preparar.yml).
+#
+# A mano: Actions → RDS - ver administradores → Run workflow. El rol de AWS
+# solo se puede asumir desde main. Ojo: el log de la corrida lo ve cualquiera
+# con acceso de lectura al repo.
+#
+# Secrets del repo: RDS_ADMIN_PASSWORD.
+on:
+  workflow_dispatch:
+
+permissions:
+  id-token: write # OIDC: pedirle a AWS credenciales temporales
+  contents: read
+
+concurrency:
+  group: rds-ver-administradores
+  cancel-in-progress: false
+
+jobs:
+  ver:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      NAMESPACE: tds-group-2
+      JOB: rds-ver-admins-${{ github.run_id }}-${{ github.run_attempt }}
+      RDS_HOST: tds-group-2-db.cze2woweg3po.us-east-2.rds.amazonaws.com
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Verificar que está el secret
+        env:
+          RDS_ADMIN_PASSWORD: ${{ secrets.RDS_ADMIN_PASSWORD }}
+        run: |
+          if [ -z "$RDS_ADMIN_PASSWORD" ]; then
+            echo "::error::Falta el secret RDS_ADMIN_PASSWORD."
+            exit 1
+          fi
+
+      - name: Configurar credenciales de AWS (OIDC)
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ secrets.AWS_ROLE_ARN }}
+          role-session-name: gha-tds-group-2-rds-ver-administradores
+          aws-region: ${{ secrets.AWS_REGION }}
+
+      - name: Instalar kubectl
+        uses: azure/setup-kubectl@v4
+
+      - name: Conectar kubectl al cluster
+        run: aws eks update-kubeconfig --region "${{ secrets.AWS_REGION }}" --name "${{ secrets.EKS_CLUSTER_NAME }}" > /dev/null
+
+      # La contraseña pasa por un archivo privado en RUNNER_TEMP, nunca por la línea de comandos.
+      - name: Crear el Secret y el ConfigMap temporales
+        env:
+          RDS_ADMIN_PASSWORD: ${{ secrets.RDS_ADMIN_PASSWORD }}
+        run: |
+          umask 077
+          printf 'PGPASSWORD=%s\n' "$RDS_ADMIN_PASSWORD" > "$RUNNER_TEMP/rds.env"
+          kubectl create secret generic "$JOB" -n "$NAMESPACE" --from-env-file="$RUNNER_TEMP/rds.env"
+          rm -f "$RUNNER_TEMP/rds.env"
+          curl -fsSo "$RUNNER_TEMP/rds-ca.pem" https://truststore.pki.rds.amazonaws.com/global/global-bundle.pem
+          kubectl create configmap "$JOB" -n "$NAMESPACE" \
+            --from-file=ver-administradores.sql=scripts/migracion-rds/ver-administradores.sql \
+            --from-file=rds-ca.pem="$RUNNER_TEMP/rds-ca.pem"
+
+      - name: Correr el Job
+        run: |
+          # envsubst recibe los nombres literales de las únicas variables a reemplazar.
+          # shellcheck disable=SC2016
+          envsubst '${JOB} ${RDS_HOST}' < scripts/migracion-rds/k8s/ver-administradores-job.yaml | kubectl apply -f -
+          resultado=""
+          for _ in $(seq 1 30); do
+            estado=$(kubectl get job "$JOB" -n "$NAMESPACE" -o jsonpath='{.status.succeeded}/{.status.failed}')
+            case "$estado" in
+              1/*) resultado=ok; break ;;
+              */1) resultado=falla; break ;;
+            esac
+            sleep 5
+          done
+          kubectl logs "job/$JOB" -n "$NAMESPACE" || true
+          if [ "$resultado" != ok ]; then
+            kubectl describe job "$JOB" -n "$NAMESPACE" | tail -20 || true
+            echo "::error::El Job terminó con resultado '${resultado:-sin terminar}'."
+            exit 1
+          fi
+
+      - name: Borrar el Job, el Secret y el ConfigMap
+        if: always()
+        run: |
+          kubectl delete job "$JOB" -n "$NAMESPACE" --ignore-not-found --wait=false
+          kubectl delete secret "$JOB" -n "$NAMESPACE" --ignore-not-found
+          kubectl delete configmap "$JOB" -n "$NAMESPACE" --ignore-not-found
