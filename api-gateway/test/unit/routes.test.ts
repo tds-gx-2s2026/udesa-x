@@ -302,7 +302,7 @@ describe('notification center allowlist (#47)', () => {
   it.each([
     'not-an-objectid', '550e8400-e29b-41d4-a716-446655440000',
     id.slice(1), `${id}0`, '507g1f77bcf86cd799439011',
-    'unread-count', 'read-all', 'devices', 'internal', 'preferences',
+    'unread-count', 'read-all', 'devices', 'internal',
   ])('rejects invalid notification id %s', (notificationId) => {
     expect(matchPublicRoute('PATCH', `/notifications/${notificationId}/read`)).toBeNull();
     expect(matchPublicRoute('DELETE', `/notifications/${notificationId}`)).toBeNull();
@@ -323,27 +323,6 @@ describe('notification center allowlist (#47)', () => {
     ['POST', '/notifications/internal/events'],
   ])('does not expose %s %s', (method, path) => {
     expect(matchPublicRoute(method, path)).toBeNull();
-  });
-});
-
-describe('notification preferences allowlist (#49)', () => {
-  const path = '/notifications/preferences';
-
-  it.each(['GET', 'PATCH'])('keeps %s authenticated and preserves its path', (method) => {
-    for (const suffix of ['', '/']) {
-      expect(matchPublicRoute(method, `${path}${suffix}`)).toMatchObject({
-        service: 'notification', upstreamPath: path, anonymous: false,
-        roles: ['USER', 'MODERATOR', 'SUPERADMIN'],
-      });
-    }
-  });
-
-  it.each(['POST', 'PUT', 'DELETE', 'HEAD', 'OPTIONS'])('rejects %s', (method) => {
-    expect(matchPublicRoute(method, path)).toBeNull();
-  });
-
-  it.each([`${path}/extra`, '/notifications/preference', '/notifications/preferences//'])('does not expose %s', (other) => {
-    expect(matchPublicRoute('GET', other)).toBeNull();
   });
 });
 

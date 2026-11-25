@@ -367,14 +367,6 @@ export const PUBLIC_ROUTES: readonly PublicRoute[] = [
     description: 'Delete notification (#47)',
   },
   {
-    methods: ['GET', 'PATCH'],
-    telemetryPath: '/api/notifications/preferences',
-    publicPattern: /^\/notifications\/preferences\/?$/,
-    service: 'notification',
-    rewrite: keep,
-    description: 'Notification push preferences (#49)',
-  },
-  {
     methods: ['POST', 'DELETE'],
     telemetryPath: '/api/social/follows/:id',
     publicPattern: /^\/social\/follows\/[0-9a-f-]+\/?$/i,
