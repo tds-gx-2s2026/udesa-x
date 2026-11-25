@@ -1,0 +1,67 @@
+name: Assistant Redis Deploy
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+  id-token: write
+concurrency:
+  group: deploy-assistant-redis
+  cancel-in-progress: false
+jobs:
+  deploy:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Require successful CI for this main SHA
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const runs = await github.paginate(github.rest.actions.listWorkflowRuns, {
+              ...context.repo, workflow_id: 'api-gateway-ci.yml', branch: 'main',
+              event: 'push', head_sha: context.sha, per_page: 100,
+            });
+            const latest = runs.filter(r => r.head_sha === context.sha && r.head_branch === 'main' && r.event === 'push').sort((a,b) => b.id - a.id)[0];
+            if (!latest || latest.status !== 'completed' || latest.conclusion !== 'success') {
+              core.setFailed('The latest push CI for this exact main SHA must have succeeded');
+            }
+      - uses: actions/checkout@v4
+      - name: Render manifests without printing secrets
+        env:
+          ASSISTANT_REDIS_PASSWORD: ${{ secrets.ASSISTANT_REDIS_PASSWORD }}
+          REDIS_IMAGE: ${{ vars.ASSISTANT_REDIS_IMAGE }}
+        run: |
+          set -euo pipefail
+          [[ "$ASSISTANT_REDIS_PASSWORD" =~ ^[0-9a-fA-F]{64}$ ]] || { echo '::error::Configure a 64-character hex Redis password'; exit 1; }
+          [[ "$REDIS_IMAGE" =~ ^(docker.io/library/)?redis@sha256:[0-9a-f]{64}$ ]] || { echo '::error::Configure the official Redis image by digest'; exit 1; }
+          umask 077
+          envsubst '${ASSISTANT_REDIS_PASSWORD}' < assistant-redis/k8s/secret.template.yaml > "$RUNNER_TEMP/redis-secret.yaml"
+          envsubst '${REDIS_IMAGE}' < assistant-redis/k8s/deployment.template.yaml > "$RUNNER_TEMP/redis-deployment.yaml"
+          CONFIG_HASH=$(sha256sum "$RUNNER_TEMP/redis-secret.yaml" | cut -c1-16)
+          export CONFIG_HASH
+          # Trigger a pod recreation when the ACL/password changes.
+          python3 - <<'PY'
+          import os
+          from pathlib import Path
+          p = Path(os.environ['RUNNER_TEMP']) / 'redis-deployment.yaml'
+          s = p.read_text().replace('    metadata:\n      labels:', '    metadata:\n      annotations:\n        checksum/config: "' + os.environ['CONFIG_HASH'] + '"\n      labels:', 1)
+          p.write_text(s)
+          PY
+      - uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ secrets.AWS_ROLE_ARN }}
+          role-session-name: gha-tds-group-2-assistant-redis
+          aws-region: ${{ secrets.AWS_REGION }}
+      - uses: azure/setup-kubectl@v4
+      - name: Configure cluster
+        env:
+          AWS_REGION: ${{ secrets.AWS_REGION }}
+          CLUSTER: ${{ secrets.EKS_CLUSTER_NAME }}
+        run: aws eks update-kubeconfig --region "$AWS_REGION" --name "$CLUSTER"
+      - name: Deploy only Redis resources
+        run: |
+          set -euo pipefail
+          kubectl apply -f "$RUNNER_TEMP/redis-secret.yaml"
+          kubectl apply -f assistant-redis/k8s/service.yaml
+          kubectl apply -f "$RUNNER_TEMP/redis-deployment.yaml"
+          kubectl rollout status deployment/assistant-redis -n tds-group-2 --timeout=180s

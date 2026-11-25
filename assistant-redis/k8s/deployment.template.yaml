@@ -1,0 +1,100 @@
+# Ephemeral quotas; a Redis restart resets the daily counters.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: assistant-redis
+  namespace: tds-group-2
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app: assistant-redis
+  template:
+    metadata:
+      labels:
+        app: assistant-redis
+    spec:
+      automountServiceAccountToken: false
+      terminationGracePeriodSeconds: 30
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 999
+        runAsGroup: 999
+        fsGroup: 999
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: redis
+          image: ${REDIS_IMAGE}
+          command: [redis-server]
+          args:
+            - --bind
+            - 0.0.0.0
+            - --protected-mode
+            - "yes"
+            - --aclfile
+            - /etc/redis/users.acl
+            - --dir
+            - /data
+            - --appendonly
+            - "no"
+            - --save
+            - ""
+            - --maxmemory
+            - 64mb
+            - --maxmemory-policy
+            - noeviction
+          ports:
+            - name: redis
+              containerPort: 6379
+          env:
+            - name: REDISCLI_AUTH
+              valueFrom:
+                secretKeyRef:
+                  name: assistant-redis-secret
+                  key: password
+          resources:
+            requests:
+              cpu: "100m"
+              memory: "128Mi"
+            limits:
+              cpu: "250m"
+              memory: "256Mi"
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: [ALL]
+          readinessProbe:
+            exec:
+              command: [redis-cli, --user, gateway, ping]
+            periodSeconds: 5
+          livenessProbe:
+            exec:
+              command: [redis-cli, --user, gateway, ping]
+            periodSeconds: 10
+            failureThreshold: 6
+          startupProbe:
+            exec:
+              command: [redis-cli, --user, gateway, ping]
+            periodSeconds: 2
+            failureThreshold: 60
+          volumeMounts:
+            - name: data
+              mountPath: /data
+            - name: acl
+              mountPath: /etc/redis
+              readOnly: true
+      volumes:
+        - name: data
+          emptyDir:
+            medium: Memory
+            sizeLimit: 96Mi
+        - name: acl
+          secret:
+            secretName: assistant-redis-secret
+            items:
+              - key: users.acl
+                path: users.acl

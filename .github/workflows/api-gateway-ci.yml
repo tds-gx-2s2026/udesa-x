@@ -4,6 +4,8 @@ on:
   pull_request:
     paths:
       - 'api-gateway/**'
+      - 'assistant-redis/**'
+      - '.github/workflows/assistant-redis-deploy.yml'
       - '.github/workflows/api-gateway-ci.yml'
       - '.github/scripts/coverage-badge*.sh'
       - '.github/workflows/api-gateway-deploy.yml'
@@ -11,6 +13,8 @@ on:
     branches: [main]
     paths:
       - 'api-gateway/**'
+      - 'assistant-redis/**'
+      - '.github/workflows/assistant-redis-deploy.yml'
       - '.github/workflows/api-gateway-ci.yml'
       - '.github/scripts/coverage-badge*.sh'
       - '.github/workflows/api-gateway-deploy.yml'
@@ -51,6 +55,17 @@ jobs:
         run: .github/scripts/coverage-badge.test.sh
 
   integration:
+    services:
+      redis:
+        image: redis:8.2-alpine
+        ports: ['6379:6379']
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 10
+    env:
+      REDIS_TEST_URL: redis://127.0.0.1:6379
     needs: quality
     runs-on: ubuntu-latest
     defaults:

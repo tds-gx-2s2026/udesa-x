@@ -180,7 +180,7 @@ describe('JWT and session boundary', () => {
     const route={...matchPublicRoute('GET','/posts/feed')!,roles:['SUPERADMIN'] as const};
     await expect(authenticate(`Bearer ${await token({...claims(),role:'SUPERADMIN'})}`,route)).rejects.toMatchObject({status:403});
     state.body={active:true,sub,sid,role:'SUPERADMIN'};
-    await expect(authenticate(`Bearer ${await token()}`,route)).resolves.toBeUndefined();
+    await expect(authenticate(`Bearer ${await token()}`,route)).resolves.toBe(sub);
   });
   it.each(['USER','MODERATOR'])('audit logs return 403 for %s without proxying (#55)', async role => {
     const {app,state} = await setup(); state.body={active:true,sub,sid,role};
@@ -263,6 +263,6 @@ describe('JWT and session boundary', () => {
   });
   it.each([[32,'HS256'],[48,'HS384'],[64,'HS512']] as const)('accepts existing JJWT algorithm for %s-byte keys', async (bytes,alg) => {
     const {config}=await setup(); const key='s'.repeat(bytes);
-    await expect(createAuthenticator({...config,jwtSecret:key})(`Bearer ${await token(claims(),key,alg)}`,matchPublicRoute('GET','/posts/feed')!)).resolves.toBeUndefined();
+    await expect(createAuthenticator({...config,jwtSecret:key})(`Bearer ${await token(claims(),key,alg)}`,matchPublicRoute('GET','/posts/feed')!)).resolves.toBe(sub);
   });
 });

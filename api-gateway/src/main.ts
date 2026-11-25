@@ -13,6 +13,7 @@ const server = startServer(app, config, () => {
 });
 server.on('upgrade', createUpgradeHandler(app));
 process.once('SIGTERM', () => {
+  app.emit('gateway:shutdown');
   const deadline = setTimeout(() => process.exit(0), 5000);
   deadline.unref();
   server.close(() => { void telemetry?.shutdown().finally(() => clearTimeout(deadline)); });

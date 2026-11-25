@@ -19,3 +19,5 @@ data:
   trust-proxy-hops: "2"
 
   identity-state-timeout-ms: "2000"
+
+  ai-service-url: "http://ai-service:3000"
