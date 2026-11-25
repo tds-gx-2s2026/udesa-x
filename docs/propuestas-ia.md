@@ -15,7 +15,7 @@ Los enlaces de la tabla conservan las alternativas históricas. La versión apro
 
 ## Estado contrastado el 25/11/2026
 
-Auditoría de los trackers, código y recursos AWS/EKS. Se leyó la versión completa de cinco páginas de «UdeSA-X - Propuesta IA v2.pdf» aportada por Fran (secciones 1–8), además de los criterios de los issues. Hay una diferencia a resolver: algunos issues citan §9 y 200 búsquedas web globales/día, que no figuran en esa versión del PDF.
+Auditoría de los trackers, código y recursos AWS/EKS. La propuesta vigente es la [Propuesta IA v2 enlazada por #285](https://drive.google.com/file/d/1J0_mQXZmVabPJBwq-39QUvoKYceYzBvi/view). Su §9 establece un tope global de 200 búsquedas web por día, registrado en #285. La copia local de cinco páginas utilizada inicialmente para la auditoría no debe confundirse con esa fuente vigente; se retira la afirmación de que el presupuesto no existe en la propuesta.
 
 | Trabajo | Sprint actual | Hecho / pendiente |
 |---|---|---|
@@ -55,7 +55,7 @@ Fran confirmó SQS con IRSA el 23/11/2026. El [ADR 0011](adr/0011-embeddings-por
 ## Decisiones y evidencia faltantes de IA
 
 - **Caché de verificaciones:** el [spike](https://github.com/tds-gx-2s2026/ai-service/blob/main/spikes/embeddings/README.md) demuestra que el umbral 0,92 no separa paráfrasis de afirmaciones distintas. No implementar ese umbral como garantía de equivalencia. La alternativa candidata (recuperar candidatos y confirmar equivalencia con LLM) requiere acuerdo y evals antes de reemplazar el criterio de #285.
-- **Agentes:** elegir proveedor web (Brave/Tavily) y presupuesto diario de web; los límites de Explorar ya están confirmados en ADR 0012; verificar invocación runtime al modelo solicitado en #284. El perfil `tds-group-2-haiku-55-eks` ya figura ACTIVE; no recrearlo ni tomar ese estado como prueba de acceso desde un pod.
+- **Agentes:** elegir proveedor web (Brave/Tavily) e implementar el presupuesto global de 200 búsquedas web/día de #285; los límites de Explorar ya están confirmados en ADR 0012; verificar invocación runtime al modelo solicitado en #284. El perfil `tds-group-2-haiku-55-eks` ya figura ACTIVE; no recrearlo ni tomar ese estado como prueba de acceso desde un pod.
 - **Evaluación:** completar dataset de feed con usuarios/interacciones, fechas y popularidad. Las métricas del spike de embeddings no acreditan precision@10 del feed ni las evals de agentes (incluidos pass^3 y seguridad).
 - **Observabilidad:** validar Langfuse en producción y luego incorporar spans, tokens/costo, versión de prompt, scores y alertas que pide #279. No cerrar #294 sólo por integrar el adaptador.
 
