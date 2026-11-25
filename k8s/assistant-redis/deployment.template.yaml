@@ -1,12 +1,13 @@
-# Operator-managed; never applied by service deploy workflows.
+# Ephemeral quotas; a Redis restart resets the daily counters.
 apiVersion: apps/v1
-kind: StatefulSet
+kind: Deployment
 metadata:
   name: assistant-redis
   namespace: tds-group-2
 spec:
-  serviceName: assistant-redis
   replicas: 1
+  strategy:
+    type: Recreate
   selector:
     matchLabels:
       app: assistant-redis
@@ -38,9 +39,7 @@ spec:
             - --dir
             - /data
             - --appendonly
-            - "yes"
-            - --appendfsync
-            - always
+            - "no"
             - --save
             - ""
             - --maxmemory
@@ -89,18 +88,13 @@ spec:
               mountPath: /etc/redis
               readOnly: true
       volumes:
+        - name: data
+          emptyDir:
+            medium: Memory
+            sizeLimit: 96Mi
         - name: acl
           secret:
             secretName: assistant-redis-secret
             items:
               - key: users.acl
                 path: users.acl
-  volumeClaimTemplates:
-    - metadata:
-        name: data
-      spec:
-        accessModes: [ReadWriteOnce]
-        storageClassName: ${REDIS_STORAGE_CLASS}
-        resources:
-          requests:
-            storage: 1Gi

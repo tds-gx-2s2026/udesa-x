@@ -113,5 +113,5 @@ post-service:
 
 - [#287: alineación con la Clase 9](specs/287-alineacion-clase-9.md): herramientas usadas, recomendaciones y alcance pendiente de la entrega.
 
-- [ADR 0013: cuotas del asistente en Redis persistente](adr/0013-cuotas-del-asistente-en-redis-persistente.md)
+- [ADR 0013: cuotas del asistente en Redis sin persistencia](adr/0013-cuotas-del-asistente-en-redis-persistente.md)
 - [Gateway del asistente: SSE y cuotas](../api-gateway/docs/assistant.md)

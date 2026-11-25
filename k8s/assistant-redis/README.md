@@ -1,14 +1,9 @@
-# Redis privado para cuotas del asistente
+# Redis privado sin persistencia
 
-Templates revisables para el operador, no aplicados por CD. Decisión: [ADR 0013](../../docs/adr/0013-cuotas-del-asistente-en-redis-persistente.md).
+Decisión actualizada por la cátedra el 25/11: sin PVC, AOF ni snapshots; un reinicio de Redis resetea las cuotas del día. Reiniciar sólo Gateway no las resetea. Ver [ADR 0013](../../docs/adr/0013-cuotas-del-asistente-en-redis-persistente.md).
 
-Antes de aplicar: revisar quota actual, StorageClass/PVC y soporte NetworkPolicy con la cátedra. Redis más AI consumen los dos pods libres en la auditoría del 24/11. No crear Namespace/Ingress ni ampliar permisos del usuario del grupo.
+Después de review/merge, ejecutar `Assistant Redis Deploy` desde main. Configurar GitHub Secret `ASSISTANT_REDIS_PASSWORD` (64 caracteres hex aleatorios) y variable `ASSISTANT_REDIS_IMAGE` (imagen oficial por digest). El workflow aplica sólo Secret, Deployment y Service propios en tds-group-2. No aplica Namespace, Ingress, ServiceAccount, NetworkPolicy ni PVC. La NetworkPolicy preparada sigue requiriendo un operador y verificación CNI.
 
-1. Elegir `REDIS_IMAGE` oficial por digest y `REDIS_STORAGE_CLASS` existente. La prueba local utilizó Redis 8.2.3 con AOF y fsync always; CI utiliza la rama 8.2.
-2. Generar `ASSISTANT_REDIS_PASSWORD` aleatoria de 64 caracteres hexadecimales, fuera del repo/logs. Ese formato evita escapes peligrosos en la ACL/URL/YAML. Completar ambos templates con envsubst y sólo las variables nombradas; revisar la estructura sin imprimir el secreto.
-3. El operador aplica Secret, Service, NetworkPolicy, StatefulSet/PVC exclusivamente en tds-group-2. Verificar pod Ready, PVC Bound y ACL. No ejecutar estos manifiestos con el workflow del Gateway.
-4. Configurar el GitHub Secret `ASSISTANT_REDIS_URL` como `redis://gateway:<password>@assistant-redis:6379/0`, sin pegarlo en issues/PRs. Gateway lo recibe mediante su Secret existente. La contraseña no va en ConfigMap.
-5. Mantener `ASSISTANT_ENABLED=false` hasta que AI/Haiku, #281, revisión y pruebas estén listas. Después habilitar la variable GitHub y desplegar un SHA revisado por el flujo existente.
-6. Probar 20 solicitudes admitidas, 21 rechazada, dos usuarios independientes y continuidad tras reiniciar Gateway/Redis sin borrar el PVC. Comprobar desde otro workload que ACL/NetworkPolicy impiden acceso; no afirmar aislamiento de red sólo porque exista el objeto.
+Configurar el Secret del Gateway `ASSISTANT_REDIS_URL` como `redis://gateway:<password>@assistant-redis:6379/0`, usando la misma contraseña; no imprimirla ni pegarla en PRs. Mantener `ASSISTANT_ENABLED=false` hasta probar AI/IRSA/Haiku y las integraciones.
 
-Persistencia: AOF `appendfsync always`, PVC ReadWriteOnce y estrategia StatefulSet. No purgar claves ni volumen para reparar un despliegue. Si Redis falla, Gateway devuelve 503 y no llama al modelo. Para rollback deshabilitar el asistente y conservar Redis/PVC/Secret; las otras rutas del Gateway no dependen de Redis.
+Redis usa una réplica Recreate y emptyDir en memoria, con AOF/snapshots deshabilitados. Verificar quota antes de desplegar: Redis más AI ocupan los dos pods libres de la auditoría anterior. Probar límite 20/21 y que recrear Redis habilite otra vez el cupo; no presentar ese reset como persistencia. Para rollback deshabilitar el asistente; las demás rutas no dependen de Redis.

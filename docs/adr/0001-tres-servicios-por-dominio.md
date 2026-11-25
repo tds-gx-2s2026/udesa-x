@@ -45,4 +45,4 @@ El backend quedó en tres servicios. Cada uno es dueño de un dominio y de sus d
 
 Fuentes: la propuesta "UdeSA-X: propuesta de arquitectura y repositorios" del 8 de agosto (secciones 6, 7 y 13) y el código de cada repo.
 
-Actualización 24/11/2026: [ADR 0013](0013-cuotas-del-asistente-en-redis-persistente.md) aprueba Redis dedicado persistente para las cuotas del asistente. El rate limiting general por IP conserva su implementación existente.
+Actualización 24/11/2026: [ADR 0013](0013-cuotas-del-asistente-en-redis-persistente.md) registra Redis dedicado para las cuotas del asistente; la actualización del 25/11 elimina persistencia por indicación de la cátedra. El rate limiting general por IP conserva su implementación existente.

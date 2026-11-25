@@ -13,3 +13,5 @@ No acredita producción ni permisos IRSA. Entorno aislado con Redis 8.2.3 compil
 - Los manifiestos de Redis y los recursos/workflows Gateway pasan parseo YAML; no fueron aplicados. No se creó Redis en EKS ni se habilitó ASSISTANT_ENABLED.
 
 Pendientes: revisión de otro integrante y CI del PR; StorageClass/PVC e identidad Haiku por operador; semantic-search #281; integración Mobile y pruebas productivas con JWT/cuotas/SSE. No cerrar #284 por estas pruebas locales.
+
+Actualización 25/11: la prueba AOF anterior es histórica y no corresponde al despliegue elegido. Se verificó Redis con `appendonly no` y `save ""`: agotar 20 consultas, reconectar Gateway conserva el rechazo, reiniciar Redis en el mismo directorio vuelve a admitir consultas. Manifiestos actualizados a Deployment Recreate sin PVC y workflow manual propio (Secret/Deployment/Service). No acredita todavía despliegue EKS.
