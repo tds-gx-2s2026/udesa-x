@@ -1,0 +1,73 @@
+# Job de un solo uso que corre ver-administradores.sql contra la instancia RDS
+# del grupo. La instancia es privada: solo se llega desde los pods del cluster.
+# Lo crea .github/workflows/rds-ver-administradores.yml, que antes crea el
+# Secret y el ConfigMap con el mismo nombre (${JOB}) y los borra al terminar.
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: ${JOB}
+  namespace: tds-group-2
+  labels:
+    app.kubernetes.io/name: rds-ver-administradores
+spec:
+  backoffLimit: 0
+  activeDeadlineSeconds: 120
+  ttlSecondsAfterFinished: 600
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: rds-ver-administradores
+    spec:
+      restartPolicy: Never
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 999 # usuario postgres de la imagen
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: psql
+          image: postgres:18
+          command: ["psql", "-X", "-f", "/consulta/ver-administradores.sql"]
+          env:
+            - name: PGHOST
+              value: ${RDS_HOST}
+            - name: PGPORT
+              value: "5432"
+            - name: PGUSER
+              value: udesax_admin
+            - name: PGDATABASE
+              value: identity_db
+            # verify-full: cifra y además comprueba que el servidor es nuestra instancia RDS.
+            - name: PGSSLMODE
+              value: verify-full
+            - name: PGSSLROOTCERT
+              value: /consulta/rds-ca.pem
+            - name: PGCONNECT_TIMEOUT
+              value: "10"
+            # Segunda barrera además del BEGIN READ ONLY del script.
+            - name: PGOPTIONS
+              value: "-c default_transaction_read_only=on"
+          envFrom:
+            - secretRef:
+                name: ${JOB} # solo PGPASSWORD
+          volumeMounts:
+            - name: consulta
+              mountPath: /consulta
+              readOnly: true
+          resources:
+            requests:
+              cpu: 100m
+              memory: 128Mi
+            limits:
+              cpu: 500m
+              memory: 256Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+      volumes:
+        - name: consulta
+          configMap:
+            name: ${JOB} # ver-administradores.sql y rds-ca.pem
