@@ -45,6 +45,8 @@ describe('JWT and session boundary', () => {
     ['patch', '/api/notifications/507f1f77bcf86cd799439011/read'],
     ['post', '/api/notifications/read-all'],
     ['delete', '/api/notifications/507f1f77bcf86cd799439011'],
+    ['get', '/api/notifications/preferences'],
+    ['patch', '/api/notifications/preferences'],
     ['put', '/api/devices/installation-1'],
     ['delete', '/api/devices/installation-1'],
   ] as const;
