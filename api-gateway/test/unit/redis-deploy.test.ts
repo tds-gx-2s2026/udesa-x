@@ -11,6 +11,12 @@ describe('ephemeral Redis deployment contract', () => {
     expect(manifest).toMatch(/--save\s+- ""/);
     expect(manifest).toContain('namespace: tds-group-2');
   });
+  it('runs push CI for every main commit, including documentation-only merges', () => {
+    const workflow = read('../.github/workflows/api-gateway-ci.yml');
+    const push = workflow.slice(workflow.indexOf('  push:'), workflow.indexOf('\npermissions:'));
+    expect(push).toContain('branches: [main]');
+    expect(push).not.toMatch(/paths(?:-ignore)?:/);
+  });
   it('requires main and exact successful CI before rendering or accessing AWS', () => {
     const workflow = read('../.github/workflows/assistant-redis-deploy.yml');
     expect(workflow).toContain("github.ref == 'refs/heads/main'");
