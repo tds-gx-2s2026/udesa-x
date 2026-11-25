@@ -27,6 +27,9 @@ Un ADR registra una decisión que afecta a más de un servicio o que cuesta reve
 | [0008](adr/0008-mensajes-directos-en-servicio-propio-con-websockets.md) | Los mensajes directos viven en un servicio propio y se entregan por WebSocket *(propuesta)* |
 | [0010](adr/0010-feedback-en-identity-y-entrega-reintentable.md) | Feedback en Identity y correo con reintentos |
 
+- [0011](adr/0011-embeddings-por-sqs-con-irsa.md): cola SQS/IRSA para generación de embeddings, rollout y garantías.
+- [0012](adr/0012-agente-explorar-de-lectura-y-limites.md): Explorar de lectura con JWT del usuario, citas validadas y límites confirmados.
+
 Para agregar uno, copiá la estructura del [0002](adr/0002-una-base-por-servicio.md) (Contexto, Decisión, Alternativas descartadas, Consecuencias) y usá el número siguiente.
 
 - [0009](adr/0009-observabilidad-en-grafana-cloud.md): Grafana Cloud, exportación directa y contrato de señales (primer corte en revisión)
@@ -53,7 +56,10 @@ udesa-x (transversales)
 - [#186 Smoke tests del entorno desplegado](../smoke/README.md): qué chequea cada caso y cómo leer un fallo
 - [#53 Buscador y detalle de usuarios del Backoffice](specs/53-buscador-de-usuarios.md): búsqueda parcial paginada y contadores que aporta cada servicio
 - [#254 Migración de PostgreSQL de Neon a RDS](specs/254-migracion-rds.md): destino, ensayo con controles de integridad, corte y rollback (borrador)
-- [#255 Propuestas de funcionalidades con IA](propuestas-ia.md): las tres alternativas para elegir con el tutor *(borradores)*
+- [#255 Propuesta de IA](propuestas-ia.md): versión v2 elegida, estado por sprint, cola y pendientes de infraestructura
+- [#284 Base desplegable de ai-service](https://github.com/tds-gx-2s2026/ai-service/pull/1): runtime, CI y runbook de ECR/EKS (en revisión; asistente pendiente)
+- [#284 Agente Explorar](https://github.com/tds-gx-2s2026/ai-service/pull/2): herramientas de lectura, Bedrock, citas y SSE privado (en revisión; Gateway/IRSA pendientes)
+- [#286 Interfaz Explorar](https://github.com/tds-gx-2s2026/udesa-x-mobile/pull/65): entrada desde Buscar, progreso SSE y citas (Draft; validación visual/nativa pendiente)
 - [#47 Centro de notificaciones in-app](specs/47-centro-de-notificaciones.md): recepción de eventos, API del centro, rutas del Gateway y pantalla de la app
 - [#48 Notificación de mención](specs/48-notificacion-de-mencion.md): evento `post.mentioned`, preview, una vez por autor e hilo, y lo que tiene que mandar el emisor (#108)
 - [#27 Hashtags](specs/27-hashtags.md): regla de detección, guardado normalizado, búsqueda por hashtag y links en la app
