@@ -33,3 +33,6 @@ Pruebas unitarias, productor/consumidor contra emulador SQS y MongoDB real en CI
 Rollback: detener consumidor/publicador, retirar configuración SQS y restaurar el job anterior; los `embeddingPending` sin vector siguen siendo recuperables. La cola y DLQ no se borran automáticamente.
 
 Actualización 25/11: se agregaron y verificaron los tags IAM group=tds-group-2 en los roles Post y AI, indicados por la cátedra. La ServiceAccount AI también está creada y verificada. La prueba runtime permanece pendiente del despliegue revisado.
+
+### Ajuste confirmado el 25/11
+Fran confirma recuperación a los 90 minutos en lugar de 30, siguiendo la revisión: cinco recepciones de 900 s pueden consumir 75 minutos. Se conserva exclusión de leases activas y DLQ para diagnóstico. Post registra conteos saneados de reconciliación y drena hasta diez lotes por ciclo, acotando trabajo y apagado.
