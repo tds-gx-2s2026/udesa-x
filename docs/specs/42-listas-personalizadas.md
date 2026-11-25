@@ -155,7 +155,9 @@ extender `posts.routing.spec.ts`.
 - Errores: `404` de social → `404`; social caído o timeout → `503` (como «Siguiendo»); cursor inválido →
   `400` sin consultar a social. Lista sin miembros → `200` con `items: []`, `nextCursor: null`.
 
-### 4.6 Topes (decisiones de quien escribe la spec)
+### 4.6 Topes (confirmados por Fran el 25/11/2026)
+
+Fran confirmó estos límites durante la revisión del PR #309.
 
 - Hasta **20 listas** por usuario y **100 miembros** por lista. Alcanzan para el caso de uso y mantienen
   acotado el `$in` de `findFeedPage`.
