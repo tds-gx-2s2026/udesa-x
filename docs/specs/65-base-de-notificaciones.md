@@ -106,6 +106,8 @@ devices
 | PATCH | `/notifications/{id}/read` | Marca una como leída (también al tocar el push) | H3 |
 | POST | `/notifications/read-all` | Marca todas como leídas | H3 CA.2 |
 | DELETE | `/notifications/{id}` | Borrado lógico (`deletedAt`) | H3 CA.4 y CA.5 |
+| GET | `/notifications/preferences` | Preferencias de push por tipo; todas `true` por defecto ([spec 49](49-preferencias-de-notificacion.md)) | E.4 H5 |
+| PATCH | `/notifications/preferences` | Cambia una o más preferencias de push | E.4 H5 |
 
 ## 6. Push con FCM
 
