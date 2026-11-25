@@ -22,8 +22,8 @@ jobs:
           [[ "$ASSISTANT_REDIS_PASSWORD" =~ ^[0-9a-fA-F]{64}$ ]] || { echo '::error::Configure a 64-character hex Redis password'; exit 1; }
           [[ "$REDIS_IMAGE" =~ ^(docker.io/library/)?redis@sha256:[0-9a-f]{64}$ ]] || { echo '::error::Configure the official Redis image by digest'; exit 1; }
           umask 077
-          envsubst '${ASSISTANT_REDIS_PASSWORD}' < k8s/assistant-redis/secret.template.yaml > "$RUNNER_TEMP/redis-secret.yaml"
-          envsubst '${REDIS_IMAGE}' < k8s/assistant-redis/deployment.template.yaml > "$RUNNER_TEMP/redis-deployment.yaml"
+          envsubst '${ASSISTANT_REDIS_PASSWORD}' < assistant-redis/k8s/secret.template.yaml > "$RUNNER_TEMP/redis-secret.yaml"
+          envsubst '${REDIS_IMAGE}' < assistant-redis/k8s/deployment.template.yaml > "$RUNNER_TEMP/redis-deployment.yaml"
           CONFIG_HASH=$(sha256sum "$RUNNER_TEMP/redis-secret.yaml" | cut -c1-16)
           export CONFIG_HASH
           # Trigger a pod recreation when the ACL/password changes.
@@ -49,6 +49,6 @@ jobs:
         run: |
           set -euo pipefail
           kubectl apply -f "$RUNNER_TEMP/redis-secret.yaml"
-          kubectl apply -f k8s/assistant-redis/service.yaml
+          kubectl apply -f assistant-redis/k8s/service.yaml
           kubectl apply -f "$RUNNER_TEMP/redis-deployment.yaml"
           kubectl rollout status deployment/assistant-redis -n tds-group-2 --timeout=180s

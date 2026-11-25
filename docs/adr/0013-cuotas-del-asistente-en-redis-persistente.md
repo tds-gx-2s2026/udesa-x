@@ -21,7 +21,7 @@ Estado: decisión inicial del 24/11 reemplazada el 25/11/2026 por la indicación
 
 Redis agrega un pod, un Service, un Secret sin PVC dentro de tds-group-2. Requests 100m/128Mi; limits 250m/256Mi. Con la fotografía del 24/11, Redis y AI ocuparían los dos pods libres; volver a verificar quota antes de aplicar. Elegir una imagen oficial por digest al preparar el despliegue. No asumir que una NetworkPolicy se cumple sin verificar soporte CNI.
 
-Un workflow manual propio de Redis, restringido a main, aplica sólo su Secret, Deployment y Service después de revisión. CD del Gateway conserva sus recursos. La NetworkPolicy sigue siendo del operador, si el CNI la soporta. Ningún workflow aplica Namespace, Ingress, ServiceAccounts, StatefulSets ni PVC. No se comparte el rol IAM de Post; Redis no requiere permisos de Bedrock/SQS.
+Los manifiestos propios viven en assistant-redis/k8s; los compartidos de k8s/ siguen fuera de los workflows. Un workflow manual propio de Redis, restringido a main, aplica sólo su Secret, Deployment y Service después de revisión. CD del Gateway conserva sus recursos. La NetworkPolicy sigue siendo del operador, si el CNI la soporta. Ningún workflow aplica Namespace, Ingress, ServiceAccounts, StatefulSets ni PVC. No se comparte el rol IAM de Post; Redis no requiere permisos de Bedrock/SQS.
 
 Los contadores viven sólo en memoria: reiniciar Redis o recrear su pod resetea las cuotas del día y permite consumir de nuevo el cupo. Reiniciar sólo Gateway conserva los contadores si Redis sigue vivo. Se acepta esta limitación para la entrega; las cuotas no son un límite financiero durable. Redis caído sigue produciendo 503, sin fallback local en Gateway.
 

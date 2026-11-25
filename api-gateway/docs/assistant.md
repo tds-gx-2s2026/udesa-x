@@ -14,7 +14,7 @@ Variables:
 - `ASSISTANT_REDIS_URL`: Secret obligatorio al habilitar. Redis dedicado con ACL, sin PVC ni persistencia; sin fallback a memoria.
 - `AI_SERVICE_URL`: origen interno; default `http://ai-service:3000`.
 
-[Decisión y presupuesto](../../docs/adr/0013-cuotas-del-asistente-en-redis-persistente.md) · [Templates y pasos Redis](../../k8s/assistant-redis/README.md).
+[Decisión y presupuesto](../../docs/adr/0013-cuotas-del-asistente-en-redis-persistente.md) · [Templates y pasos Redis](../../assistant-redis/README.md).
 
 Verificación local: `npm ci`, `npm run lint`, `npm run build`, `npm run test:unit`, `REDIS_TEST_URL=redis://127.0.0.1:16379 npm run test:integration` contra Redis aislado de prueba. Las integraciones crean UUID/usuarios ACL sintéticos; no apuntarlas a producción.
 
