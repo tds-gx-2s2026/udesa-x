@@ -41,6 +41,12 @@ RUN curl -fsSL --retry 5 --retry-all-errors https://www.mongodb.org/static/pgp/s
  && apt-get update && apt-get install -y --no-install-recommends mongodb-mongosh \
  && rm -rf /var/lib/apt/lists/*
 
+# ubuntu-latest permite `pip install` en el Python del sistema; Ubuntu 24.04 lo
+# bloquea (PEP 668) y los gates de patch coverage instalan diff-cover así.
+ENV PIP_BREAK_SYSTEM_PACKAGES=1
+
 COPY entrypoint.sh /entrypoint.sh
-RUN chmod +x /entrypoint.sh
+COPY job-completed.sh /opt/tds/job-completed.sh
+RUN chmod +x /entrypoint.sh /opt/tds/job-completed.sh
+ENV ACTIONS_RUNNER_HOOK_JOB_COMPLETED=/opt/tds/job-completed.sh
 ENTRYPOINT ["/entrypoint.sh"]
