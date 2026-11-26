@@ -36,6 +36,7 @@ de #54.
 | D8 | La pantalla `/usuarios` pasa a ser buscador, tabla y panel de detalle con las acciones de bloqueo de #54. El endpoint `lookup` se mantiene | Una página aparte (dos buscadores en el panel) |
 | D9 | Pueden buscar `MODERATOR` y `SUPERADMIN`, como en el lookup de #54. Identity relee rol y estado del actor desde la base, como en el export | Solo `SUPERADMIN` |
 | D10 | Si el texto es un UUID, se busca esa cuenta por id exacto (agregado en la review de identity-service#67), para pegar un id sacado de un log o de una denuncia | Solo email o handle (se perdía lo que permitía el lookup de #54) |
+| D11 | Última conexión ([#58](https://github.com/tds-gx-2s2026/udesa-x/issues/58), back #172, front #173): Identity guarda `last_login_at` en cada inicio de sesión exitoso de `/auth/login`, `/auth/admin/login` y el cambio de la contraseña temporal (#50), que también abre una sesión. No la tocan los intentos fallidos, las respuestas `403` ni `/auth/refresh`. Sin backfill: `null` hasta el próximo login | Contar solo `/auth/login` (un admin que solo usa el Backoffice figuraría sin conexión); contar también el refresh (no es un inicio de sesión) |
 
 ---
 
@@ -58,7 +59,8 @@ nuevo por Identity.
       "displayName": "Ana",
       "role": "USER",
       "status": "ACTIVE",
-      "createdAt": "2026-08-13T15:04:05Z"
+      "createdAt": "2026-08-13T15:04:05Z",
+      "lastLoginAt": "2026-11-20T18:30:00Z"
     }
   ],
   "page": 0,
@@ -68,6 +70,8 @@ nuevo por Identity.
 }
 ```
 
+- `lastLoginAt` es el último inicio de sesión exitoso en ISO-8601, o `null` si la cuenta no
+  entró desde que se empezó a registrar (D11). La tabla lo muestra con fecha y hora, o "Nunca".
 - `q` es opcional; vacío o ausente no filtra. Un UUID busca esa cuenta por id (D10). Más de
   320 caracteres → `400`.
 - `page` empieza en 0 y llega hasta 499. Negativo, de 500 en adelante o no numérico → `400`.
@@ -85,6 +89,7 @@ nuevo por Identity.
   "role": "USER",
   "status": "SUSPENDED",
   "createdAt": "2026-08-13T15:04:05Z",
+  "lastLoginAt": "2026-11-20T18:30:00Z",
   "suspensionReason": "Spam",
   "suspendedAt": "2026-10-01T12:00:00Z",
   "suspendedBy": "uuid",
@@ -130,6 +135,8 @@ como "no respondió".
 |---|---|
 | CA.1 Detalle con estado, fecha de registro, seguidores y posts | identity `AdminUserServiceTest`, `AdminUserControllerTest`, `AdminUserCountsClientTest`, `AdminUserSearchIntegrationTest`; social `test_internal_follow_counts`; post `internal.controller.spec`, `posts.authored-count.int-spec`; backoffice `UsersPage.test` |
 | CA.2 Coincidencias parciales | `AdminUserSearchIntegrationTest` (sin mayúsculas, por email o handle, `_` literal, sin eliminadas) |
+| #58 CA.1 Login exitoso actualiza la última conexión; fallido, `403` y refresh no | identity `AuthServiceTest`, `AdminUserSearchIntegrationTest` |
+| #58 CA.2 La tabla muestra fecha y hora del último login, o "Nunca" | identity `AdminUserControllerTest`; backoffice `UsersPage.test`, `adminUsersClient.test`, E2E `admin-block.e2e` |
 | CA.3 Paginación | `AdminUserSearchIntegrationTest` (21 cuentas, dos páginas sin repetir); gateway `routes.test` y `auth.test`; backoffice `UsersPage.test` (Anterior y Siguiente) |
 
 El estado "En revisión" del CA.1 queda cubierto cuando entre #39 (D4).
