@@ -7,7 +7,7 @@ export RUNNER_ALLOW_RUNASROOT=1
 STATE=/home/runner/state
 
 for f in .runner .credentials .credentials_rsaparams; do
-  [ -f "$STATE/$f" ] && cp "$STATE/$f" "./$f"
+  if [ -f "$STATE/$f" ]; then cp "$STATE/$f" "./$f"; fi
 done
 
 if [ ! -f .runner ]; then
@@ -22,4 +22,16 @@ if [ ! -f .runner ]; then
   cp .runner .credentials .credentials_rsaparams "$STATE/"
 fi
 
-exec ./run.sh
+set +e
+./run.sh 2>&1 | tee /tmp/run.log
+status=${PIPESTATUS[0]}
+set -e
+
+# Si GitHub borró el registro (por ejemplo, tras ~14 días offline), reiniciar no
+# sirve: el contenedor quedaría en un loop. Se queda quieto y explica qué hacer.
+if grep -qiE "registration (has been )?deleted|runner .*(not found|does not exist)" /tmp/run.log; then
+  rm -f "$STATE/.runner" "$STATE/.credentials" "$STATE/.credentials_rsaparams"
+  echo "El registro de este runner ya no existe en GitHub. Corré runner/levantar.sh para registrarlo de nuevo."
+  exec sleep infinity
+fi
+exit "$status"

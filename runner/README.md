@@ -44,12 +44,38 @@ abre Docker Desktop. Para darlo de baja: `runner/levantar.sh --baja`.
   contenedores de servicio montan rutas del host.
 - Los deploys siguen usando OIDC contra AWS: la máquina no guarda claves.
 
+## Seguridad: leé esto antes de registrar tu máquina
+
+El runner corre como root dentro de su contenedor y tiene montado el socket de
+Docker. Con el socket, un job puede crear un contenedor que monte cualquier carpeta
+que Docker Desktop comparta con la VM (por defecto, todo `/Users`) y leer, por
+ejemplo, `~/.ssh`, `~/.aws` o tokens guardados. En la práctica, **quien puede
+correr un workflow en la organización puede leer archivos de tu máquina**.
+
+Lo que lo acota:
+
+- El runner group sólo habilita los repos del proyecto (no cualquier repo nuevo
+  de la organización), y todos son privados. Sólo el equipo pushea.
+- Los PRs desde forks no aplican: los repos son privados.
+- Si querés reducirlo más: en Docker Desktop → Settings → Resources → File sharing,
+  dejá compartido sólo `~/.tds-runner` (esto afecta a otros proyectos con Docker),
+  o registrá el runner en una VM o una máquina sin tus credenciales personales.
+
+Si no estás de acuerdo con ese riesgo, no registres tu máquina: alcanza con que
+otro integrante tenga su runner online.
+
 ## Límites
 
 - Un job a la vez por runner. Con varios integrantes conectados, corren en paralelo.
 - Las Mac con Apple Silicon son ARM y los nodos de EKS son amd64. Los workflows de
-  deploy construyen con `--platform linux/amd64` (emulado, más lento).
-- El runner ejecuta lo que pidan los workflows de los repos de la organización.
-  Los repos son privados y sólo el equipo pushea; no registrar el runner en repos
-  públicos.
+  deploy construyen con `--platform linux/amd64` (emulado, más lento): acá
+  `api-gateway-deploy.yml`, y en cada servicio su `deploy.yml`, en los PRs de
+  runner propio de cada repo.
+- La red del runner es la de la VM de Docker (`--network host`). Los `services:` con
+  puerto fijo publican en esa red: si tenés algo local escuchando en el mismo puerto
+  (por ejemplo, un Postgres en 5432 o un MongoDB en 27017 de otro proyecto), el job
+  falla al levantar el servicio. Frenalo mientras corran jobs.
 - Si la máquina se suspende en medio de un job, ese job falla y hay que relanzarlo.
+- Si el runner pasa ~14 días offline, GitHub lo borra. El contenedor lo detecta,
+  queda quieto y `docker logs tds-runner` lo explica; corré `runner/levantar.sh`
+  de nuevo para registrarlo.
