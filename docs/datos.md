@@ -94,12 +94,27 @@ erDiagram
         uuid follower_id "userId de identity"
         timestamptz created_at
     }
+    lists {
+        uuid id PK
+        uuid owner_id "userId de identity"
+        varchar name "hasta 25 caracteres"
+        timestamptz created_at
+        timestamptz updated_at
+    }
+    list_members {
+        uuid list_id PK, FK
+        uuid member_id PK "userId de identity"
+        timestamptz added_at
+    }
+    lists ||--o{ list_members : contiene
 ```
 
-- Las tablas no tienen FK entre sí ni hacia identity, porque los usuarios viven en otra base.
+- Salvo `list_members` hacia `lists`, las tablas no tienen FK entre sí ni hacia identity, porque los usuarios viven en otra base.
 - Las reglas son restricciones de las tablas: `uq_follow_pair` y `uq_block_pair` impiden repetidos, y `ck_no_self_follow` y `ck_no_self_block` impiden seguirse o bloquearse a uno mismo.
 - Un follow a una cuenta privada queda `PENDING` hasta que lo aceptan. Los contadores de seguidores se calculan a partir de los follows aceptados.
 - `follow_request_log` sirve para limitar cuántas solicitudes de follow manda alguien en una ventana de tiempo.
+- `lists` guarda las listas personalizadas de cada usuario (#42). `uq_lists_owner_name` es un índice único sobre `(owner_id, lower(name))`, así que dos listas del mismo dueño no pueden llamarse igual sin importar las mayúsculas. El índice `(owner_id, created_at desc)` sirve para listarlas de la más nueva a la más vieja.
+- `list_members` guarda quién está en cada lista. Su PK es `(list_id, member_id)`, que impide miembros repetidos, y `list_id` es FK a `lists` con `ON DELETE CASCADE`: al borrar una lista se borran sus miembros. El índice sobre `member_id` sirve para buscar en qué listas está una persona. `member_id` no tiene FK porque el usuario vive en identity.
 
 ## post-service
 

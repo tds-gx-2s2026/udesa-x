@@ -43,6 +43,7 @@ udesa-x (transversales)
 - [#32 Citar post (Quote Tweet)](specs/32-citar-post.md): tipo `QUOTE`, post original embebido, contador de citas y tombstone del original *(borrador)*
 - [#45/#148 Evidencia Android local con FCM real](evidence/45-android-2026-11-02/README.md): foreground, background, arranque en frío, rotación, token inválido y logout.
 - [#44 Silenciar usuario](specs/44-silenciar-usuario.md): relación privada, feed y supresión de push
+- [#42 Listas personalizadas](specs/42-listas-personalizadas.md): listas privadas en Social, limpieza en unfollow/block y feed por lista *(implementada, en revisión)*
 - [#16 Feedback](specs/16-feedback.md): persistencia, límite por usuario y entrega SMTP reintentable
 - [#61 Bandeja de feedback](specs/61-bandeja-de-feedback.md): estados Leído/Resuelto, rutas admin y conservación del reporte
 - [#34 Post con Video](specs/34-post-con-video.md): subida, validación de MP4, lectura con `Range` y reproducción en la app
@@ -62,6 +63,7 @@ udesa-x (transversales)
 - [#286 Interfaz Explorar](https://github.com/tds-gx-2s2026/udesa-x-mobile/pull/65): entrada desde Buscar, progreso SSE y citas (Draft; validación visual/nativa pendiente)
 - [#47 Centro de notificaciones in-app](specs/47-centro-de-notificaciones.md): recepción de eventos, API del centro, rutas del Gateway y pantalla de la app
 - [#48 Notificación de mención](specs/48-notificacion-de-mencion.md): evento `post.mentioned`, preview, una vez por autor e hilo, y lo que tiene que mandar el emisor (#108)
+- [#49 Preferencias de notificación](specs/49-preferencias-de-notificacion.md): un toggle de push por tipo, consultado antes de cada envío
 - [#27 Hashtags](specs/27-hashtags.md): regla de detección, guardado normalizado, búsqueda por hashtag y links en la app
 - [#32 Citar post (Quote Tweet)](specs/32-citar-post.md): tipo `QUOTE`, post original embebido, contador de citas y tombstone del original *(borrador)*
 - [#135 Mensajes directos](specs/135-mensajes-directos.md): reglas de envío, API, WebSocket, contratos internos y estado del despliegue *(borrador)*
