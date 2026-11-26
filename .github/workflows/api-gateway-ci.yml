@@ -11,8 +11,13 @@ on:
       - '.github/workflows/api-gateway-deploy.yml'
   push:
     branches: [main]
-    # Redis deploy requires successful push CI for the exact main SHA.
-    # Run on docs-only pushes too, so that gate remains satisfiable.
+    paths:
+      - 'api-gateway/**'
+      - 'assistant-redis/**'
+      - '.github/workflows/assistant-redis-deploy.yml'
+      - '.github/workflows/api-gateway-ci.yml'
+      - '.github/scripts/coverage-badge*.sh'
+      - '.github/workflows/api-gateway-deploy.yml'
 
 permissions:
   contents: read

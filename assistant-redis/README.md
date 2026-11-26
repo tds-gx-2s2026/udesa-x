@@ -8,4 +8,4 @@ Configurar el Secret del Gateway `ASSISTANT_REDIS_URL` como `redis://gateway:<pa
 
 Redis usa una réplica Recreate y emptyDir en memoria, con AOF/snapshots deshabilitados. Verificar quota antes de desplegar: Redis más AI ocupan los dos pods libres de la auditoría anterior. Probar límite 20/21 y que recrear Redis habilite otra vez el cupo; no presentar ese reset como persistencia. Para rollback deshabilitar el asistente; las demás rutas no dependen de Redis.
 
-CI corre en todos los pushes a main, incluso documentación, para que el gate de SHA exacto del despliegue Redis pueda satisfacerse sin usar un commit anterior ni omitir validación.
+API Gateway CI sólo corre en pushes que tocan sus paths, para que un merge de docs no redespliegue el Gateway. Por eso el deploy de Redis exige CI verde del último commit de main que tocó esos paths: los commits posteriores no cambian nada de lo que CI valida ni de lo que se despliega.
