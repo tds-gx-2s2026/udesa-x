@@ -30,7 +30,7 @@ permissions:
 
 jobs:
   smoke:
-    runs-on: ubuntu-latest
+    runs-on: [self-hosted, tds]
     timeout-minutes: 5
     env:
       NAMESPACE: tds-group-2
