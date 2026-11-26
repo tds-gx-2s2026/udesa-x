@@ -71,10 +71,11 @@ otro integrante tenga su runner online.
   deploy construyen con `--platform linux/amd64` (emulado, más lento): acá
   `api-gateway-deploy.yml`, y en cada servicio su `deploy.yml`, en los PRs de
   runner propio de cada repo.
-- La red del runner es la de la VM de Docker (`--network host`). Los `services:` con
-  puerto fijo publican en esa red: si tenés algo local escuchando en el mismo puerto
-  (por ejemplo, un Postgres en 5432 o un MongoDB en 27017 de otro proyecto), el job
-  falla al levantar el servicio. Frenalo mientras corran jobs.
+- La red del runner es la de la VM de Docker (`--network host`). Los `services:` de
+  los workflows usan puertos elegidos por Docker, así que no chocan con lo que tengas
+  corriendo. Algunos pasos de humo todavía publican puertos fijos con `docker run`
+  (3000 en ai-service, 8000 en messaging, 8080 y 8025 en social): si tenés algo
+  local escuchando ahí, ese paso falla.
 - Si la máquina se suspende en medio de un job, ese job falla y hay que relanzarlo.
 - Si el runner pasa ~14 días offline, GitHub lo borra. El contenedor lo detecta,
   queda quieto y `docker logs tds-runner` lo explica; corré `runner/levantar.sh`
