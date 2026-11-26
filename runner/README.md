@@ -37,7 +37,7 @@ abre Docker Desktop. Para darlo de baja: `runner/levantar.sh --baja`.
 
 - Corre en un contenedor con la imagen oficial `ghcr.io/actions/actions-runner`
   más las herramientas que los workflows esperaban de `ubuntu-latest`: AWS CLI,
-  kubectl, yq, envsubst, psql y mongosh (ver `Dockerfile`).
+  kubectl, yq, envsubst, psql, mongosh y Docker Compose (ver `Dockerfile`).
 - Usa el Docker de la máquina (socket montado) y la red del host, para que los
   `services:` de los workflows (Postgres, MongoDB, Redis) respondan en `localhost`.
 - El workspace usa la misma ruta dentro y fuera del contenedor, porque los
