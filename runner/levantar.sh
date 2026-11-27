@@ -25,9 +25,12 @@ STATE_VOLUME=tds-runner-state
 DOCKER_VOLUME=tds-runner-docker
 SOCKET_VOLUME=tds-runner-sock
 SOCKET=unix:///run/dind/docker.sock
-# El runner y el dind ven el workspace en la misma ruta: los contenedores de los
-# jobs montan rutas del workspace y el dind las resuelve en su propio filesystem.
-WORKDIR="$HOME/.tds-runner/work"
+# El workspace es un volumen de Docker montado en la misma ruta en el runner y en el
+# dind (los contenedores de los jobs montan rutas del workspace y el dind las
+# resuelve en su filesystem). No es una carpeta de la Mac: así no depende del file
+# sharing de Docker Desktop, que en algunas máquinas no deja crear symlinks.
+WORKDIR=/tds-work
+WORK_VOLUME=tds-runner-work
 DIR="$(cd "$(dirname "$0")" && pwd)"
 
 docker info >/dev/null 2>&1 || { echo "Docker no está corriendo. Abrí Docker Desktop y reintentá." >&2; exit 1; }
@@ -49,14 +52,13 @@ if [ "${1:-}" = "--baja" ]; then
     echo "Runner $NAME no figura en GitHub; sólo limpio lo local."
   fi
   docker rm -f "$CONTAINER" "$DIND" >/dev/null 2>&1 || true
-  docker volume rm "$STATE_VOLUME" "$DOCKER_VOLUME" "$SOCKET_VOLUME" >/dev/null 2>&1 || true
+  docker volume rm "$STATE_VOLUME" "$DOCKER_VOLUME" "$SOCKET_VOLUME" "$WORK_VOLUME" >/dev/null 2>&1 || true
   exit 0
 fi
 
 # Todo lo que puede fallar va antes de tocar los contenedores actuales.
 docker build -t "$IMAGE" "$DIR"
 docker pull -q "$DIND_IMAGE" >/dev/null
-mkdir -p "$WORKDIR"
 
 registered=no
 if docker run --rm -v "$STATE_VOLUME:/s" --entrypoint test "$IMAGE" -f /s/.runner 2>/dev/null; then
@@ -89,7 +91,7 @@ docker run -d --name "$DIND" --restart unless-stopped --privileged \
   -e DOCKER_TLS_CERTDIR= \
   -v "$DOCKER_VOLUME:/var/lib/docker" \
   -v "$SOCKET_VOLUME:/run/dind" \
-  -v "$WORKDIR:$WORKDIR" \
+  -v "$WORK_VOLUME:$WORKDIR" \
   "$DIND_IMAGE" dockerd --host="$SOCKET" >/dev/null
 
 for _ in $(seq 1 30); do
@@ -104,7 +106,7 @@ docker run -d --name "$CONTAINER" --restart unless-stopped \
   -e DOCKER_HOST="$SOCKET" \
   -v "$SOCKET_VOLUME:/run/dind" \
   -v "$STATE_VOLUME:/home/runner/state" \
-  -v "$WORKDIR:$WORKDIR" \
+  -v "$WORK_VOLUME:$WORKDIR" \
   -e RUNNER_ORG="$ORG" -e RUNNER_NAME="$NAME" -e RUNNER_LABELS="$LABELS" -e RUNNER_WORKDIR="$WORKDIR" \
   ${TOKEN_ENV[@]+"${TOKEN_ENV[@]}"} \
   "$IMAGE" >/dev/null
