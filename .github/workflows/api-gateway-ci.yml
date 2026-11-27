@@ -24,7 +24,8 @@ permissions:
 
 jobs:
   quality:
-    runs-on: ubuntu-latest
+    runs-on: [self-hosted, tds]
+    timeout-minutes: 30
     defaults:
       run:
         working-directory: api-gateway
@@ -58,16 +59,15 @@ jobs:
     services:
       redis:
         image: redis:8.2-alpine
-        ports: ['6379:6379']
+        ports: ['6379']
         options: >-
           --health-cmd "redis-cli ping"
           --health-interval 5s
           --health-timeout 3s
           --health-retries 10
-    env:
-      REDIS_TEST_URL: redis://127.0.0.1:6379
     needs: quality
-    runs-on: ubuntu-latest
+    runs-on: [self-hosted, tds]
+    timeout-minutes: 30
     defaults:
       run:
         working-directory: api-gateway
@@ -76,6 +76,10 @@ jobs:
         node-version: [20.19, 24]
     steps:
       - uses: actions/checkout@v4
+      # Puerto del host elegido por Docker: un puerto fijo choca con lo que el runner
+      # propio tenga escuchando (corre con --network host).
+      - name: Export Redis URL
+        run: echo "REDIS_TEST_URL=redis://127.0.0.1:${{ job.services.redis.ports['6379'] }}" >> "$GITHUB_ENV"
       - uses: actions/setup-node@v4
         with:
           node-version: ${{ matrix.node-version }}
@@ -90,7 +94,8 @@ jobs:
   coverage-badge:
     needs: [quality, integration]
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-    runs-on: ubuntu-latest
+    runs-on: [self-hosted, tds]
+    timeout-minutes: 30
     permissions:
       contents: write
     concurrency:
@@ -110,7 +115,8 @@ jobs:
           .github/scripts/coverage-badge.sh publish "$pct"
 
   docker:
-    runs-on: ubuntu-latest
+    runs-on: [self-hosted, tds]
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
       - uses: docker/setup-buildx-action@v3
