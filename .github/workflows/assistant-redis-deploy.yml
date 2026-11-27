@@ -11,7 +11,8 @@ concurrency:
 jobs:
   deploy:
     if: github.ref == 'refs/heads/main'
-    runs-on: ubuntu-latest
+    runs-on: [self-hosted, tds]
+    timeout-minutes: 45
     steps:
       # API Gateway CI sólo corre en pushes que tocan estos paths (así un merge de docs no
       # redespliega el Gateway). Se exige CI verde del último commit de main que los tocó:

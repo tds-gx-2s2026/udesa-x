@@ -104,6 +104,9 @@ Algunas decisiones quedaron directamente en la issue, en una sección "Decisione
 
 ## Otros documentos
 
+CI/CD:
+- [Runner propio de GitHub Actions](../runner/README.md): cómo registrar tu máquina para correr los workflows
+
 API Gateway:
 - [README](../api-gateway/README.md)
 - [Rutas públicas](../api-gateway/docs/public-routes.md)

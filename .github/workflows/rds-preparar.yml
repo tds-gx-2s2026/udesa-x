@@ -24,7 +24,7 @@ concurrency:
 
 jobs:
   preparar:
-    runs-on: ubuntu-latest
+    runs-on: [self-hosted, tds]
     timeout-minutes: 10
     env:
       NAMESPACE: tds-group-2

@@ -56,8 +56,9 @@ deploy workflows fill `secret.template.yaml` files from GitHub Secrets.
 
 ## Testing
 
-Gateway tests use Vitest (`api-gateway/test/`). CI runs lint, build and
-coverage on Node 20.19 and 24, and fails below 85% in statements, branches,
+Gateway tests use Vitest (`api-gateway/test/`). CI runs on the team's
+self-hosted runners (`runner/README.md`), with lint, build and coverage on
+Node 20.19 and 24, and fails below 85% in statements, branches,
 functions or lines.
 
 ## Git hygiene and Definition of Done
