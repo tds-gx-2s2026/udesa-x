@@ -110,6 +110,7 @@ Operación:
 - [Runner propio de GitHub Actions](../runner/README.md): cómo registrar tu máquina para correr los workflows
 - [Smoke tests del entorno desplegado (#186)](../smoke/README.md)
 - [Observabilidad: Grafana Cloud y dashboard](observabilidad-grafana-cloud.md)
+- [Alertas de Grafana (#323)](observabilidad/alertas.md)
 - [Redis del asistente](../assistant-redis/README.md)
 
 API Gateway:
