@@ -18,6 +18,8 @@ jobs:
       # redespliega el Gateway). Se exige CI verde del último commit de main que los tocó:
       # los commits posteriores no cambian nada de lo que CI valida ni de lo que se despliega.
       # Mantener esta lista igual a `on.push.paths` de api-gateway-ci.yml (lo verifica un test).
+      # --first-parent: con merges de PR, sin él git elige el commit de la rama, que nunca
+      # tuvo CI de push en main; con él elige el merge en main, que sí lo tiene.
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
@@ -25,7 +27,7 @@ jobs:
         id: ci-sha
         run: |
           set -euo pipefail
-          sha=$(git log -1 --format=%H "$GITHUB_SHA" -- \
+          sha=$(git log -1 --first-parent --format=%H "$GITHUB_SHA" -- \
             'api-gateway/**' \
             'assistant-redis/**' \
             '.github/workflows/assistant-redis-deploy.yml' \
