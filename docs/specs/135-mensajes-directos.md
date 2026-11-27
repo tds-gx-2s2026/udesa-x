@@ -1,6 +1,6 @@
 # Spec #135: Mensajes directos (backend)
 
-Estado: decisiones del ADR 0008 confirmadas por Fran el 16/11/2026; implementación integrada pendiente de los PRs y validaciones indicados abajo. Las decisiones de arquitectura están en el [ADR 0008](../adr/0008-mensajes-directos-en-servicio-propio-con-websockets.md).
+Estado: decisiones del ADR 0008 confirmadas por Fran el 16/11/2026. Está implementado en todos los repos y funciona en producción; lo que falta probar está en [Cómo se valida](#cómo-se-valida). Las decisiones de arquitectura están en el [ADR 0008](../adr/0008-mensajes-directos-en-servicio-propio-con-websockets.md).
 
 ## Reglas
 
@@ -31,7 +31,7 @@ Todas las rutas requieren `Authorization: Bearer`. El usuario sale siempre del t
 
 ## Contratos internos
 
-`messaging-service` usa estas rutas de sus servicios dueños. Están implementadas en PRs de la #135 de cada repo; qué falta desplegar está en [Estado de las dependencias](#estado-de-las-dependencias).
+`messaging-service` usa estas rutas de sus servicios dueños. Cada una está en `main` de su repo ([Estado de las dependencias](#estado-de-las-dependencias)).
 
 ### social-service
 
@@ -75,15 +75,7 @@ Tiene que deduplicar por `eventId`, porque el outbox reintenta. El texto del pus
 
 ## Estado de las dependencias
 
-Al 16/11/2026, `messaging-service` está desplegado en EKS con `messaging_db` en RDS (creada por "RDS - preparar bases", #254) y la migración inicial aplicada. Para usarlo desde la app falta mergear y desplegar:
-
-| Pieza | Dónde | Mientras no se despliega |
-|---|---|---|
-| Rutas REST y WebSocket, y su telemetría | Gateway, este PR (#274) | La app recibe `404` |
-| `GET /internal/users/:a/relationship/:b` | social-service, `feat/135-relacion-dm` | Abrir una conversación o enviar responde `503` |
-| `dm-preferences` y aviso de baja a messaging | identity-service, `feat/135-dm-identity` | Abrir o enviar responde `503`, y una baja no borra los mensajes |
-| `POST /internal/push-events` | notification-service, `feat/135-push-mensajes` | Los pushes quedan en el outbox y se reintentan cada 10 minutos |
-| Pantallas de mensajes y conexión al WebSocket | udesa-x-mobile, `feat/135-mensajes-directos` | No hay forma de usarlo desde la app |
+Al 27/11/2026 todas las piezas están en `main` y desplegadas: las rutas REST y WebSocket del Gateway (#274), `relationship` en social-service, `dm-preferences` y el aviso de baja en identity-service, `push-events` en notification-service y las pantallas de mensajes de la app. En producción, `GET /api/conversations` sin token responde `401`, y la app ya chatea entre dos cuentas contra producción ([evidencia del 27/11](https://github.com/tds-gx-2s2026/udesa-x-mobile/blob/main/docs/evidence/311-polish-2026-11-27/README.md)).
 
 ## Fuera de alcance
 
@@ -94,8 +86,8 @@ Al 16/11/2026, `messaging-service` está desplegado en EKS con `messaging_db` en
 
 | Criterio | Evidencia | Falta |
 |---|---|---|
-| CA.1 | `tests/unit/test_permissions.py` y `tests/integration/test_conversations_api.py`, con social e identity falsos. Prueba local de punta a punta con identity, social y notification reales (31 de 31 comprobaciones) | Probarlo en EKS. "Cualquiera" depende de #81 |
-| CA.2 | Tests de integración contra PostgreSQL, y la migración inicial aplicada en RDS | Enviar un mensaje en EKS |
+| CA.1 | `tests/unit/test_permissions.py` y `tests/integration/test_conversations_api.py`, con social e identity falsos. Prueba local de punta a punta con identity, social y notification reales (31 de 31 comprobaciones). Chat entre dos cuentas que se siguen, contra producción ([evidencia](https://github.com/tds-gx-2s2026/udesa-x-mobile/blob/main/docs/evidence/311-polish-2026-11-27/README.md)) | "Cualquiera" depende de #81 |
+| CA.2 | Tests de integración contra PostgreSQL, la migración inicial aplicada en RDS y mensajes enviados en producción (misma evidencia) | — |
 | CA.3 | `tests/integration/test_websocket.py` y `test_outbox.py`. Prueba local con la app en un emulador de Android: recepción en tiempo real, reconexión tras una caída de messaging y push entregado después de una caída de notification | El push en un build de Android contra EKS |
 | CA.4 | `test_ca4_loads_latest_50_and_paginates_older` y la pantalla de conversación de la app | — |
 | Gateway | `api-gateway/test/integration/websocket.test.ts` y `websocket-telemetry.test.ts` | Probarlo detrás del ALB |
