@@ -1,29 +1,74 @@
 # Arquitectura y despliegue
 
-UdeSA-X tiene:
-- dos clientes: la app mobile para estudiantes y el backoffice web para administradores;
-- un API Gateway;
-- tres servicios de backend desplegados, cada uno con su base.
+UdeSA-X tiene dos clientes: la app mobile para estudiantes y el backoffice web para administradores. Los dos hablan con un API Gateway, que reparte los pedidos entre seis servicios de backend. Cada servicio es dueño de sus datos ([ADR 0001](adr/0001-tres-servicios-por-dominio.md), [ADR 0002](adr/0002-una-base-por-servicio.md)).
 
-El Gateway y los servicios corren en AWS. Las bases son servicios administrados aparte: Neon y MongoDB Atlas. Por qué está dividido así está en el [ADR 0001](adr/0001-tres-servicios-por-dominio.md).
+Todo corre en AWS, en el cluster EKS que comparte la materia. Las bases relacionales están en RDS y las de documentos en MongoDB Atlas.
 
-![Arquitectura del sistema](img/arquitectura-sistema.jpeg)
+## Contexto
 
-Este es el diagrama de la entrega intermedia. Abajo está el mismo recorrido en texto, para poder actualizarlo junto con el código.
+Quién usa el sistema y con qué servicios externos habla (nivel 1 del modelo C4).
 
-| Componente | Repo | Stack | Puerto |
-|---|---|---|---|
-| App mobile | `udesa-x-mobile` | React Native, Expo | — |
-| Backoffice | `backoffice-web` | React, Vite | — |
-| API Gateway | `udesa-x` (`api-gateway/`) | Node, Express | 8088 |
-| identity-service | `identity-service` | Java 17, Spring Boot, PostgreSQL | 8080 |
-| post-service | `post-service` | TypeScript, NestJS, MongoDB | 3000 |
-| social-service | `social-service` | Python, FastAPI, PostgreSQL | 8000 |
+```mermaid
+flowchart LR
+    E([Estudiante]) -- "app mobile" --> X[UdeSA-X]
+    A([Administrador]) -- "backoffice web" --> X
+    X --> BR[Amazon Bedrock<br/>embeddings y asistente]
+    X --> FCM[Firebase Cloud Messaging<br/>push]
+    X --> SMTP[Gmail SMTP<br/>mails de cuenta y feedback]
+    X --> ATL[(MongoDB Atlas)]
+    X -.-> GR[Grafana Cloud<br/>métricas, logs y trazas]
+```
 
-Además, `notification-service` ya recibe y guarda eventos sin duplicar `eventId`, manda el push de
-nuevo seguidor y registra dispositivos FCM (#145). La API del centro se agrega en #146, sobre esa
-misma recepción y colección ([spec #47](specs/47-centro-de-notificaciones.md)). El despliegue de
-notification-service queda fuera de #47; todavía no está en el recorrido desplegado de abajo.
+## Contenedores
+
+Las piezas que desplegamos y cómo se llaman entre sí (nivel 2).
+
+```mermaid
+flowchart LR
+    APP[App mobile<br/>React Native] --> GW
+    BO[Backoffice<br/>React] --> GW
+    subgraph EKS ["EKS · namespace tds-group-2"]
+        GW[API Gateway<br/>Node, Express]
+        RD[(Redis<br/>cuotas del asistente)]
+        ID[identity-service<br/>Java, Spring Boot]
+        SO[social-service<br/>FastAPI]
+        ME[messaging-service<br/>FastAPI, WebSocket]
+        PO[post-service<br/>NestJS]
+        AI[ai-service<br/>Node]
+        NO[notification-service<br/>FastAPI]
+    end
+    GW --> RD
+    GW --> ID & SO & ME & PO & NO
+    GW -- "SSE" --> AI
+    AI --> PO
+    SO -. "outbox" .-> NO
+    ME -. "outbox" .-> NO
+    PO -. "outbox" .-> NO
+    ID --> RDS[(RDS PostgreSQL<br/>identity_db · social_db<br/>messaging_db)]
+    SO --> RDS
+    ME --> RDS
+    ID --> S3[(S3<br/>imágenes y videos)]
+    PO --> S3
+    PO --> ATL[(MongoDB Atlas<br/>post_service<br/>notification_db)]
+    NO --> ATL
+    PO --> BR[Bedrock<br/>Cohere Embed, Claude Haiku]
+    AI --> BR
+    NO --> FCM[FCM<br/>push]
+```
+
+Las flechas punteadas son entregas asíncronas. Las llamadas a identity para validar tokens y leer perfiles no están dibujadas, para que se lea el diagrama: las detalla la tabla de [llamadas entre servicios](#llamadas-entre-servicios).
+
+| Componente | Repo | Stack | Base | Puerto |
+|---|---|---|---|---|
+| App mobile | `udesa-x-mobile` | React Native, Expo | — | — |
+| Backoffice | `backoffice-web` | React, Vite | — | — |
+| API Gateway | `udesa-x` (`api-gateway/`) | Node, Express | Redis para las cuotas del asistente | 8088 |
+| identity-service | `identity-service` | Java 17, Spring Boot | PostgreSQL en RDS | 8080 |
+| post-service | `post-service` | Node 24, NestJS | MongoDB Atlas | 3000 |
+| social-service | `social-service` | Python 3.11, FastAPI | PostgreSQL en RDS | 8000 |
+| notification-service | `notification-service` | Python 3.11, FastAPI | MongoDB Atlas | 8000 |
+| messaging-service | `messaging-service` | Python 3.11, FastAPI | PostgreSQL en RDS | 8000 |
+| ai-service | `ai-service` | Node 24, TypeScript | No tiene | 3000 |
 
 ## Cómo llega un request
 
@@ -31,53 +76,64 @@ Todo entra por un solo dominio: `https://tds-group-2.tds-linar.udesa.edu.ar`.
 
 ```mermaid
 flowchart LR
-    U[App mobile / navegador] --> R53[Route 53<br/>tds-group-2.tds-linar.udesa.edu.ar]
+    U[App mobile / navegador] --> R53[Route 53]
     R53 --> CF[CloudFront]
-    CF -- "resto de las rutas" --> S3F[(S3<br/>tds-group-2-frontend<br/>backoffice)]
+    CF -- "resto de las rutas" --> S3F[(S3<br/>backoffice)]
     CF -- "/api/*" --> ALB[ALB compartido]
-    subgraph EKS ["Cluster EKS compartido · namespace tds-group-2"]
-        ING[Ingress<br/>/api] --> GW[api-gateway :8088]
-        GW -- "/api/identity" --> ID[identity-service :8080]
-        GW -- "/api/posts y /api/profiles" --> PO[post-service :3000]
-        GW -- "/api/social" --> SO[social-service :8000]
-    end
-    ALB --> ING
-    ID --> PGI[(PostgreSQL<br/>Neon)]
-    SO --> PGS[(PostgreSQL<br/>Neon)]
-    PO --> MDB[(MongoDB<br/>Atlas)]
-    ID --> S3A[(S3<br/>tds-group-2-assets)]
-    ID -.-> SMTP[Gmail SMTP<br/>mails de verificación y reset]
-    PO --> S3A
+    ALB --> ING[Ingress /api]
+    ING --> GW[API Gateway]
 ```
-
-1. El dominio resuelve en Route 53 a una distribución de CloudFront.
-2. CloudFront sirve el backoffice desde el bucket `tds-group-2-frontend`. Lo que empieza con `/api/` lo manda sin caché al ALB.
-3. El ALB es compartido con los otros grupos de la materia. Nuestro Ingress (`k8s/ingress.yaml`) solo publica `/api`, y lo manda al Service del Gateway.
-4. El Gateway valida el token y la sesión, y reenvía al servicio que corresponde según el prefijo ([ADR 0003](adr/0003-gateway-unica-entrada-y-sesion-en-cada-request.md)).
-
-La app mobile usa una sola URL base, la del Gateway (`EXPO_PUBLIC_GATEWAY_URL`). En el entorno desplegado ningún cliente llama directo a los servicios.
-
-Cada pieza de la entrada cumple un rol distinto:
 
 | Pieza | Rol |
 |---|---|
-| CloudFront | CDN del backoffice: cachea sus archivos de S3. Para `/api/*` funciona como reverse proxy hacia el ALB, sin caché |
+| Route 53 | Resuelve el dominio a la distribución de CloudFront |
+| CloudFront | Sirve el backoffice desde el bucket `tds-group-2-frontend`, con caché. Lo que empieza con `/api/` lo manda al ALB, sin caché |
 | ALB | Balanceador de capa 7: termina HTTPS y decide por host y path. Lo comparten todos los grupos |
-| Ingress | Las reglas del grupo dentro del ALB: solo `/api`, hacia el Service del Gateway |
-| API Gateway | Ruteo por prefijo, autenticación y autorización, rate limiting, CORS y timeouts ([ADR 0003](adr/0003-gateway-unica-entrada-y-sesion-en-cada-request.md)) |
-| Services de Kubernetes | Un nombre DNS estable para cada servicio, que reparte entre sus pods |
+| Ingress | Las reglas del grupo dentro del ALB (`k8s/ingress.yaml`): solo `/api`, hacia el Gateway |
+| API Gateway | Ruteo por prefijo, autenticación y autorización, rate limiting, CORS, timeouts y cuotas del asistente ([ADR 0003](adr/0003-gateway-unica-entrada-y-sesion-en-cada-request.md)) |
+| Services de Kubernetes | Un nombre DNS estable por servicio, que reparte entre sus pods |
+
+El Gateway valida el token y la sesión, y reenvía según el prefijo. Una ruta que no está en su lista (`api-gateway/src/routes.ts`) no existe para afuera, y las `/internal` nunca se publican.
+
+| Prefijo | Servicio | Detalle |
+|---|---|---|
+| `/api/identity` | identity | Registro, login, recuperación de contraseña y fotos de perfil sin sesión. El resto pide sesión, y las rutas de administración, además, rol |
+| `/api/posts`, `/api/profiles` | post | Con sesión, salvo leer imágenes y videos |
+| `/api/social` | social | Con sesión; las denuncias del backoffice piden rol de moderador |
+| `/api/notifications`, `/api/devices` | notification | Centro de notificaciones, preferencias y registro del dispositivo para push |
+| `/api/conversations`, `/api/ws/messages` | messaging | Los mensajes se mandan por REST y llegan en vivo por WebSocket ([ADR 0008](adr/0008-mensajes-directos-en-servicio-propio-con-websockets.md)) |
+| `/api/ai/assistant`, `/api/posts/semantic-search` | ai, post | Con sesión y cuota diaria. El asistente responde por SSE ([ADR 0012](adr/0012-agente-explorar-de-lectura-y-limites.md)) |
+
+La app usa una sola URL base, la del Gateway (`EXPO_PUBLIC_GATEWAY_URL`). Ningún cliente llama directo a un servicio.
 
 ## Llamadas entre servicios
 
-Dentro del cluster, los servicios se llaman por HTTP con el nombre del Service (por ejemplo `http://identity-service:8080`). Usan rutas `/internal` con API key, salvo dos llamadas de post a social que reenvían el token del usuario ([ADR 0004](adr/0004-llamadas-internas-por-http-con-api-key.md)).
+### Síncronas
+
+Por HTTP, con el nombre del Service (`http://identity-service:8080`). Las rutas `/internal` piden API key. Cuando el resultado depende de quién mira, se reenvía el token del usuario ([ADR 0004](adr/0004-llamadas-internas-por-http-con-api-key.md)).
 
 | Quién llama | A quién | Para qué |
 |---|---|---|
-| Gateway | identity | Estado de la sesión en cada request autenticado |
-| post, social | identity | Validar el token del usuario, privacidad de una cuenta, perfiles de autores |
-| post | social | Qué autores puede ver el usuario en su feed (`/internal/feed-authors`) y la relación con un perfil (`/profiles/{id}/social`) |
-| identity | social | Los bloqueados de un usuario (para la búsqueda), aceptar los follows pendientes cuando una cuenta pasa a pública, la baja de cuenta y la cantidad de seguidores para el detalle del backoffice ([#53](specs/53-buscador-de-usuarios.md)) |
-| identity | post | La baja de cuenta ([ADR 0005](adr/0005-baja-de-cuenta-con-reconciliacion.md)) y la cantidad de posts para el detalle del backoffice ([#53](specs/53-buscador-de-usuarios.md)) |
+| Gateway | identity | Estado de la sesión, en cada request autenticado |
+| post, social, notification, messaging, ai | identity | Validar el token del usuario |
+| post, social, messaging | identity | Con API key: perfiles y privacidad. post además resuelve las menciones, y social avisa cuando una cuenta pasa a revisión por denuncias |
+| post | social | Con el token del usuario: autores del feed general y del feed de una lista, y el perfil social. Con API key: la relación entre dos cuentas |
+| notification | social | Si el destinatario silenció al autor, antes de mandar un push |
+| messaging | social | Follows y bloqueos, para saber quién le puede escribir a quién |
+| identity | social, post, messaging | La baja de cuenta ([ADR 0005](adr/0005-baja-de-cuenta-con-reconciliacion.md)). A social también: bloqueados y follows pendientes cuando una cuenta pasa a pública. A social y post: contadores del backoffice |
+| ai | post | Búsqueda semántica, búsqueda por texto y respuestas de un hilo, siempre con el token del usuario |
+
+### Asíncronas
+
+Las notificaciones salen con un outbox ([ADR 0007](adr/0007-notificaciones-en-servicio-propio-con-outbox.md)). El servicio que produce el evento lo guarda en su base en la misma operación que el cambio, y un proceso lo entrega a notification-service cada 5 segundos, con reintentos. Si notification está caído, el evento espera; no se pierde.
+
+| Productor | Dónde lo guarda | Eventos |
+|---|---|---|
+| post | colección `notificationOutbox` | me gusta, respuesta, repost, cita y mención |
+| social | tabla `notification_outbox` | nuevo seguidor |
+| messaging | tabla `push_outbox` | mensaje nuevo para alguien desconectado (solo push, no va al centro) |
+
+Los embeddings de los posts para «Para vos» y la búsqueda semántica los genera un job de post-service. Cada 60 segundos busca posts pendientes, los manda en lotes a Cohere Embed en Bedrock y guarda el vector en el mismo post. En el [ADR 0011](adr/0011-embeddings-por-sqs-con-irsa.md) decidimos pasar ese trabajo a una cola SQS; la integración está en un PR y todavía no entró a `main`.
 
 ## Qué es compartido y qué es del grupo
 
@@ -85,44 +141,53 @@ Dentro del cluster, los servicios se llaman por HTTP con el nombre del Service (
 |---|---|
 | Cuenta de AWS y región `us-east-2` | Namespace `tds-group-2`, con su quota (`k8s/namespace.yaml`) |
 | Cluster EKS | Deployments, Services, ConfigMaps y Secrets de cada servicio |
-| ALB, compartido entre grupos mediante `group.name: tds-shared` | Ingress `tds-group-2-ingress` |
+| ALB, compartido con `group.name: tds-shared` | Ingress `tds-group-2-ingress` |
 | Zona DNS `tds-linar.udesa.edu.ar` y certificado | Registro `tds-group-2` en Route 53 y la distribución de CloudFront |
-| Permissions boundary `tds-group-boundary` (tope de permisos de IAM) | Repos de ECR `tds-group-2/<servicio>` |
-| | Buckets `tds-group-2-frontend` (backoffice) y `tds-group-2-assets` (imágenes) |
-| | Role de IAM de GitHub Actions (OIDC) y role de S3 con su ServiceAccount (IRSA, [ADR 0006](adr/0006-media-en-s3-con-irsa.md)) |
+| Permissions boundary `tds-group-boundary` | Repos de ECR `tds-group-2/<servicio>` |
+| | Instancia RDS `tds-group-2-db`, con una base por servicio |
+| | Buckets `tds-group-2-frontend` (backoffice) y `tds-group-2-assets` (imágenes y videos) |
+| | Perfiles de inferencia de Bedrock para embeddings y para el asistente |
+| | Role de GitHub Actions (OIDC) y ServiceAccounts con role de AWS (IRSA): `tds-group-2-s3-sa` para identity y post, `ai-service-sa` para ai ([ADR 0006](adr/0006-media-en-s3-con-irsa.md)) |
 
-Las bases (PostgreSQL en Neon y MongoDB Atlas) son servicios administrados, fuera del cluster. Si una base filtra por IP, tiene que aceptar la IP de salida del cluster: la del NAT Gateway de AWS, que no tiene nada que ver con nuestro API Gateway. Los mails de verificación y de recuperación de contraseña de identity salen por Gmail SMTP.
-
-Fuentes: [#218](https://github.com/tds-gx-2s2026/udesa-x/issues/218) (infraestructura AWS del grupo), `k8s/` y los workflows de deploy de cada repo.
+MongoDB Atlas está fuera de AWS y lo comparten post y notification. Si filtra por IP, tiene que aceptar la IP de salida del cluster, que es la del NAT Gateway.
 
 ## Cómo se despliega
 
-Cada servicio y el backoffice tienen su workflow de deploy, que corre en cada push a `main`. Las decisiones de Continuous Deployment están en revisión en el PR [#223](https://github.com/tds-gx-2s2026/udesa-x/pull/223).
-
-GitHub Actions entra a AWS por OIDC: en cada corrida, GitHub le pasa a AWS un token temporal y AWS le da permisos de un role. No hay access keys fijas guardadas en GitHub.
+Cada servicio y el backoffice tienen un workflow de CI, que corre en cada PR y push a `main`, y uno de deploy, que corre cuando el CI de un push a `main` termina bien. Desde noviembre corren en runners propios del equipo, porque se agotaron los minutos gratis de Actions ([runner/README.md](../runner/README.md)).
 
 ```mermaid
 flowchart LR
-    P[push a main] --> GA[GitHub Actions]
-    GA --> OIDC[Asume el role de AWS<br/>por OIDC]
-    OIDC --> B[Build de la imagen<br/>con tag = SHA]
-    B --> ECR[(ECR<br/>tds-group-2/servicio)]
+    P[push a main] --> CI[CI<br/>lint, tests, cobertura]
+    CI -- "verde" --> D[Deploy]
+    D --> OIDC[Role de AWS<br/>por OIDC]
+    OIDC --> B[Imagen con tag = SHA]
+    B --> ECR[(ECR)]
     ECR --> K[kubectl apply<br/>ConfigMap, Secret,<br/>Deployment, Service]
     K --> RS[Espera el rollout]
 ```
 
-- Servicios (identity, post, social y el Gateway): la imagen se etiqueta con el SHA del commit. El Secret se completa desde los GitHub Secrets en el momento del deploy, a partir de `k8s/secret.template.yaml`. Cada Deployment tiene 1 réplica y estrategia `Recreate`: baja el pod viejo antes de levantar el nuevo.
-- Rollback: se corre el workflow a mano (`workflow_dispatch`) con el SHA anterior.
-- Backoffice: corre los tests y hace el build con la URL pública del Gateway. Después sube `dist/` al bucket `tds-group-2-frontend`, invalida la caché de CloudFront y verifica la URL pública.
-- App mobile: no tiene deploy automático.
+- Servicios y Gateway: la imagen lleva el SHA del commit. Si el servicio necesita credenciales, su Secret se arma en el deploy desde los GitHub Secrets, con su `secret.template.yaml`. No hay access keys de AWS guardadas: GitHub entra por OIDC y los pods por IRSA.
+- Cada Deployment tiene una réplica y estrategia `Recreate`. Las migraciones (Flyway en identity, Alembic en social y messaging) corren en un init container antes de la app.
+- Rollback: se corre el deploy a mano con el SHA anterior.
+- Backoffice: build con la URL pública del Gateway, `dist/` al bucket, invalidación de CloudFront.
+- Redis del asistente: deploy manual desde `main`, sin disco ([ADR 0013](adr/0013-cuotas-del-asistente-en-redis-persistente.md)).
+- App mobile: solo CI, no tiene deploy automático.
+- Smoke tests ([smoke/README.md](../smoke/README.md)): todos los días a las 12 UTC y a mano, contra el entorno desplegado.
+
+## Observabilidad
+
+Gateway, identity, post, social y notification mandan métricas, logs y trazas por OTLP a Grafana Cloud ([ADR 0009](adr/0009-observabilidad-en-grafana-cloud.md)). Un request se sigue de punta a punta: del log de un error se salta a su traza y se ve en qué servicio falló. El dashboard y cómo se validó en EKS están en [observabilidad-grafana-cloud.md](observabilidad-grafana-cloud.md) y en la [evidencia de #290](evidence/290-eks-2026-11-13/README.md).
+
+messaging y ai-service todavía no exportan telemetría. Las trazas de las llamadas a modelos van a Langfuse, que está en curso ([#294](https://github.com/tds-gx-2s2026/udesa-x/issues/294)).
 
 ## Atributos de calidad
 
 | Atributo | Cómo lo cubrimos | Qué falta o qué cuesta |
 |---|---|---|
-| Seguridad | Una sola entrada pública. El Gateway valida token, sesión y rol, y si no puede verificar rechaza el request (503). Cada servicio vuelve a validar. Las rutas internas no se publican y piden credencial: API key, o el token del usuario en la que depende de quién mira. Ni el pipeline ni los pods tienen access keys de AWS (OIDC e IRSA) | El Gateway tiene la clave de firma del JWT ([ADR 0003](adr/0003-gateway-unica-entrada-y-sesion-en-cada-request.md)) |
-| Disponibilidad | Cada Deployment tiene probes: Kubernetes reinicia un pod que no responde y no le manda tráfico hasta que está listo | Una réplica por servicio con estrategia `Recreate`: en cada deploy el servicio no responde hasta que el pod nuevo está listo. Si identity se cae, no anda nada que requiera sesión |
-| Performance | El feed se pagina por cursor y pide los perfiles de una página en un solo request. Hay un benchmark del feed ([#190](https://github.com/tds-gx-2s2026/post-service/blob/main/benchmarks/results/issue-190-mongodb-8.0.29-macos-arm64.md)) | |
-| Protección ante abuso | Rate limiting por IP en el Gateway, y como máximo 50 solicitudes de follow por hora en social | El límite del Gateway vive en memoria: alcanza con un solo pod, no con varios |
-| Testeabilidad | Cada repo corta el CI si la cobertura unitaria baja del 85%. Los tests de integración corren contra PostgreSQL y MongoDB reales en contenedores | |
-| Observabilidad | Healthchecks y logs de cada pod | Faltan métricas y trazas |
+| Seguridad | Una sola entrada pública. El Gateway valida token, sesión y rol, y si no puede verificar, rechaza (503). Cada servicio vuelve a validar. Las rutas internas no se publican y piden credencial. Ni el pipeline ni los pods tienen access keys de AWS. El asistente solo lee, con los permisos del usuario que pregunta | El Gateway tiene la clave de firma del JWT ([ADR 0003](adr/0003-gateway-unica-entrada-y-sesion-en-cada-request.md)) |
+| Disponibilidad | Probes en cada Deployment. Las notificaciones pasan por outbox, así que una caída de notification no pierde eventos | Una réplica por servicio y `Recreate`: en cada deploy el servicio no responde hasta que el pod nuevo está listo. Si identity se cae, no anda nada que pida sesión |
+| Rendimiento | Feed paginado por cursor, con los perfiles de una página en un solo request. Benchmark del feed ([#190](https://github.com/tds-gx-2s2026/post-service/blob/main/benchmarks/results/issue-190-mongodb-8.0.29-macos-arm64.md)) | Las pruebas de carga con datos en volumen están pendientes ([#314](https://github.com/tds-gx-2s2026/udesa-x/issues/314)) |
+| Escalabilidad | Los servicios REST no guardan estado en el pod, así que admiten más réplicas. Las cuotas del asistente ya están en Redis, no en memoria | Tres cosas atan a una réplica: el rate limit general del Gateway, que está en memoria; las conexiones WebSocket de messaging, que también ([ADR 0008](adr/0008-mensajes-directos-en-servicio-propio-con-websockets.md)); y el job de embeddings de post |
+| Protección ante abuso | Rate limit por IP en el Gateway (300 requests cada 15 minutos, con un cupo aparte para leer imágenes y videos). 20 consultas por día al asistente por usuario. 50 solicitudes de follow por hora | |
+| Testeabilidad | Cada repo corta el CI si la cobertura baja del 85% (en la app, 80% en branches). Los tests de integración corren contra PostgreSQL y MongoDB reales en contenedores. El asistente tiene evals propias | |
+| Observabilidad | Métricas, logs y trazas en Grafana Cloud, con dashboard | Faltan messaging y ai-service |
