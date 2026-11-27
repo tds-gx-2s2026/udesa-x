@@ -24,12 +24,14 @@ Hay dos clientes: la app mobile, para estudiantes, y el backoffice web, para adm
 | Puede | Historia |
 |---|---|
 | Publicar un post corto, con o sin imágenes | [#20](https://github.com/tds-gx-2s2026/udesa-x/issues/20), [#26](https://github.com/tds-gx-2s2026/udesa-x/issues/26) |
+| Publicar un post con un video y reproducirlo en el feed y en el hilo (probado en Android; en iOS falta la prueba en dispositivo) | [#34](https://github.com/tds-gx-2s2026/udesa-x/issues/34) |
 | Ver el feed con los posts de las cuentas que sigue, del más nuevo al más viejo | [#21](https://github.com/tds-gx-2s2026/udesa-x/issues/21) |
 | Ver la pestaña «Para vos», que recomienda posts parecidos a los que le gustaron, repostó, respondió o citó | [#280](https://github.com/tds-gx-2s2026/udesa-x/issues/280) |
 | Eliminar sus posts | [#22](https://github.com/tds-gx-2s2026/udesa-x/issues/22) |
 | Responder, dar me gusta, repostear y citar un post | [#23](https://github.com/tds-gx-2s2026/udesa-x/issues/23), [#25](https://github.com/tds-gx-2s2026/udesa-x/issues/25), [#24](https://github.com/tds-gx-2s2026/udesa-x/issues/24), [#32](https://github.com/tds-gx-2s2026/udesa-x/issues/32) |
 | Usar hashtags y mencionar a otros con su @usuario; el mencionado recibe una notificación | [#27](https://github.com/tds-gx-2s2026/udesa-x/issues/27), [#28](https://github.com/tds-gx-2s2026/udesa-x/issues/28) |
 | Buscar posts por texto o hashtag, y cuentas por nombre o usuario | [#29](https://github.com/tds-gx-2s2026/udesa-x/issues/29) |
+| Preguntarle al asistente Explorar por lo que se publicó: busca posts, resume con citas que abren el hilo y tiene 20 consultas por día | [#279](https://github.com/tds-gx-2s2026/udesa-x/issues/279), [#286](https://github.com/tds-gx-2s2026/udesa-x/issues/286) |
 | Ver los hashtags más usados de las últimas horas | [#30](https://github.com/tds-gx-2s2026/udesa-x/issues/30) |
 | Guardar posts en una lista privada | [#31](https://github.com/tds-gx-2s2026/udesa-x/issues/31) |
 | Entrar al perfil de otra persona y ver su bio, sus fotos y sus posts | [#33](https://github.com/tds-gx-2s2026/udesa-x/issues/33) |
@@ -68,8 +70,7 @@ Hay dos clientes: la app mobile, para estudiantes, y el backoffice web, para adm
 
 ## En curso
 
-- Posts con video ([#34](https://github.com/tds-gx-2s2026/udesa-x/issues/34)): post-service ya recibe y sirve MP4, pero la app todavía no permite subirlos ni reproducirlos; esa parte está en un PR.
-- El asistente que busca y resume posts con citas ([#279](https://github.com/tds-gx-2s2026/udesa-x/issues/279), [propuesta](propuestas-ia.md)): el backend está desplegado y falta su pantalla en la app ([#286](https://github.com/tds-gx-2s2026/udesa-x/issues/286)).
+Nada: los posts con video y la pantalla del asistente se integraron el 27/11.
 
 ## Optativas que no se hicieron
 
