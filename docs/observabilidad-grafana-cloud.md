@@ -12,8 +12,6 @@ Estado (13/11/2026): Gateway, Identity, Post, Social y Notification exportan des
 4. Cuando código/configuración estén revisados y los secrets cargados, establecer la variable Actions `OTEL_ENABLED=true`. Por defecto es `false`. Cambiar la variable no redespliega: hace falta una nueva ejecución autorizada del workflow de deploy.
 5. Acceso del tutor: dashboard compartido con link público de solo lectura (#290). No se invita a nadie a la org: el plan Free admite 3 usuarios activos por mes y ya están ocupados. No compartir credenciales personales.
 
-No hace falta compartir contraseñas, tokens de Grafana ni credenciales de AWS conmigo en el chat. Puedo preparar y probar código, contrato y manifiestos sin ellos; la recepción en Cloud necesita esos pasos.
-
 ## Variables de la aplicación
 
 | Variable | Uso |

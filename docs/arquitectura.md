@@ -178,7 +178,7 @@ flowchart LR
 
 Gateway, identity, post, social y notification mandan métricas, logs y trazas por OTLP a Grafana Cloud ([ADR 0009](adr/0009-observabilidad-en-grafana-cloud.md)). Un request se sigue de punta a punta: del log de un error se salta a su traza y se ve en qué servicio falló. El dashboard y cómo se validó en EKS están en [observabilidad-grafana-cloud.md](observabilidad-grafana-cloud.md) y en la [evidencia de #290](evidence/290-eks-2026-11-13/README.md).
 
-messaging y ai-service todavía no exportan telemetría. Las trazas de las llamadas a modelos van a Langfuse, que está en curso ([#294](https://github.com/tds-gx-2s2026/udesa-x/issues/294)).
+messaging y ai-service todavía no exportan telemetría. En Langfuse quedan las llamadas de embeddings de post-service, con modelo, tokens, latencia y costo, sin el texto de los posts ([#294](https://github.com/tds-gx-2s2026/post-service/blob/main/docs/specs/294-langfuse.md)). Las llamadas del asistente todavía no se registran ahí.
 
 ## Atributos de calidad
 
