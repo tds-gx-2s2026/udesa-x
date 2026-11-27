@@ -27,6 +27,7 @@ describe('ephemeral Redis deployment contract', () => {
     expect(ciPaths.length).toBeGreaterThan(0);
     expect(gatePaths).toEqual(ciPaths);
     expect(deploy).toContain('fetch-depth: 0');
+    expect(deploy).toContain('git log -1 --first-parent');
   });
   it('requires main and exact successful CI before rendering or accessing AWS', () => {
     const workflow = read('../.github/workflows/assistant-redis-deploy.yml');
