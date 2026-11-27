@@ -47,7 +47,7 @@ proveedor web se usa y con qué dominios, y el alcance de la primera entrega.
 
 ## Consecuencias y validación
 
-La app debe enviar `modo` y aceptar `tipo: "verificar"`, la fase `verificando` y `afirmaciones`
+El Gateway tiene su propio flag `ASSISTANT_VERIFY_ENABLED` (apagado por defecto): sin él, `modo: "verificar"` responde 404 sin cobrar cuota. Orden de activación: ai-service (`AI_VERIFY_ENABLED`, tras el smoke en el pod), Gateway, app. La app debe enviar `modo` y aceptar `tipo: "verificar"`, la fase `verificando` y `afirmaciones`
 no vacías (#286). Clientes que no envían `modo` siguen en Explorar sin cambios. Tests con modelo y
 búsqueda simulados cubren aislamiento, allowlist, citas, límites y cuotas. La prueba con Haiku real
 se hace con el smoke opt-in desde el pod, porque la identidad CLI no tiene permiso de Bedrock.

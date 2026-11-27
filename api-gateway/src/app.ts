@@ -176,7 +176,9 @@ export function createApp(config: GatewayConfig, dependencies: AppDependencies =
           if (!value || typeof value !== 'object' || Array.isArray(value)) { response.status(400).json({ error: 'Invalid assistant request' }); return; }
           const input = value as Record<string, unknown>;
           if (Object.keys(input).some((key) => !['pregunta', 'post_id', 'modo'].includes(key)) || typeof input.pregunta !== 'string' || input.pregunta.trim().length < 2 || input.pregunta.length > 2000 || (input.post_id !== undefined && (typeof input.post_id !== 'string' || !/^[a-f0-9]{24}$/i.test(input.post_id))) || (input.modo !== undefined && input.modo !== 'explorar' && input.modo !== 'verificar')) { response.status(400).json({ error: 'Invalid assistant request' }); return; }
-          // #285: una verificación sale a la web, así que además consume el subcupo de 10/día.
+          // #285: sin Verificar habilitado se rechaza antes de cobrar: ai-service no podría responderla.
+          if (input.modo === 'verificar' && !config.assistant?.verify) { response.status(404).json({ error: 'Assistant verification not enabled' }); return; }
+          // Una verificación sale a la web, así que además consume el subcupo de 10/día.
           if (!await admitAssistant(subject, quota, response, input.modo === 'verificar')) return;
           if (response.destroyed) return;
           for (const header of CLIENT_CONTROLLED_HEADERS) delete request.headers[header];

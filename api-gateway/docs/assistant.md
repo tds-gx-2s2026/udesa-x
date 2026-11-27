@@ -2,7 +2,7 @@
 
 Implementación en PR, deshabilitada por defecto. Requiere revisión, Redis sin persistencia, ai-service con IRSA/Haiku y búsqueda semántica #281. No acredita producción ni los criterios completos de #284/#286.
 
-`POST /api/ai/assistant` acepta JSON `{pregunta, post_id?, modo?}`. Pregunta de 2–2000 caracteres, post ID Mongo de 24 hex opcional, `modo` `explorar` (por defecto) o `verificar`, sin campos extra; body máximo 16 KiB. No expone rutas internas. GET y rutas de herramientas no están en la allowlist.
+`POST /api/ai/assistant` acepta JSON `{pregunta, post_id?, modo?}`. Pregunta de 2–2000 caracteres, post ID Mongo de 24 hex opcional, `modo` `explorar` (por defecto) o `verificar`, sin campos extra; body máximo 16 KiB. `modo: "verificar"` requiere además `ASSISTANT_VERIFY_ENABLED=true` (variable de repo homónima, apagada por defecto): si no, responde 404 sin cobrar cuota. Orden de activación: ai-service con `AI_VERIFY_ENABLED`, después este flag, después la app. No expone rutas internas. GET y rutas de herramientas no están en la allowlist.
 
 El Gateway valida JWT y sesión vigente en Identity, toma el sub verificado, valida body y consume atómicamente la cuota Redis. Un cliente no puede cambiar su identidad con headers ni pedir un contador alternativo. Sin sesión, no hay consumo ni llamada a AI. Redis indisponible responde 503; agotado responde 429 con Retry-After. Cupo: 20 consultas por usuario/día UTC, de las cuales 10 pueden ser verificaciones (`modo: "verificar"`, #285): ese pedido consume ambos contadores de forma atómica. Sin reembolso de admisiones fallidas posteriores.
 
