@@ -46,7 +46,7 @@ El handshake del WebSocket de mensajes (`/api/ws/messages`, #135) se registra cu
 ## Dashboard (#290)
 
 - Fuente: [`observabilidad/dashboard-servicios.json`](observabilidad/dashboard-servicios.json). Para actualizarlo: Grafana → Dashboards → New → Import → subir el archivo → Import (Overwrite). Si se edita en Grafana, exportar el JSON y reemplazar este archivo.
-- Link público de solo lectura y evidencia: [validación del 13/11/2026](evidence/290-eks-2026-11-13/README.md). Los dashboards compartidos externamente no admiten variables: los paneles muestran los cinco servicios a la vez.
+- Link público de solo lectura y evidencia: [validación del 13/11/2026](evidence/290-eks-2026-11-13/README.md). Los dashboards compartidos externamente no admiten variables: los paneles muestran todos los servicios a la vez.
 - Todas las consultas filtran `deployment_environment_name="production"`.
 - Cómo se cuenta: las métricas llegan cada 60 s, son acumulativas y no traen el cero inicial. Con este tráfico, `increase()`/`rate()` pierden el primer valor de cada serie y lo que cae entre ventanas, así que cada panel suma el incremento minuto a minuto de cada serie: `(x - x offset 1m >= 0) or x * 1`, dentro de `sum_over_time(...[$__interval:1m])` o `[$__range:1m]`. Una serie nueva o reiniciada aporta su valor actual; una que deja de exportar (deploy de otro SHA) sigue contando dentro del lookback. Validado contra los contadores reales en la evidencia.
 - Latencia: el mismo cálculo sobre los buckets del histograma, con `histogram_quantile`.

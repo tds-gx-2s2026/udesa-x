@@ -176,9 +176,13 @@ flowchart LR
 
 ## Observabilidad
 
-Gateway, identity, post, social y notification mandan métricas, logs y trazas por OTLP a Grafana Cloud ([ADR 0009](adr/0009-observabilidad-en-grafana-cloud.md)). Un request se sigue de punta a punta: del log de un error se salta a su traza y se ve en qué servicio falló. El dashboard y cómo se validó en EKS están en [observabilidad-grafana-cloud.md](observabilidad-grafana-cloud.md) y en la [evidencia de #290](evidence/290-eks-2026-11-13/README.md).
+Los siete servicios desplegados (Gateway, identity, post, social, notification, messaging y ai-service) mandan métricas, logs y trazas por OTLP a Grafana Cloud ([ADR 0009](adr/0009-observabilidad-en-grafana-cloud.md)). Un request se sigue de punta a punta: del log de un error se salta a su traza y se ve en qué servicio falló. El dashboard y cómo se validó en EKS están en [observabilidad-grafana-cloud.md](observabilidad-grafana-cloud.md) y en la [evidencia de #290](evidence/290-eks-2026-11-13/README.md).
 
-messaging y ai-service todavía no exportan telemetría. En Langfuse quedan las llamadas de embeddings de post-service, con modelo, tokens, latencia y costo, sin el texto de los posts ([#294](https://github.com/tds-gx-2s2026/post-service/blob/main/docs/specs/294-langfuse.md)). Las llamadas del asistente todavía no se registran ahí.
+En messaging, el handshake del WebSocket cuenta como un request más y se suman dos métricas propias: conexiones abiertas y despachos del outbox de push.
+
+Langfuse guarda las llamadas a modelos. De post-service, los embeddings, sin el texto de los posts ([#294](https://github.com/tds-gx-2s2026/post-service/blob/main/docs/specs/294-langfuse.md)). De ai-service, cada consulta al asistente como un trace: las llamadas al modelo con sus tokens, costo y versión del prompt, las tools, y en Verificar cada worker con sus búsquedas web. Las preguntas y respuestas llegan con emails y @usuarios enmascarados. Cada consulta recibe el score `citas_validas` y una muestra del 10% pasa por un juez que puntúa la `fidelidad` del resumen a sus fuentes ([observabilidad de ai-service](https://github.com/tds-gx-2s2026/ai-service/blob/main/docs/observabilidad.md)). El trace de Langfuse tiene el mismo ID que en Grafana.
+
+El dashboard tiene una fila para el asistente: consultas, costo estimado, p95, tokens, 429 de Bedrock, tools por consulta, veredictos y scores. Las alertas de costo, errores y citas inválidas están en [observabilidad/alertas.md](observabilidad/alertas.md).
 
 ## Atributos de calidad
 
