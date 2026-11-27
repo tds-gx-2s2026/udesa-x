@@ -1,7 +1,7 @@
 {
   "uid": "udesa-x-servicios",
   "title": "UdeSA-X · Servicios",
-  "description": "Requests, errores, latencia y negocio de los cinco servicios en EKS (#290). Fuente: udesa-x/docs/observabilidad/dashboard-servicios.json.",
+  "description": "Requests, errores, latencia y negocio de los siete servicios en EKS (#290), y el asistente (#323). Fuente: udesa-x/docs/observabilidad/dashboard-servicios.json.",
   "tags": [
     "udesa-x",
     "observabilidad"
@@ -911,6 +911,494 @@
           "expr": "sum(sum_over_time(((http_server_requests_total{deployment_environment_name=\"production\", job=\"identity-service\", http_request_method=\"POST\", http_route=\"/auth/register\", http_response_status_code=~\"2..\"} - http_server_requests_total{deployment_environment_name=\"production\", job=\"identity-service\", http_request_method=\"POST\", http_route=\"/auth/register\", http_response_status_code=~\"2..\"} offset 1m >= 0) or http_server_requests_total{deployment_environment_name=\"production\", job=\"identity-service\", http_request_method=\"POST\", http_route=\"/auth/register\", http_response_status_code=~\"2..\"} * 1)[$__interval:1m])) or vector(0)",
           "legendFormat": "Registros",
           "refId": "F",
+          "range": true
+        }
+      ]
+    },
+    {
+      "type": "row",
+      "title": "Asistente (ai-service)",
+      "id": 101,
+      "collapsed": false,
+      "panels": [],
+      "gridPos": {
+        "h": 1,
+        "w": 24,
+        "x": 0,
+        "y": 64
+      }
+    },
+    {
+      "type": "stat",
+      "title": "Consultas y costo estimado en el rango",
+      "description": "Consultas al asistente y costo estimado: tokens al precio de lista de Claude Haiku 5.5 en Bedrock (US$0,10 y US$0,50 por millón de entrada y salida) más búsquedas web a US$0,008. El costo exacto está en Langfuse.",
+      "id": 102,
+      "datasource": {
+        "type": "prometheus",
+        "uid": "grafanacloud-prom"
+      },
+      "gridPos": {
+        "h": 5,
+        "w": 24,
+        "x": 0,
+        "y": 65
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "decimals": 4
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "none",
+        "textMode": "value_and_name"
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "grafanacloud-prom"
+          },
+          "expr": "round(sum(sum_over_time(((ai_assistant_requests_total{deployment_environment_name=\"production\"} - ai_assistant_requests_total{deployment_environment_name=\"production\"} offset 1m >= 0) or ai_assistant_requests_total{deployment_environment_name=\"production\"} * 1)[$__range:1m])))",
+          "legendFormat": "Consultas",
+          "refId": "A",
+          "instant": true
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "grafanacloud-prom"
+          },
+          "expr": "(1.0000000000000001e-07 * sum(sum_over_time(((ai_model_tokens_total{deployment_environment_name=\"production\", type=\"input\"} - ai_model_tokens_total{deployment_environment_name=\"production\", type=\"input\"} offset 1m >= 0) or ai_model_tokens_total{deployment_environment_name=\"production\", type=\"input\"} * 1)[$__range:1m])) or vector(0)) + (5e-07 * sum(sum_over_time(((ai_model_tokens_total{deployment_environment_name=\"production\", type=\"output\"} - ai_model_tokens_total{deployment_environment_name=\"production\", type=\"output\"} offset 1m >= 0) or ai_model_tokens_total{deployment_environment_name=\"production\", type=\"output\"} * 1)[$__range:1m])) or vector(0))",
+          "legendFormat": "Modelo (US$)",
+          "refId": "B",
+          "instant": true
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "grafanacloud-prom"
+          },
+          "expr": "0.008 * sum(sum_over_time(((ai_tool_calls_total{deployment_environment_name=\"production\", tool=\"web_search\"} - ai_tool_calls_total{deployment_environment_name=\"production\", tool=\"web_search\"} offset 1m >= 0) or ai_tool_calls_total{deployment_environment_name=\"production\", tool=\"web_search\"} * 1)[$__range:1m])) or vector(0)",
+          "legendFormat": "Búsqueda web (US$)",
+          "refId": "C",
+          "instant": true
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "grafanacloud-prom"
+          },
+          "expr": "round(sum(sum_over_time(((ai_citations_invalid_total{deployment_environment_name=\"production\"} - ai_citations_invalid_total{deployment_environment_name=\"production\"} offset 1m >= 0) or ai_citations_invalid_total{deployment_environment_name=\"production\"} * 1)[$__range:1m])) or vector(0))",
+          "legendFormat": "Citas inválidas",
+          "refId": "D",
+          "instant": true
+        }
+      ]
+    },
+    {
+      "type": "timeseries",
+      "title": "Consultas por intervalo, por modo y resultado",
+      "description": "Explorar y Verificar, por resultado. El juez no cuenta como consulta.",
+      "id": 103,
+      "datasource": {
+        "type": "prometheus",
+        "uid": "grafanacloud-prom"
+      },
+      "gridPos": {
+        "h": 9,
+        "w": 12,
+        "x": 0,
+        "y": 70
+      },
+      "interval": "2m",
+      "maxDataPoints": 60,
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "min": 0,
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 2,
+            "fillOpacity": 10,
+            "pointSize": 4,
+            "showPoints": "auto",
+            "spanNulls": false,
+            "stacking": {
+              "mode": "none",
+              "group": "A"
+            }
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "right",
+          "calcs": [
+            "sum",
+            "max"
+          ]
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "grafanacloud-prom"
+          },
+          "expr": "sum by (mode, outcome) (sum_over_time(((ai_assistant_requests_total{deployment_environment_name=\"production\"} - ai_assistant_requests_total{deployment_environment_name=\"production\"} offset 1m >= 0) or ai_assistant_requests_total{deployment_environment_name=\"production\"} * 1)[$__interval:1m]))",
+          "legendFormat": "{{mode}} · {{outcome}}",
+          "refId": "A",
+          "range": true
+        }
+      ]
+    },
+    {
+      "type": "timeseries",
+      "title": "Duración p95 de una consulta, por modo",
+      "description": "Desde que llega la pregunta hasta el último evento del stream.",
+      "id": 104,
+      "datasource": {
+        "type": "prometheus",
+        "uid": "grafanacloud-prom"
+      },
+      "gridPos": {
+        "h": 9,
+        "w": 12,
+        "x": 12,
+        "y": 70
+      },
+      "interval": "2m",
+      "maxDataPoints": 60,
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s",
+          "min": 0,
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 2,
+            "fillOpacity": 10,
+            "pointSize": 4,
+            "showPoints": "auto",
+            "spanNulls": false,
+            "stacking": {
+              "mode": "none",
+              "group": "A"
+            }
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "right",
+          "calcs": [
+            "sum",
+            "max"
+          ]
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "grafanacloud-prom"
+          },
+          "expr": "histogram_quantile(0.95, sum by (le, mode) (sum_over_time(((ai_assistant_duration_seconds_bucket{deployment_environment_name=\"production\"} - ai_assistant_duration_seconds_bucket{deployment_environment_name=\"production\"} offset 1m >= 0) or ai_assistant_duration_seconds_bucket{deployment_environment_name=\"production\"} * 1)[$__interval:1m])))",
+          "legendFormat": "{{mode}}",
+          "refId": "A",
+          "range": true
+        }
+      ]
+    },
+    {
+      "type": "timeseries",
+      "title": "Tokens por intervalo, por modo y tipo",
+      "description": "Tokens de entrada y salida del modelo, incluidos los del juez (modo judge).",
+      "id": 105,
+      "datasource": {
+        "type": "prometheus",
+        "uid": "grafanacloud-prom"
+      },
+      "gridPos": {
+        "h": 9,
+        "w": 12,
+        "x": 0,
+        "y": 79
+      },
+      "interval": "2m",
+      "maxDataPoints": 60,
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "min": 0,
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 2,
+            "fillOpacity": 10,
+            "pointSize": 4,
+            "showPoints": "auto",
+            "spanNulls": false,
+            "stacking": {
+              "mode": "normal",
+              "group": "A"
+            }
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "right",
+          "calcs": [
+            "sum",
+            "max"
+          ]
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "grafanacloud-prom"
+          },
+          "expr": "sum by (mode, type) (sum_over_time(((ai_model_tokens_total{deployment_environment_name=\"production\"} - ai_model_tokens_total{deployment_environment_name=\"production\"} offset 1m >= 0) or ai_model_tokens_total{deployment_environment_name=\"production\"} * 1)[$__interval:1m]))",
+          "legendFormat": "{{mode}} · {{type}}",
+          "refId": "A",
+          "range": true
+        }
+      ]
+    },
+    {
+      "type": "timeseries",
+      "title": "Llamadas al modelo por resultado",
+      "description": "throttled = 429 de Bedrock. Un pico acá explica consultas lentas o fallidas.",
+      "id": 106,
+      "datasource": {
+        "type": "prometheus",
+        "uid": "grafanacloud-prom"
+      },
+      "gridPos": {
+        "h": 9,
+        "w": 12,
+        "x": 12,
+        "y": 79
+      },
+      "interval": "2m",
+      "maxDataPoints": 60,
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "min": 0,
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 2,
+            "fillOpacity": 10,
+            "pointSize": 4,
+            "showPoints": "auto",
+            "spanNulls": false,
+            "stacking": {
+              "mode": "normal",
+              "group": "A"
+            }
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "right",
+          "calcs": [
+            "sum",
+            "max"
+          ]
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "grafanacloud-prom"
+          },
+          "expr": "sum by (outcome) (sum_over_time(((ai_model_calls_total{deployment_environment_name=\"production\"} - ai_model_calls_total{deployment_environment_name=\"production\"} offset 1m >= 0) or ai_model_calls_total{deployment_environment_name=\"production\"} * 1)[$__interval:1m]))",
+          "legendFormat": "{{outcome}}",
+          "refId": "A",
+          "range": true
+        }
+      ]
+    },
+    {
+      "type": "timeseries",
+      "title": "Tools por consulta (p50 y p95), por modo",
+      "description": "Cuántas tools pidió el modelo en cada consulta.",
+      "id": 107,
+      "datasource": {
+        "type": "prometheus",
+        "uid": "grafanacloud-prom"
+      },
+      "gridPos": {
+        "h": 9,
+        "w": 12,
+        "x": 0,
+        "y": 88
+      },
+      "interval": "2m",
+      "maxDataPoints": 60,
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "min": 0,
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 2,
+            "fillOpacity": 10,
+            "pointSize": 4,
+            "showPoints": "auto",
+            "spanNulls": false,
+            "stacking": {
+              "mode": "none",
+              "group": "A"
+            }
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "right",
+          "calcs": [
+            "sum",
+            "max"
+          ]
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "grafanacloud-prom"
+          },
+          "expr": "histogram_quantile(0.5, sum by (le, mode) (sum_over_time(((ai_assistant_tool_calls_bucket{deployment_environment_name=\"production\"} - ai_assistant_tool_calls_bucket{deployment_environment_name=\"production\"} offset 1m >= 0) or ai_assistant_tool_calls_bucket{deployment_environment_name=\"production\"} * 1)[$__interval:1m])))",
+          "legendFormat": "p50 {{mode}}",
+          "refId": "A",
+          "range": true
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "grafanacloud-prom"
+          },
+          "expr": "histogram_quantile(0.95, sum by (le, mode) (sum_over_time(((ai_assistant_tool_calls_bucket{deployment_environment_name=\"production\"} - ai_assistant_tool_calls_bucket{deployment_environment_name=\"production\"} offset 1m >= 0) or ai_assistant_tool_calls_bucket{deployment_environment_name=\"production\"} * 1)[$__interval:1m])))",
+          "legendFormat": "p95 {{mode}}",
+          "refId": "B",
+          "range": true
+        }
+      ]
+    },
+    {
+      "type": "timeseries",
+      "title": "Veredictos de Verificar y scores enviados a Langfuse",
+      "description": "Veredictos por tipo, y scores (citas_validas, fidelidad) por resultado del envío.",
+      "id": 108,
+      "datasource": {
+        "type": "prometheus",
+        "uid": "grafanacloud-prom"
+      },
+      "gridPos": {
+        "h": 9,
+        "w": 12,
+        "x": 12,
+        "y": 88
+      },
+      "interval": "2m",
+      "maxDataPoints": 60,
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "min": 0,
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 2,
+            "fillOpacity": 10,
+            "pointSize": 4,
+            "showPoints": "auto",
+            "spanNulls": false,
+            "stacking": {
+              "mode": "none",
+              "group": "A"
+            }
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "right",
+          "calcs": [
+            "sum",
+            "max"
+          ]
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "grafanacloud-prom"
+          },
+          "expr": "sum by (verdict) (sum_over_time(((ai_verify_verdicts_total{deployment_environment_name=\"production\"} - ai_verify_verdicts_total{deployment_environment_name=\"production\"} offset 1m >= 0) or ai_verify_verdicts_total{deployment_environment_name=\"production\"} * 1)[$__interval:1m]))",
+          "legendFormat": "veredicto {{verdict}}",
+          "refId": "A",
+          "range": true
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "grafanacloud-prom"
+          },
+          "expr": "sum by (name, outcome) (sum_over_time(((ai_langfuse_scores_total{deployment_environment_name=\"production\"} - ai_langfuse_scores_total{deployment_environment_name=\"production\"} offset 1m >= 0) or ai_langfuse_scores_total{deployment_environment_name=\"production\"} * 1)[$__interval:1m]))",
+          "legendFormat": "score {{name}} · {{outcome}}",
+          "refId": "B",
           "range": true
         }
       ]
