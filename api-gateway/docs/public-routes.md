@@ -81,11 +81,14 @@ El prefijo `/api/posts/media` distingue las imágenes y videos de publicaciones 
 
 Explorar (#284) requiere `ASSISTANT_ENABLED=true`, un JWT válido y una sesión vigente. Con el flag
 apagado, el POST y su preflight responden 404. El Gateway reenvía el Bearer y el JSON
-`{ "pregunta": "…", "post_id": "opcional" }`. El upstream recibe el path canónico.
+`{ "pregunta": "…", "post_id": "opcional", "modo": "explorar" | "verificar" }` (`modo` es opcional y por
+defecto `explorar`). El upstream recibe el path canónico.
 Los parámetros de consulta se descartan porque el contrato del asistente usa el body.
 
-La cuota es de 20 consultas por usuario y día UTC, compartidas mediante Redis. Al agotarla, el Gateway responde
-429 con un mensaje claro y `Retry-After`. La cuota general por IP se sigue aplicando.
+La cuota es de 20 consultas por usuario y día UTC, compartidas mediante Redis. Las consultas con
+`modo: "verificar"` (#285) además consumen la subcuota de 10 verificaciones, en la misma operación atómica
+([ADR 0014](../../docs/adr/0014-verificar-con-modo-explicito-y-workers-aislados.md)). Al agotar cualquiera de las
+dos, el Gateway responde 429 con un mensaje claro y `Retry-After`. La cuota general por IP se sigue aplicando.
 La [configuración](assistant.md) describe el contador compartido: reiniciar sólo Gateway conserva las cuotas; reiniciar Redis las resetea.
 
 El Gateway transmite los eventos SSE a medida que llegan, con `Cache-Control: no-store` y
