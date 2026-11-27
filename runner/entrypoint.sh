@@ -29,7 +29,8 @@ set -e
 
 # Si GitHub borró el registro (por ejemplo, tras ~14 días offline), reiniciar no
 # sirve: el contenedor quedaría en un loop. Se queda quieto y explica qué hacer.
-if grep -qiE "registration (has been )?deleted|runner .*(not found|does not exist)" /tmp/run.log; then
+# Sólo el mensaje exacto de GitHub: un error de red no debe descartar la registración.
+if grep -qF "registration has been deleted from the server" /tmp/run.log; then
   rm -f "$STATE/.runner" "$STATE/.credentials" "$STATE/.credentials_rsaparams"
   echo "El registro de este runner ya no existe en GitHub. Corré runner/levantar.sh para registrarlo de nuevo."
   exec sleep infinity

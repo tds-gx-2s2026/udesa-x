@@ -25,6 +25,7 @@ permissions:
 jobs:
   quality:
     runs-on: [self-hosted, tds]
+    timeout-minutes: 30
     defaults:
       run:
         working-directory: api-gateway
@@ -66,6 +67,7 @@ jobs:
           --health-retries 10
     needs: quality
     runs-on: [self-hosted, tds]
+    timeout-minutes: 30
     defaults:
       run:
         working-directory: api-gateway
@@ -93,6 +95,7 @@ jobs:
     needs: [quality, integration]
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     runs-on: [self-hosted, tds]
+    timeout-minutes: 30
     permissions:
       contents: write
     concurrency:
@@ -113,6 +116,7 @@ jobs:
 
   docker:
     runs-on: [self-hosted, tds]
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
       - uses: docker/setup-buildx-action@v3

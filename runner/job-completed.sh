@@ -5,6 +5,7 @@
 # `docker compose`). Las imágenes quedan como caché. Nunca toca el Docker de la
 # máquina: DOCKER_HOST apunta al dind.
 set -uo pipefail
+/opt/tds/clean-credentials.sh
 docker ps -aq | xargs -r docker rm -f >/dev/null 2>&1
 docker network prune -f >/dev/null 2>&1
 docker volume prune -af >/dev/null 2>&1

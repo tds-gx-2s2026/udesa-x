@@ -56,6 +56,9 @@ Además:
 - Al terminar cada job, un hook (`job-completed.sh`) borra los contenedores,
   redes y volúmenes que quedaron en el dind, como si el runner fuera nuevo. Las
   imágenes quedan como caché (en el volumen `tds-runner-docker`).
+- Al empezar y al terminar cada job se borran `~/.kube`, `~/.aws`, el login de
+  Docker y `$RUNNER_TEMP` (`clean-credentials.sh`): un job no hereda el kubeconfig
+  de producción ni el login a ECR de un deploy anterior.
 - El workspace (`~/.tds-runner/work`) se monta en la misma ruta en los dos
   contenedores, porque los contenedores de los jobs montan rutas del workspace.
 - Los deploys siguen usando OIDC contra AWS: la máquina no guarda claves.

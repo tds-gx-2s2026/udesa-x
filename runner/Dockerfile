@@ -46,7 +46,9 @@ RUN curl -fsSL --retry 5 --retry-all-errors https://www.mongodb.org/static/pgp/s
 ENV PIP_BREAK_SYSTEM_PACKAGES=1
 
 COPY entrypoint.sh /entrypoint.sh
-COPY job-completed.sh /opt/tds/job-completed.sh
-RUN chmod +x /entrypoint.sh /opt/tds/job-completed.sh
+COPY job-completed.sh clean-credentials.sh /opt/tds/
+RUN chmod +x /entrypoint.sh /opt/tds/*.sh
+# Al empezar y al terminar cada job: ningún job hereda credenciales del anterior.
+ENV ACTIONS_RUNNER_HOOK_JOB_STARTED=/opt/tds/clean-credentials.sh
 ENV ACTIONS_RUNNER_HOOK_JOB_COMPLETED=/opt/tds/job-completed.sh
 ENTRYPOINT ["/entrypoint.sh"]
