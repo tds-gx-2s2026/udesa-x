@@ -27,12 +27,12 @@ set +e
 status=${PIPESTATUS[0]}
 set -e
 
-# Si GitHub borró el registro (por ejemplo, tras ~14 días offline), reiniciar no
-# sirve: el contenedor quedaría en un loop. Se queda quieto y explica qué hacer.
-# Sólo el mensaje exacto de GitHub: un error de red no debe descartar la registración.
+# Nunca se borra la registración desde acá: tras una suspensión de la máquina,
+# GitHub responde "registration has been deleted" aunque siga existiendo, y la
+# sesión se recupera al reiniciar. Si de verdad la borró (~14 días offline), se
+# espera un minuto para no reiniciar en loop y levantar.sh la registra de nuevo.
 if grep -qF "registration has been deleted from the server" /tmp/run.log; then
-  rm -f "$STATE/.runner" "$STATE/.credentials" "$STATE/.credentials_rsaparams"
-  echo "El registro de este runner ya no existe en GitHub. Corré runner/levantar.sh para registrarlo de nuevo."
-  exec sleep infinity
+  echo "GitHub rechazó la sesión. Reintento en 60 s; si sigue, corré runner/levantar.sh."
+  sleep 60
 fi
 exit "$status"
