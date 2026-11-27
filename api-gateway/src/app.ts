@@ -175,8 +175,11 @@ export function createApp(config: GatewayConfig, dependencies: AppDependencies =
           const value: unknown = request.body;
           if (!value || typeof value !== 'object' || Array.isArray(value)) { response.status(400).json({ error: 'Invalid assistant request' }); return; }
           const input = value as Record<string, unknown>;
-          if (Object.keys(input).some((key) => !['pregunta', 'post_id'].includes(key)) || typeof input.pregunta !== 'string' || input.pregunta.trim().length < 2 || input.pregunta.length > 2000 || (input.post_id !== undefined && (typeof input.post_id !== 'string' || !/^[a-f0-9]{24}$/i.test(input.post_id)))) { response.status(400).json({ error: 'Invalid assistant request' }); return; }
-          if (!await admitAssistant(subject, quota, response)) return;
+          if (Object.keys(input).some((key) => !['pregunta', 'post_id', 'modo'].includes(key)) || typeof input.pregunta !== 'string' || input.pregunta.trim().length < 2 || input.pregunta.length > 2000 || (input.post_id !== undefined && (typeof input.post_id !== 'string' || !/^[a-f0-9]{24}$/i.test(input.post_id))) || (input.modo !== undefined && input.modo !== 'explorar' && input.modo !== 'verificar')) { response.status(400).json({ error: 'Invalid assistant request' }); return; }
+          // #285: sin Verificar habilitado se rechaza antes de cobrar: ai-service no podría responderla.
+          if (input.modo === 'verificar' && !config.assistant?.verify) { response.status(404).json({ error: 'Assistant verification not enabled' }); return; }
+          // Una verificación sale a la web, así que además consume el subcupo de 10/día.
+          if (!await admitAssistant(subject, quota, response, input.modo === 'verificar')) return;
           if (response.destroyed) return;
           for (const header of CLIENT_CONTROLLED_HEADERS) delete request.headers[header];
           response.setHeader('X-Served-By', dependencies.hostname ?? process.env.HOSTNAME ?? 'api-gateway');
@@ -261,13 +264,19 @@ function notFound(response: Response): Response {
   return response.status(404).json({ error: 'Route not exposed by API Gateway' });
 }
 
-async function admitAssistant(subject: string | void, quota: AssistantQuota | undefined, response: Response): Promise<boolean> {
+async function admitAssistant(subject: string | void, quota: AssistantQuota | undefined, response: Response, verification = false): Promise<boolean> {
   response.setHeader('Cache-Control', 'no-store');
   if (typeof subject !== 'string' || !quota) { response.status(503).json({ error: 'Assistant quota unavailable' }); return false; }
   let admission;
-  try { admission = await quota.consume(subject); }
+  try { admission = verification ? await quota.consume(subject, true) : await quota.consume(subject); }
   catch { if (!response.destroyed) response.status(503).json({ error: 'Assistant quota unavailable' }); return false; }
   if (response.destroyed) return false;
-  if (!admission.allowed) { response.setHeader('Retry-After', admission.retryAfter); response.status(429).json({ error: 'Daily assistant limit reached (20 queries per user)' }); return false; }
+  if (!admission.allowed) {
+    response.setHeader('Retry-After', admission.retryAfter);
+    response.status(429).json({ error: verification
+      ? 'Daily assistant limit reached (20 queries and 10 verifications per user)'
+      : 'Daily assistant limit reached (20 queries per user)' });
+    return false;
+  }
   return true;
 }

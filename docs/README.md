@@ -31,6 +31,7 @@ Un ADR registra una decisión que afecta a más de un servicio o que cuesta reve
 | [0011](adr/0011-embeddings-por-sqs-con-irsa.md) | Los embeddings se generan desde una cola SQS |
 | [0012](adr/0012-agente-explorar-de-lectura-y-limites.md) | El asistente Explorar solo lee, con el token del usuario y con límites de ejecución |
 | [0013](adr/0013-cuotas-del-asistente-en-redis-persistente.md) | Las cuotas del asistente viven en un Redis propio, sin persistencia |
+| [0014](adr/0014-verificar-con-modo-explicito-y-workers-aislados.md) | Verificar se pide con un modo explícito y corre en workers aislados que buscan con Tavily |
 
 ## Specs
 

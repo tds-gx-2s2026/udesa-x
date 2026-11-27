@@ -31,6 +31,12 @@ spec:
                   name: api-gateway-secret
                   key: assistant-enabled
                   optional: true
+            - name: ASSISTANT_VERIFY_ENABLED
+              valueFrom:
+                secretKeyRef:
+                  name: api-gateway-secret
+                  key: assistant-verify-enabled
+                  optional: true
             - name: ASSISTANT_REDIS_URL
               valueFrom:
                 secretKeyRef:

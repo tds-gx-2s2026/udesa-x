@@ -7,15 +7,15 @@ import { assistantProxy } from '../../src/assistant-proxy.js';
 import type { ServiceName } from '../../src/routes.js';
 import type { RequestHandler } from 'express';
 const subject = '11111111-1111-4111-8111-111111111111';
-const config = () => loadConfig({ JWT_SECRET: 'x'.repeat(32), INTERNAL_API_KEY: 'test', ASSISTANT_ENABLED: 'true', ASSISTANT_REDIS_URL: 'redis://localhost:16379' });
-function setup() {
+const config = (verify = 'true') => loadConfig({ JWT_SECRET: 'x'.repeat(32), INTERNAL_API_KEY: 'test', ASSISTANT_ENABLED: 'true', ASSISTANT_VERIFY_ENABLED: verify, ASSISTANT_REDIS_URL: 'redis://localhost:16379' });
+function setup(verify = 'true') {
   const consume = vi.fn().mockResolvedValue({ allowed: true, retryAfter: 3600 });
   const close = vi.fn();
   const called = vi.fn();
   const handler: RequestHandler = (req, res) => { called(req.headers); res.end('proxied'); };
   const proxies = Object.fromEntries(['identity','post','social','notification','messaging','ai'].map((name) => [name, handler])) as Record<ServiceName, RequestHandler>;
   const authenticate = vi.fn().mockResolvedValue(subject);
-  const app = createApp(config(), { proxies, authenticate, assistantQuota: { consume, close } });
+  const app = createApp(config(verify), { proxies, authenticate, assistantQuota: { consume, close } });
   return { app, consume, close, called, authenticate };
 }
 afterEach(() => vi.restoreAllMocks());
@@ -51,10 +51,41 @@ describe('assistant admission', () => {
     expect((await request(app).post('/api/ai/assistant').send({ pregunta: 'hola' })).status).toBe(401);
     expect(consume).not.toHaveBeenCalled();
   });
-  it.each([null, [], {}, { pregunta: 'h' }, { pregunta: 'hola', verification: true }, { pregunta: 'hola', post_id: '../x' }])('rejects invalid input without charging a quota', async (input) => {
+  it.each([null, [], {}, { pregunta: 'h' }, { pregunta: 'hola', verification: true }, { pregunta: 'hola', post_id: '../x' }, { pregunta: 'hola', modo: 'publicar' }, { pregunta: 'hola', modo: true }])('rejects invalid input without charging a quota', async (input) => {
     const { app, consume } = setup();
     expect((await request(app).post('/api/ai/assistant').set('Content-Type','application/json').send(JSON.stringify(input))).status).toBe(400);
     expect(consume).not.toHaveBeenCalled();
+  });
+  it('charges the verification sub-quota only for modo verificar and forwards the mode', async () => {
+    const { app, consume, called } = setup();
+    const body = { pregunta: '¿Es verdad?', post_id: 'a'.repeat(24), modo: 'verificar' };
+    expect((await request(app).post('/api/ai/assistant').send(body)).status).toBe(200);
+    expect(consume).toHaveBeenLastCalledWith(subject, true);
+    expect((await request(app).post('/api/ai/assistant').send({ pregunta: 'hola', modo: 'explorar' })).status).toBe(200);
+    expect(consume).toHaveBeenLastCalledWith(subject);
+    expect(called).toHaveBeenCalledTimes(2);
+  });
+  it('rejects modo verificar with 404 and charges nothing while verification is disabled', async () => {
+    const { app, consume, called } = setup('false');
+    const response = await request(app).post('/api/ai/assistant').send({ pregunta: '¿Es verdad?', modo: 'verificar' });
+    expect(response.status).toBe(404);
+    expect(consume).not.toHaveBeenCalled(); expect(called).not.toHaveBeenCalled();
+    expect((await request(app).post('/api/ai/assistant').send({ pregunta: 'hola', post_id: 'a'.repeat(24) })).status).toBe(200);
+    expect(consume).toHaveBeenLastCalledWith(subject);
+  });
+  it('validates the verification flag and requires the assistant', () => {
+    const env = { JWT_SECRET: 'x'.repeat(32), INTERNAL_API_KEY: 'test' };
+    expect(() => loadConfig({ ...env, ASSISTANT_VERIFY_ENABLED: 'yes' })).toThrow('ASSISTANT_VERIFY_ENABLED');
+    expect(() => loadConfig({ ...env, ASSISTANT_VERIFY_ENABLED: 'true' })).toThrow('requires ASSISTANT_ENABLED');
+    expect(config('false').assistant?.verify).toBe(false);
+    expect(loadConfig({ ...env, ASSISTANT_ENABLED: 'true', ASSISTANT_REDIS_URL: 'redis://localhost' }).assistant?.verify).toBe(false);
+  });
+  it('explains the verification limit in its 429 without calling AI', async () => {
+    const { app, consume, called } = setup(); consume.mockResolvedValue({ allowed: false, retryAfter: 42 });
+    const response = await request(app).post('/api/ai/assistant').send({ pregunta: '¿Es verdad?', modo: 'verificar' });
+    expect(response.status).toBe(429); expect(response.headers['retry-after']).toBe('42');
+    expect(response.body.error).toContain('10 verifications');
+    expect(called).not.toHaveBeenCalled();
   });
   it('closes Redis on process shutdown and keeps the route disabled by default', async () => {
     const { app, close } = setup(); app.emit('gateway:shutdown'); expect(close).toHaveBeenCalledTimes(1);
@@ -101,6 +132,12 @@ describe('assistant streaming proxy', () => {
     expect(fetcher.mock.calls[0]![0]).toBe('http://ai-service:3000/ai/assistant');
     expect(fetcher.mock.calls[0]![1].headers.authorization).toBe('Bearer jwt');
     expect(fetcher).toHaveBeenCalledTimes(1);
+  });
+  it('forwards the validated mode to ai-service unchanged', async () => {
+    const fetcher = vi.fn().mockResolvedValue(new Response('event: fin\ndata: {}\n\n', { headers: { 'Content-Type': 'text/event-stream' } }));
+    const body = { pregunta: '¿Es verdad?', post_id: 'a'.repeat(24), modo: 'verificar' };
+    expect((await request(app(fetcher)).post('/api/ai/assistant').send(body)).status).toBe(200);
+    expect(JSON.parse(fetcher.mock.calls[0]![1].body)).toEqual(body);
   });
   it.each([401,403,429,503,500])('sanitizes upstream errors (%s)', async (status) => {
     const response = await request(app(vi.fn().mockResolvedValue(new Response('secret', { status })))).post('/api/ai/assistant').send({ pregunta: 'hola' });
