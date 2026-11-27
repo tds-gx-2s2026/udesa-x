@@ -4,7 +4,7 @@
 
 This repo holds what is shared across UdeSA-X:
 
-- `api-gateway/`: the only public entry point to Identity, Post and Social.
+- `api-gateway/`: the only public entry point to the backend services.
 - `k8s/`: team-wide cluster manifests (namespace, quota, Ingress, S3 ServiceAccount).
 - `docs/`: the documentation index, ADRs and cross-service specs.
 - The product backlog (Issues) and the Kanban project.

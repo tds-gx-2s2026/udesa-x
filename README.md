@@ -8,7 +8,7 @@ Este repo es el punto de entrada del proyecto. Tiene el backlog (issues y tabler
 
 ## Documentación
 
-Empezá por [`docs/README.md`](docs/README.md). Es el índice de todo: arquitectura, bases de datos, decisiones de arquitectura (ADRs) y las specs de los seis repos.
+Empezá por [`docs/README.md`](docs/README.md). Es el índice de todo: funcionalidades, arquitectura, bases de datos, decisiones de arquitectura (ADRs) y las specs de los nueve repos.
 
 ## Repos del proyecto
 
@@ -16,8 +16,11 @@ Empezá por [`docs/README.md`](docs/README.md). Es el índice de todo: arquitect
 |---|---|
 | [udesa-x](https://github.com/tds-gx-2s2026/udesa-x) (este) | API Gateway, manifiestos de Kubernetes, documentación y backlog |
 | [identity-service](https://github.com/tds-gx-2s2026/identity-service) | Cuentas, perfiles, roles y sesiones (Java, Spring Boot, PostgreSQL) |
-| [post-service](https://github.com/tds-gx-2s2026/post-service) | Posts, respuestas, reposts, likes, feed y búsqueda (NestJS, MongoDB) |
-| [social-service](https://github.com/tds-gx-2s2026/social-service) | Seguir y bloquear (FastAPI, PostgreSQL) |
+| [post-service](https://github.com/tds-gx-2s2026/post-service) | Posts, respuestas, reposts, citas, likes, feed, búsqueda y embeddings (NestJS, MongoDB) |
+| [social-service](https://github.com/tds-gx-2s2026/social-service) | Seguir, bloquear, silenciar, denuncias y listas (FastAPI, PostgreSQL) |
+| [notification-service](https://github.com/tds-gx-2s2026/notification-service) | Centro de notificaciones y push por FCM (FastAPI, MongoDB) |
+| [messaging-service](https://github.com/tds-gx-2s2026/messaging-service) | Mensajes directos, con WebSocket (FastAPI, PostgreSQL) |
+| [ai-service](https://github.com/tds-gx-2s2026/ai-service) | Asistente que busca y resume posts, con Bedrock (Node, TypeScript) |
 | [udesa-x-mobile](https://github.com/tds-gx-2s2026/udesa-x-mobile) | App para estudiantes (React Native, Expo) |
 | [backoffice-web](https://github.com/tds-gx-2s2026/backoffice-web) | Web para administradores (React, Vite) |
 
@@ -25,7 +28,10 @@ El entorno desplegado está en `https://tds-group-2.tds-linar.udesa.edu.ar`: el 
 
 ## Qué hay en este repo
 
-- [`api-gateway/`](api-gateway/README.md): el punto de entrada público de identity, post y social.
+- [`api-gateway/`](api-gateway/README.md): el punto de entrada público de todos los servicios.
+- [`assistant-redis/`](assistant-redis/README.md): el Redis donde el Gateway cuenta las consultas al asistente.
+- [`runner/`](runner/README.md): cómo registrar una máquina como runner de GitHub Actions.
+- [`smoke/`](smoke/README.md): smoke tests contra el entorno desplegado.
 - [`k8s/`](k8s/): manifiestos compartidos del equipo en el cluster EKS: namespace `tds-group-2`, Ingress y ServiceAccount de S3.
 - [`docs/`](docs/README.md): documentación técnica.
 
