@@ -20,7 +20,7 @@ Las imágenes y los videos van a S3; en la base queda solo el nombre del archivo
 
 ![Modelo de datos](img/modelo-de-datos.jpeg)
 
-Este es el diagrama de la entrega intermedia, con las tres primeras bases y todas sus columnas. Abajo está cada base en texto, más resumida y al día.
+Este diagrama, de octubre, tiene las tres primeras bases con todas sus columnas. Abajo está cada base en texto, más resumida y al día.
 
 ## identity-service
 
