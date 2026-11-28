@@ -87,12 +87,13 @@ docker rm -f "$CONTAINER" "$DIND" >/dev/null 2>&1 || true
 # Docker propio del runner. Sin puerto TCP: sólo un socket unix en un volumen que
 # montan el dind y el runner, así los contenedores de los jobs no lo alcanzan.
 # Privileged es requisito de dind.
+# Con nofile=1024, servicios como Mongo se quedan sin descriptores; 65536 iguala a GitHub.
 docker run -d --name "$DIND" --restart unless-stopped --privileged \
   -e DOCKER_TLS_CERTDIR= \
   -v "$DOCKER_VOLUME:/var/lib/docker" \
   -v "$SOCKET_VOLUME:/run/dind" \
   -v "$WORK_VOLUME:$WORKDIR" \
-  "$DIND_IMAGE" dockerd --host="$SOCKET" >/dev/null
+  "$DIND_IMAGE" dockerd --host="$SOCKET" --default-ulimit nofile=65536:524288 >/dev/null
 
 for _ in $(seq 1 30); do
   docker exec "$DIND" docker -H "$SOCKET" info >/dev/null 2>&1 && break
