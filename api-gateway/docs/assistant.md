@@ -8,10 +8,25 @@ El Gateway valida JWT y sesión vigente en Identity, toma el sub verificado, val
 
 Tras admisión, envía JWT y JSON al endpoint privado `/ai/assistant`, sin parámetros de query, headers de identidad falsificados ni credenciales internas. No reintenta POST. Retransmite SSE incremental con backpressure y Cache-Control no-store / X-Accel-Buffering no. Deadline 50 s y máximo 512 KiB. Cerrar la vista o drenar Gateway cancela el fetch upstream; una interrupción posterior a los headers emite un error SSE, sin fingir fin exitoso.
 
+## Notas de contexto (#285)
+
+Dos rutas, apagadas por defecto: `POST /api/ai/notes/draft` y `POST /api/posts/:id/context-notes/:draftId/publish`. Las controla `ASSISTANT_NOTES_ENABLED` (variable de repo homónima, `false` si no está definida) y requiere `ASSISTANT_VERIFY_ENABLED=true`: sin eso la configuración no arranca. Apagado, ambas rutas y su preflight responden 404 antes de autenticar. Las 404, 401 y 503 propias del Gateway usan los cuerpos estándar.
+
+**Borrador.** Exige JWT y sesión vigente. El body es exactamente `{verificacion_id}` y pesa como máximo 1 KiB: un body inválido responde 400 y uno que excede el tamaño responde 413, ambos con `{"error":"invalid_request"}`. La respuesta es JSON, no SSE. No consume la cuota del asistente: hay un borrador por verificación y 10 verificaciones por día. Hace un solo intento hacia `/ai/notes/draft`, con timeout propio de 40 s (`NOTES_DRAFT_TIMEOUT_MS`), por encima del tope de 28 s de ai-service; no usa `UPSTREAM_TIMEOUT_MS`. Descarta los headers del cliente y reenvía solamente el Bearer. Retransmite 201 y los ocho códigos del contrato (400 `invalid_request`, 401 `invalid_token`, 403 `private_account`, 404 `verification_not_found`, 404 `notes_disabled`, 409 `draft_already_created`, 502 `draft_failed`, 503 `post_unavailable`); cualquier otra respuesta, error o timeout se convierte en 502 `draft_failed`.
+
+**Publicación.** Los ids `:id` y `:draftId` son de 24 hex. Límite de 10 publicaciones por usuario verificado por hora, en memoria del Gateway (una réplica; reiniciar el pod lo resetea). Se suma al límite por IP y a los 5 por día de post-service. Al excederlo responde 429 `{error}` sin `code`, distinto del `note_limit_exceeded` de post-service.
+
+`/internal/posts/:id/context-notes/drafts` nunca se expone: la llama ai-service con la key dedicada `CONTEXT_NOTES_API_KEY` de post-service y el JWT del usuario.
+
+Orden de activación: post-service (`CONTEXT_NOTES_ENABLED`) → ai-service (`AI_NOTES_ENABLED`) → Gateway (`ASSISTANT_NOTES_ENABLED`) → app (`EXPO_PUBLIC_ASSISTANT_NOTES_ENABLED`).
+
+[Spec](../../docs/superpowers/specs/2026-11-27-notas-de-contexto-design.md) · [ADR 0015](../../docs/adr/0015-notas-de-contexto-como-respuestas.md).
+
 Variables:
 
 - `ASSISTANT_ENABLED`: `false` por defecto, sólo `true` habilita la ruta.
 - `ASSISTANT_REDIS_URL`: Secret obligatorio al habilitar. Redis dedicado con ACL, sin PVC ni persistencia; sin fallback a memoria.
+- `ASSISTANT_NOTES_ENABLED`: `false` por defecto; `true` habilita las rutas de notas de contexto y requiere `ASSISTANT_VERIFY_ENABLED=true`.
 - `AI_SERVICE_URL`: origen interno; default `http://ai-service:3000`.
 
 [Decisión y presupuesto](../../docs/adr/0013-cuotas-del-asistente-en-redis-persistente.md) · [Templates y pasos Redis](../../assistant-redis/README.md).

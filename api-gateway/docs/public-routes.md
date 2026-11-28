@@ -65,6 +65,7 @@ Las rutas `/api/identity/admin/admins/**` (#50) solo admiten el rol `SUPERADMIN`
 | GET | `/api/posts/for-you` | `/posts/for-you` |
 | POST, DELETE, GET | `/api/posts/:id/retweet` | `/posts/:id/retweet` |
 | GET, POST | `/api/posts/:id/replies` | `/posts/:id/replies` |
+| POST | `/api/posts/:id/context-notes/:draftId/publish` | `/posts/:id/context-notes/:draftId/publish` |
 | PUT, DELETE | `/api/posts/:id/like` | `/posts/:id/like` |
 | PUT, DELETE | `/api/posts/:id/bookmark` | `/posts/:id/bookmark` |
 | GET | `/api/posts/bookmarks` | `/posts/bookmarks` |
@@ -78,6 +79,7 @@ El prefijo `/api/posts/media` distingue las imágenes y videos de publicaciones 
 | Método público | Ruta pública | Upstream |
 |---|---|---|
 | POST | `/api/ai/assistant` | `/ai/assistant` |
+| POST | `/api/ai/notes/draft` | `/ai/notes/draft` |
 
 Explorar (#284) requiere `ASSISTANT_ENABLED=true`, un JWT válido y una sesión vigente. Con el flag
 apagado, el POST y su preflight responden 404. El Gateway reenvía el Bearer y el JSON
@@ -94,6 +96,8 @@ La [configuración](assistant.md) describe el contador compartido: reiniciar só
 El Gateway transmite los eventos SSE a medida que llegan, con `Cache-Control: no-store` y
 `X-Accel-Buffering: no`. Cerrar la conexión del cliente cancela la conexión hacia AI.
 La ruta tiene un timeout de inactividad de 50 s, separado del plazo de 45 s de AI.
+
+Las notas de contexto (#285) (`POST /api/ai/notes/draft` y `POST /api/posts/:id/context-notes/:draftId/publish`) tienen su propio flag, `ASSISTANT_NOTES_ENABLED`, y sus propios límites; el contrato completo está en [assistant.md](assistant.md).
 
 ## Social
 
@@ -163,6 +167,7 @@ El handshake de WebSocket pasa por la misma app de Express que el resto: cuenta 
 ## Rutas deliberadamente no públicas
 
 - Cualquier `/internal/**`, incluyendo los endpoints internos de perfiles, feed y aceptación de follows.
+- `POST /internal/posts/:id/context-notes/drafts` de Post: la llama ai-service con la key dedicada `CONTEXT_NOTES_API_KEY` y el JWT del usuario ([ADR 0015](../../docs/adr/0015-notas-de-contexto-como-respuestas.md)).
 - `/actuator/**` de Identity.
 - `/health` directo de Social.
 - `/profiles/:userId/social` de Social: lo consume Post internamente para componer el perfil; el cliente usa `/api/profiles/:userId`.
