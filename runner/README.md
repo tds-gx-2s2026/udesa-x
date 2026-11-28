@@ -94,6 +94,9 @@ otro integrante tenga su runner online.
   runner propio de cada repo.
 - La primera vez, el dind baja todas las imágenes de nuevo (no comparte caché con
   tu Docker): los primeros jobs tardan más.
+- Los contenedores de los jobs pueden tener hasta 65536 archivos abiertos, como en
+  GitHub (con el default de Docker, 1024, Mongo se caía en los tests). Un runner
+  levantado antes de ese cambio lo toma al correr `runner/levantar.sh` de nuevo.
 - Si la máquina se suspende en medio de un job, ese job falla y hay que relanzarlo.
 - Si la máquina se suspende, GitHub invalida la sesión: el runner se reinicia solo
   y se reconecta. Si pasa ~14 días offline, GitHub lo borra: corré
