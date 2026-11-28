@@ -52,7 +52,7 @@ Cada spec dice qué se decidió en una issue, qué queda afuera y cómo se valid
 - [#135 Mensajes directos](specs/135-mensajes-directos.md)
 - [#191 URL pública de media](specs/191-url-publica-de-media.md)
 - [#254 Migración de PostgreSQL de Neon a RDS](specs/254-migracion-rds.md)
-- [#268 Observabilidad](specs/268-observabilidad.md), [#287 Alineación con la clase 9](specs/287-alineacion-clase-9.md) , [#290 Dashboard y validación en EKS](specs/290-dashboard-y-validacion-eks.md) y [#323 Feedback del asistente](specs/323-feedback-asistente.md)
+- [#268 Observabilidad](specs/268-observabilidad.md), [#287 Alineación con la clase 9](specs/287-alineacion-clase-9.md), [#290 Dashboard y validación en EKS](specs/290-dashboard-y-validacion-eks.md) y [#323 Feedback del asistente](specs/323-feedback-asistente.md)
 - [Propuesta de IA (#255)](propuestas-ia.md)
 
 **identity-service**
