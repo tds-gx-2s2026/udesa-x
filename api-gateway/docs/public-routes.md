@@ -79,6 +79,7 @@ El prefijo `/api/posts/media` distingue las imágenes y videos de publicaciones 
 | Método público | Ruta pública | Upstream |
 |---|---|---|
 | POST | `/api/ai/assistant` | `/ai/assistant` |
+| POST | `/api/ai/assistant/feedback` | `/ai/assistant/feedback` |
 | POST | `/api/ai/notes/draft` | `/ai/notes/draft` |
 
 Explorar (#284) requiere `ASSISTANT_ENABLED=true`, un JWT válido y una sesión vigente. Con el flag
@@ -95,6 +96,12 @@ La [configuración](assistant.md) describe el contador compartido: reiniciar só
 
 El Gateway transmite los eventos SSE a medida que llegan, con `Cache-Control: no-store` y
 `X-Accel-Buffering: no`. Cerrar la conexión del cliente cancela la conexión hacia AI.
+
+`POST /api/ai/assistant/feedback` (#323, [spec](../../docs/specs/323-feedback-asistente.md)) registra el 👍/👎
+de una respuesta. Comparte el flag, el JWT y la sesión vigente con el asistente, pero no consume su cuota.
+El Gateway sólo acepta `{ "consulta_id": "<trace>.<modo>.<firma>", "valor": "positivo" | "negativo" }`, sin
+otras claves y en hasta 1 KiB; si no, responde 400 sin llamar a AI. De AI reenvía el 204 y los 400, 401,
+403, 404 y 429 con su JSON; cualquier otra respuesta pasa a 502.
 La ruta tiene un timeout de inactividad de 50 s, separado del plazo de 45 s de AI.
 
 Las notas de contexto (#285) (`POST /api/ai/notes/draft` y `POST /api/posts/:id/context-notes/:draftId/publish`) tienen su propio flag, `ASSISTANT_NOTES_ENABLED`, y sus propios límites; el contrato completo está en [assistant.md](assistant.md).

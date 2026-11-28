@@ -110,7 +110,7 @@ export function createApp(config: GatewayConfig, dependencies: AppDependencies =
   );
 
   router.use((request: Request, response: Response, next: NextFunction) => {
-    if (/^\/(?:ai\/assistant|posts\/semantic-search)\/?$/.test(request.path) && !config.assistant) return notFound(response);
+    if (/^\/(?:ai\/assistant(?:\/feedback)?|posts\/semantic-search)\/?$/.test(request.path) && !config.assistant) return notFound(response);
     if ((isNoteDraft(request.path) || isNotePublish(request.path)) && !config.assistant?.notes) return notFound(response);
     if (request.method !== 'OPTIONS') return next();
     const requestedMethod = request.header('Access-Control-Request-Method');
@@ -197,24 +197,31 @@ export function createApp(config: GatewayConfig, dependencies: AppDependencies =
     }
     if (match.service === 'ai') {
       response.setHeader('Cache-Control', 'no-store');
-      return express.json({ limit: '16kb', strict: true })(request, response, (error?: unknown) => {
+      const isFeedback = match.upstreamPath === '/ai/assistant/feedback';
+      const invalidError = isFeedback ? 'Invalid assistant feedback' : 'Invalid assistant request';
+      return express.json({ limit: isFeedback ? 1024 : '16kb', strict: true })(request, response, (error?: unknown) => {
         if (error) {
-          const oversized = typeof error === 'object' && 'status' in error && error.status === 413;
-          response.status(oversized ? 413 : 400).json({ error: 'Invalid assistant request' }); return;
+          const oversized = !isFeedback && typeof error === 'object' && 'status' in error && error.status === 413;
+          response.status(oversized ? 413 : 400).json({ error: invalidError }); return;
         }
         void (async () => {
           if (response.destroyed) return;
           if (stopping.signal.aborted) { response.status(503).json({ error: 'Assistant unavailable' }); return; }
           const value: unknown = request.body;
-          if (!value || typeof value !== 'object' || Array.isArray(value)) { response.status(400).json({ error: 'Invalid assistant request' }); return; }
+          if (!value || typeof value !== 'object' || Array.isArray(value)) { response.status(400).json({ error: invalidError }); return; }
           const input = value as Record<string, unknown>;
-          if (Object.keys(input).some((key) => !['pregunta', 'post_id', 'modo'].includes(key)) || typeof input.pregunta !== 'string' || input.pregunta.trim().length < 2 || input.pregunta.length > 2000 || (input.post_id !== undefined && (typeof input.post_id !== 'string' || !/^[a-f0-9]{24}$/i.test(input.post_id))) || (input.modo !== undefined && input.modo !== 'explorar' && input.modo !== 'verificar')) { response.status(400).json({ error: 'Invalid assistant request' }); return; }
-          // #285: sin Verificar habilitado se rechaza antes de cobrar: ai-service no podría responderla.
-          if (input.modo === 'verificar' && !config.assistant?.verify) { response.status(404).json({ error: 'Assistant verification not enabled' }); return; }
-          // Una verificación sale a la web, así que además consume el subcupo de 10/día.
-          if (!await admitAssistant(subject, quota, response, input.modo === 'verificar')) return;
+          if (isFeedback) {
+            if (!isValidAssistantFeedback(input)) { response.status(400).json({ error: invalidError }); return; }
+          } else {
+            if (!isValidAssistantRequest(input)) { response.status(400).json({ error: invalidError }); return; }
+            // #285: sin Verificar habilitado se rechaza antes de cobrar: ai-service no podría responderla.
+            if (input.modo === 'verificar' && !config.assistant?.verify) { response.status(404).json({ error: 'Assistant verification not enabled' }); return; }
+            // Una verificación sale a la web, así que además consume el subcupo de 10/día.
+            if (!await admitAssistant(subject, quota, response, input.modo === 'verificar')) return;
+          }
           if (response.destroyed) return;
           for (const header of CLIENT_CONTROLLED_HEADERS) delete request.headers[header];
+          request.url = match.upstreamPath;
           response.setHeader('X-Served-By', dependencies.hostname ?? process.env.HOSTNAME ?? 'api-gateway');
           proxies.ai(request, response, next);
         })().catch(next);
@@ -251,7 +258,7 @@ export function createApp(config: GatewayConfig, dependencies: AppDependencies =
 
 function createProxies(config: GatewayConfig, telemetry?: Telemetry, stopping?: AbortSignal): Record<ServiceName, ExpressRequestHandler> {
   return {
-    ai: assistantProxy(config.assistant?.aiUrl ?? 'http://ai-service:3000', fetch, stopping, telemetry),
+    ai: assistantProxy(config.assistant?.aiUrl ?? 'http://ai-service:3000', fetch, stopping, telemetry, config.upstreamTimeoutMs),
     identity: proxy(config.identityUrl, config.upstreamTimeoutMs, telemetry),
     post: proxy(config.postUrl, config.upstreamTimeoutMs, telemetry),
     social: proxy(config.socialUrl, config.upstreamTimeoutMs, telemetry),
@@ -303,6 +310,31 @@ function queryOf(originalUrl: string): string {
 
 function notFound(response: Response): Response {
   return response.status(404).json({ error: 'Route not exposed by API Gateway' });
+}
+
+const CONSULTA_ID_PATTERN = /^[a-f0-9]{32}\.(explorar|verificar)\.[A-Za-z0-9_-]{32}$/;
+
+function isValidAssistantRequest(input: Record<string, unknown>): boolean {
+  return !(
+    Object.keys(input).some((key) => !['pregunta', 'post_id', 'modo'].includes(key)) ||
+    typeof input.pregunta !== 'string' ||
+    input.pregunta.trim().length < 2 ||
+    input.pregunta.length > 2000 ||
+    (input.post_id !== undefined && (typeof input.post_id !== 'string' || !/^[a-f0-9]{24}$/i.test(input.post_id))) ||
+    (input.modo !== undefined && input.modo !== 'explorar' && input.modo !== 'verificar')
+  );
+}
+
+function isValidAssistantFeedback(input: Record<string, unknown>): boolean {
+  const keys = Object.keys(input);
+  return (
+    keys.length === 2 &&
+    keys.includes('consulta_id') &&
+    keys.includes('valor') &&
+    typeof input.consulta_id === 'string' &&
+    CONSULTA_ID_PATTERN.test(input.consulta_id) &&
+    (input.valor === 'positivo' || input.valor === 'negativo')
+  );
 }
 
 async function admitAssistant(subject: string | void, quota: AssistantQuota | undefined, response: Response, verification = false): Promise<boolean> {
