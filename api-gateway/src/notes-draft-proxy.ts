@@ -15,7 +15,7 @@ async function readJsonObject(body: ReadableStream<Uint8Array>): Promise<Record<
       const { value, done } = await reader.read();
       if (done) break;
       bytes += value.byteLength;
-      if (bytes > MAX_DRAFT_RESPONSE_BYTES) { await reader.cancel().catch(() => {}); return undefined; }
+      if (bytes > MAX_DRAFT_RESPONSE_BYTES) { try { await reader.cancel(); } catch { /* ignore */ } return undefined; }
       chunks.push(value);
     }
   } finally { reader.releaseLock(); }
@@ -37,14 +37,16 @@ export function notesDraftProxy(target: string, fetcher: typeof fetch = fetch, s
     let upstreamStatus = 502;
     try {
       signal.throwIfAborted();
-      const headers: Record<string, string> = { authorization: request.header('Authorization')!, 'content-type': 'application/json', accept: 'application/json' };
+      const headers: Record<string, string> = { 'content-type': 'application/json', accept: 'application/json' };
+      const authorization = request.header('Authorization');
+      if (authorization) headers.authorization = authorization;
       telemetry?.proxyStart(request, (name, value) => { headers[name] = value; });
       const upstream = await fetcher(`${target}/ai/notes/draft`, { method: 'POST', redirect: 'error', signal, headers, body: JSON.stringify(request.body) });
       upstreamStatus = upstream.status;
       let payload: Record<string, unknown> | undefined;
       if (NOTE_DRAFT_RELAYED_STATUSES.includes(upstream.status) && /^application\/json(?:;|$)/i.test(upstream.headers.get('content-type') ?? '') && upstream.body) {
         payload = await readJsonObject(upstream.body);
-      } else await upstream.body?.cancel().catch(() => {});
+      } else { try { await upstream.body?.cancel(); } catch { /* ignore */ } }
       if (disconnected.signal.aborted) return;
       response.set('Cache-Control', 'no-store');
       if (payload && upstream.status === 201) { response.status(201).json(payload); return; }
