@@ -32,6 +32,7 @@ Un ADR registra una decisión que afecta a más de un servicio o que cuesta reve
 | [0012](adr/0012-agente-explorar-de-lectura-y-limites.md) | El asistente Explorar solo lee, con el token del usuario y con límites de ejecución |
 | [0013](adr/0013-cuotas-del-asistente-en-redis-persistente.md) | Las cuotas del asistente viven en un Redis propio, sin persistencia |
 | [0014](adr/0014-verificar-con-modo-explicito-y-workers-aislados.md) | Verificar se pide con un modo explícito y corre en workers aislados que buscan con Tavily |
+| [0015](adr/0015-notas-de-contexto-como-respuestas.md) | Las notas de contexto son respuestas del usuario, redactadas con IA a pedido y publicadas sólo por él |
 
 ## Specs
 
@@ -53,6 +54,7 @@ Cada spec dice qué se decidió en una issue, qué queda afuera y cómo se valid
 - [#191 URL pública de media](specs/191-url-publica-de-media.md)
 - [#254 Migración de PostgreSQL de Neon a RDS](specs/254-migracion-rds.md)
 - [#268 Observabilidad](specs/268-observabilidad.md), [#287 Alineación con la clase 9](specs/287-alineacion-clase-9.md) y [#290 Dashboard y validación en EKS](specs/290-dashboard-y-validacion-eks.md)
+- [#285 Notas de contexto](superpowers/specs/2026-11-27-notas-de-contexto-design.md)
 - [Propuesta de IA (#255)](propuestas-ia.md)
 
 **identity-service**
