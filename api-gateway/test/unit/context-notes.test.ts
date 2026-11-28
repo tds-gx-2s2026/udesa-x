@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import request from 'supertest';
 import type { RequestHandler } from 'express';
 import { createApp } from '../../src/app.js';
+import { AuthenticationError } from '../../src/auth.js';
 import { loadConfig } from '../../src/config.js';
 import { matchPublicRoute, PUBLIC_ROUTES } from '../../src/routes.js';
 import type { ServiceName } from '../../src/routes.js';
@@ -34,8 +35,11 @@ export function setup(notes = 'true') {
     }),
   ) as Record<ServiceName, RequestHandler>;
   const authenticate = vi.fn(async (authorization?: string) => (authorization === 'Bearer other' ? other : subject));
-  const app = createApp(config, { proxies, authenticate, assistantQuota: { consume, close() {} } });
-  return { app, consume, proxied, authenticate };
+  const draftHeaders = vi.fn();
+  const draftBody = vi.fn();
+  const notesDraft = vi.fn<RequestHandler>((req, res) => { draftHeaders(req.headers); draftBody(req.body); res.status(201).json({ draft_id: DRAFT_ID }); });
+  const app = createApp(config, { proxies, authenticate, notesDraft, assistantQuota: { consume, close() {} } });
+  return { app, consume, proxied, authenticate, notesDraft, draftHeaders, draftBody };
 }
 
 afterEach(() => vi.restoreAllMocks());
@@ -92,5 +96,52 @@ describe('context note routes', () => {
     expect(headers['x-internal-api-key']).toBeUndefined();
     expect(headers['x-user-id']).toBeUndefined();
     expect(consume).not.toHaveBeenCalled();
+  });
+});
+
+describe('context note draft admission', () => {
+  it('forwards a valid draft request without charging the assistant quota', async () => {
+    const { app, notesDraft, consume, proxied, authenticate, draftBody } = setup();
+    const response = await request(app).post('/api/ai/notes/draft').set('Authorization', 'Bearer jwt').send({ verificacion_id: VERIFICATION });
+    expect(response.status).toBe(201); expect(response.headers['cache-control']).toBe('no-store');
+    expect(notesDraft).toHaveBeenCalledTimes(1); expect(draftBody).toHaveBeenCalledWith({ verificacion_id: VERIFICATION });
+    expect(consume).not.toHaveBeenCalled(); expect(proxied).not.toHaveBeenCalled();
+    expect(authenticate).toHaveBeenCalledWith('Bearer jwt', expect.objectContaining({ service: 'ai', upstreamPath: '/ai/notes/draft' }));
+  });
+  it('accepts an uppercase UUID', async () => {
+    const { app, notesDraft } = setup();
+    expect((await request(app).post('/api/ai/notes/draft').send({ verificacion_id: VERIFICATION.toUpperCase() })).status).toBe(201);
+    expect(notesDraft).toHaveBeenCalledTimes(1);
+  });
+  it('strips client-controlled headers before drafting', async () => {
+    const { app, draftHeaders } = setup();
+    await request(app).post('/api/ai/notes/draft').set('X-Internal-Api-Key', 'forged').set('X-User-Id', 'attacker').set('traceparent', 'forged').send({ verificacion_id: VERIFICATION });
+    const headers = draftHeaders.mock.calls[0]![0];
+    expect(headers['x-internal-api-key']).toBeUndefined(); expect(headers['x-user-id']).toBeUndefined(); expect(headers.traceparent).toBeUndefined();
+  });
+  it.each([null, [], {}, { verificacion_id: 'abc' }, { verificacion_id: 123 }, { verificacion_id: VERIFICATION, post_id: POST_ID }, { pregunta: 'hola' }])('rejects %j with 400 invalid_request before ai-service', async (input) => {
+    const { app, notesDraft, consume } = setup();
+    const response = await request(app).post('/api/ai/notes/draft').set('Content-Type', 'application/json').send(JSON.stringify(input));
+    expect(response.status).toBe(400); expect(response.body).toEqual({ error: 'invalid_request' }); expect(notesDraft).not.toHaveBeenCalled(); expect(consume).not.toHaveBeenCalled();
+  });
+  it('rejects malformed JSON, non-JSON bodies and bodies over 1 KiB', async () => {
+    const { app, notesDraft } = setup();
+    expect((await request(app).post('/api/ai/notes/draft').set('Content-Type', 'application/json').send('{')).body).toEqual({ error: 'invalid_request' });
+    expect((await request(app).post('/api/ai/notes/draft').set('Content-Type', 'text/plain').send(VERIFICATION)).status).toBe(400);
+    const big = await request(app).post('/api/ai/notes/draft').send({ verificacion_id: VERIFICATION, pad: 'x'.repeat(1100) });
+    expect(big.status).toBe(413); expect(big.body).toEqual({ error: 'invalid_request' });
+    expect(notesDraft).not.toHaveBeenCalled();
+  });
+  it('rejects revoked sessions and fails closed when Identity is down, before drafting', async () => {
+    const { app, authenticate, notesDraft } = setup();
+    authenticate.mockRejectedValueOnce(new AuthenticationError(401)).mockRejectedValueOnce(new Error('down'));
+    expect((await request(app).post('/api/ai/notes/draft').send({ verificacion_id: VERIFICATION })).status).toBe(401);
+    expect((await request(app).post('/api/ai/notes/draft').send({ verificacion_id: VERIFICATION })).status).toBe(503);
+    expect(notesDraft).not.toHaveBeenCalled();
+  });
+  it('keeps the assistant body contract unchanged', async () => {
+    const { app, notesDraft, consume } = setup();
+    expect((await request(app).post('/api/ai/assistant').send({ verificacion_id: VERIFICATION })).status).toBe(400);
+    expect(notesDraft).not.toHaveBeenCalled(); expect(consume).not.toHaveBeenCalled();
   });
 });

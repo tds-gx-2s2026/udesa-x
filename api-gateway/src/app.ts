@@ -1,5 +1,6 @@
 import { createAssistantQuota, type AssistantQuota } from './assistant-quota.js';
 import { assistantProxy } from './assistant-proxy.js';
+import { notesDraftProxy } from './notes-draft-proxy.js';
 import type { Telemetry } from './observability/telemetry.js';
 import { AuthenticationError, createAuthenticator } from './auth.js';
 import cors from 'cors';
@@ -10,7 +11,7 @@ import type { Socket } from 'node:net';
 import type { Duplex } from 'node:stream';
 import { createProxyMiddleware, type RequestHandler } from 'http-proxy-middleware';
 import type { GatewayConfig } from './config.js';
-import { isMediaRead, isNoteDraft, isNotePublish, matchPublicRoute, type ServiceName } from './routes.js';
+import { isMediaRead, isNoteDraft, isNotePublish, matchPublicRoute, NOTES_DRAFT_PATH, type ServiceName } from './routes.js';
 
 const CLIENT_CONTROLLED_HEADERS = [
   'traceparent', 'tracestate', 'baggage', 'x-request-id',
@@ -39,6 +40,7 @@ export interface AppDependencies {
   hostname?: string;
   authenticate?: (authorization: string | undefined, route: Parameters<ReturnType<typeof createAuthenticator>>[1]) => Promise<string | void>;
   assistantQuota?: AssistantQuota;
+  notesDraft?: ExpressRequestHandler;
 }
 
 const pendingUpgrades = new WeakMap<IncomingMessage, { socket: Duplex; head: Buffer }>();
@@ -133,6 +135,7 @@ export function createApp(config: GatewayConfig, dependencies: AppDependencies =
   });
 
   const proxies = dependencies.proxies ?? createProxies(config, dependencies.telemetry, stopping.signal);
+  const notesDraft = dependencies.notesDraft ?? notesDraftProxy(config.assistant?.aiUrl ?? 'http://ai-service:3000', fetch, stopping.signal, dependencies.telemetry);
   const authenticate = dependencies.authenticate ?? createAuthenticator(config, dependencies.telemetry);
   router.use(async (request: Request, response: Response, next: NextFunction) => {
     if (request.path.startsWith('/internal')) {
@@ -162,6 +165,21 @@ export function createApp(config: GatewayConfig, dependencies: AppDependencies =
         return response.status(400).json({ error: 'Invalid semantic search query' });
       }
       if (!await admitAssistant(subject, quota, response) || response.destroyed) return;
+    }
+    if (match.service === 'ai' && match.upstreamPath === NOTES_DRAFT_PATH) {
+      // #285: el borrador no cobra la cuota del asistente; solo acepta {verificacion_id}.
+      response.setHeader('Cache-Control', 'no-store');
+      return express.json({ limit: '1kb', strict: true })(request, response, (error?: unknown) => {
+        const invalid = (status = 400) => { response.status(status).json({ error: 'invalid_request' }); };
+        if (error) return invalid(typeof error === 'object' && 'status' in error && error.status === 413 ? 413 : 400);
+        const value: unknown = request.body;
+        if (!value || typeof value !== 'object' || Array.isArray(value)) return invalid();
+        const input = value as Record<string, unknown>;
+        if (Object.keys(input).length !== 1 || typeof input.verificacion_id !== 'string' || !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(input.verificacion_id)) return invalid();
+        for (const header of CLIENT_CONTROLLED_HEADERS) delete request.headers[header];
+        response.setHeader('X-Served-By', dependencies.hostname ?? process.env.HOSTNAME ?? 'api-gateway');
+        void Promise.resolve(notesDraft(request, response, next)).catch(next);
+      });
     }
     if (match.service === 'ai') {
       response.setHeader('Cache-Control', 'no-store');
