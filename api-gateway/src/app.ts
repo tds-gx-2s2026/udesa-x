@@ -10,7 +10,7 @@ import type { Socket } from 'node:net';
 import type { Duplex } from 'node:stream';
 import { createProxyMiddleware, type RequestHandler } from 'http-proxy-middleware';
 import type { GatewayConfig } from './config.js';
-import { isMediaRead, matchPublicRoute, type ServiceName } from './routes.js';
+import { isMediaRead, isNoteDraft, isNotePublish, matchPublicRoute, type ServiceName } from './routes.js';
 
 const CLIENT_CONTROLLED_HEADERS = [
   'traceparent', 'tracestate', 'baggage', 'x-request-id',
@@ -106,6 +106,7 @@ export function createApp(config: GatewayConfig, dependencies: AppDependencies =
 
   router.use((request: Request, response: Response, next: NextFunction) => {
     if (/^\/(?:ai\/assistant|posts\/semantic-search)\/?$/.test(request.path) && !config.assistant) return notFound(response);
+    if ((isNoteDraft(request.path) || isNotePublish(request.path)) && !config.assistant?.notes) return notFound(response);
     if (request.method !== 'OPTIONS') return next();
     const requestedMethod = request.header('Access-Control-Request-Method');
     if (request.path === '/health' && (!requestedMethod || requestedMethod === 'GET')) {
