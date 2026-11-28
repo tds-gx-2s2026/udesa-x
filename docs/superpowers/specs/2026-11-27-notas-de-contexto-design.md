@@ -110,24 +110,38 @@ App ── POST /api/posts/:id/context-notes/:draftId/publish {texto, fuentes[]}
   con `post_id` y al menos un `falso`/`enganoso`, guarda `{id (UUID), sub del JWT, post_id,
   afirmaciones con veredicto falso/enganoso, sus explicaciones y fuentes validadas, creada}`. Vence a
   los 30 min. Tope de entradas en memoria (p. ej. 1.000, descarta la más vieja). Cada id se puede
-  usar para **un** borrador; un segundo pedido devuelve 409 `draft_already_created`. Si redactar
-  falla (502), el id sigue disponible.
+  usar para un borrador, con hasta **3 intentos**. Devuelve 409 `draft_already_created` cuando ya hay
+  un borrador, uno en curso o se agotaron los 3 intentos. Un 502 `draft_failed` y cualquier falla antes
+  de que post-service cree el borrador liberan el id. Un aborto durante la llamada a post-service
+  (cliente que corta, apagado, tiempo) también lo libera, aun si post-service ya guardó el borrador: ese
+  borrador huérfano vence a las 24 h. `private_account` y `verification_not_found` consumen el id:
+  reintentar no serviría.
 - **Contrato de Verificar**: el `resultado` suma `verificacion_id` (opcional). Nada más cambia.
 - **Endpoint** `POST /ai/notes/draft` `{verificacion_id}` → JSON (no SSE). Exige el mismo JWT
-  (`sub` igual al guardado); si no coincide, vence o no existe → 404 `verification_not_found`.
+  (`sub` igual al guardado); si no coincide, vence, no existe o el post ya no existe → 404
+  `verification_not_found`.
 - **Redactor**: una llamada a Haiku **sin herramientas**, con las afirmaciones, veredictos,
   explicaciones y citas delimitadas como datos, y el post **no** incluido (ya pasó por el
-  extractor; las citas y explicaciones alcanzan). Prompt versionado (`notas-redactor-v1`).
-- **Validación del texto** en código (mismo estilo que `checkVerdict`): 20–280 caracteres, sin URLs,
-  dominios, mails, teléfonos, menciones `@` ni hashtags `#`; si falla, un reintento con el motivo;
+  extractor; las citas y explicaciones alcanzan). Prompt versionado (`notas-redactor-v1`). Hace dos
+  llamadas como máximo dentro de 25 s; el handler completo de ai-service tiene un tope de 28 s y el
+  Gateway espera 40 s. Las entidades HTML con que post-service guarda el texto se decodifican antes de
+  redactar.
+- **Validación del texto** en código (mismo estilo que `checkVerdict`): 20–280 caracteres (tras recortar
+  y colapsar espacios), texto plano, sin URLs, dominios, mails, teléfonos, menciones `@`, hashtags `#` ni
+  entidades HTML; los caracteres invisibles (zero-width, bidi) se quitan antes de medir y de buscar
+  dominios; las abreviaturas con puntos («EE.UU.», «etc.») se admiten. Si falla, un reintento con el motivo;
   si vuelve a fallar → 502 `draft_failed` (la verificación queda usable para otro intento).
 - **Fuentes del borrador**: las de las afirmaciones falsas/engañosas, deduplicadas por URL, máximo
-  3, con `url` y `titulo` (sin la cita). Las elige el código, no el modelo.
+  3, con `url` y `titulo` (sin la cita). Las elige el código, no el modelo, y cada URL pasa la allowlist
+  de Verificar. Título: espacios colapsados y hasta 200 caracteres; si queda vacío o contiene URLs,
+  dominios, mails, teléfonos, menciones o hashtags, se usa el dominio de la URL.
 - Crea el borrador en post-service con una clave **dedicada** `CONTEXT_NOTES_API_KEY` (header
-  `x-internal-api-key`, Secret nuevo en ai-service y en post-service) y el JWT del usuario. ai-service
-  **no** recibe el `INTERNAL_API_KEY` compartido: abre otras rutas internas (p. ej. baja de usuarios)
-  y ai-service es el servicio expuesto a contenido web con posibles inyecciones. ai-service **no** tiene cliente de la ruta
-  de publicación (test que lo verifica sobre el código).
+  `x-internal-api-key`; Secret `ai-service-context-notes` en ai-service y en post-service) y el JWT del
+  usuario. La key cumple `/^[A-Za-z0-9._~+\/=-]{32,512}$/` y se genera con `openssl rand -hex 32` (`"` y
+  `\` romperían el Secret YAML armado con `envsubst`). ai-service **no** recibe el `INTERNAL_API_KEY`
+  compartido: abre otras rutas internas (p. ej. baja de usuarios) y ai-service es el servicio expuesto a
+  contenido web con posibles inyecciones. ai-service **no** tiene cliente de la ruta de publicación (test
+  que lo verifica sobre el código).
 - Flag `NOTES_ENABLED` (variable de repo `AI_NOTES_ENABLED`, apagado; requiere `VERIFY_ENABLED`).
   Apagado → 404 `notes_disabled` y no se emite `verificacion_id`.
 
@@ -136,31 +150,41 @@ App ── POST /api/posts/:id/context-notes/:draftId/publish {texto, fuentes[]}
 - Colección `context_note_drafts`: `{_id, postId, authorId, texto, fuentes:[{url,titulo}],
   promptVersion, createdAt, expiresAt, publishedReplyId?}` con índice TTL en `expiresAt` (24 h). El
   borrador es descartable: lo que queda después de publicar vive en la respuesta (`aiNote`).
-- `POST /internal/posts/:id/context-notes/drafts` (clave dedicada `CONTEXT_NOTES_API_KEY`, comparada en tiempo constante, **y** JWT del usuario;
-  el `InternalApiKeyGuard` compartido no abre esta ruta;
-  que define `authorId`). No alcanza con que no esté en el Gateway: el cluster es compartido con
-  otros grupos y no hay NetworkPolicy aplicada, así que cualquiera con un pod y una cuenta podría
-  llamarla con su JWT. Nunca se agrega al allowlist del Gateway (`/internal/**`, AGENTS.md). valida que el post exista, sea visible para el usuario y no esté
-  borrado; valida texto (1–280) y fuentes (1–3, `https`, allowlist igual a la de ai-service o, como
-  mínimo, URL https válida — ver abajo). Devuelve `{id, texto, fuentes, expiresAt}`.
+- `POST /internal/posts/:id/context-notes/drafts`: guards en orden flag, clave dedicada
+  `CONTEXT_NOTES_API_KEY` (comparada en tiempo constante) y JWT del usuario, que define `authorId`; el
+  `InternalApiKeyGuard` compartido no abre esta ruta. No alcanza con que no esté en el Gateway: el
+  cluster es compartido con otros grupos y no hay NetworkPolicy aplicada, así que cualquiera con un pod
+  y una cuenta podría llamarla con su JWT. Nunca se agrega al allowlist del Gateway (`/internal/**`,
+  AGENTS.md). Resuelve el post visible para el usuario (un RETWEET al original); rechaza borrado, de
+  autor dado de baja o no visible (404 `post_not_found`); exige que quien pide sea cuenta pública (403
+  `private_account`; un perfil inexistente cuenta como no público) y recién entonces escribe. Valida
+  texto (1–280) y fuentes: 1–3, sólo `https`, sin repetidas, URL ≤ 2000 caracteres, título ≤ 300. **La
+  allowlist de dominios se aplica sólo en ai-service**; la defensa de post-service es la clave dedicada.
+  Devuelve `{id, postId, text, sources, expiresAt}` con el `postId` canónico.
 - `POST /posts/:id/context-notes/:draftId/publish` (JWT, expuesta en el Gateway):
   - el borrador existe, no venció, es del usuario (`authorId = sub`), es de ese post y no se
     publicó;
   - `texto` editado: mismas reglas que una respuesta (1–280, menciones y hashtags como siempre: el
     usuario es el autor);
-  - `fuentes`: subconjunto (por URL) de las del borrador, **al menos una**;
+  - `fuentes`: subconjunto (por URL) de las del borrador, **al menos una**, sin repetidas;
   - el autor de la respuesta es una cuenta pública (mismo cliente de Identity que ya usa el feed);
     si no, 403 `private_account`. El mismo chequeo corre al crear el borrador;
   - `edited = text !== draft.text` (comparación exacta tras `trim`);
   - máximo **5 publicadas por usuario por día** (día argentino), contadas sobre las respuestas del
-    usuario con `aiNote` (no sobre los borradores, que el TTL borra); se suma al rate limit normal
-    de respuestas;
+    usuario con `aiNote`, **borradas incluidas** (borrar no devuelve cupo; no se cuenta sobre los
+    borradores, que el TTL borra); se suma al rate limit normal de respuestas. Es un tope **blando**: bajo
+    concurrencia puede pasarse, acotado por los 10/h del Gateway (no hay contador atómico);
+  - el `:id` debe ser el `postId` del borrador (un RETWEET se resuelve al post original); publicar sobre un
+    post borrado da 404 `draft_not_found`;
+  - un borrador se publica una sola vez: índice único parcial `unique_ai_note_draft_idx` sobre
+    `aiNote.draftId`; el duplicado da 409 `draft_already_published`;
   - crea la respuesta con el mismo camino que `RepliesService` (notificaciones, menciones, hilo,
     embeddings) y `aiNote: {sources, edited, draftId, promptVersion}` (la API pública expone
-    `sources` y `edited`); marca el borrador como publicado en la misma operación
-    lógica (si crear la respuesta falla, el borrador sigue sin publicar).
-- `aiNote` aparece en todas las representaciones de la respuesta (hilo, detalle, perfil, búsqueda).
-  Un post sin el campo se lee como respuesta común.
+    `sources` y `edited`); marcar el borrador como publicado (`markPublished`) es de mejor esfuerzo: la
+    garantía de unicidad es el índice, y si crear la respuesta falla el borrador sigue sin publicar.
+- `aiNote` aparece en todas las representaciones de una respuesta (hilo, feed, detalle, perfil, guardados,
+  búsqueda, «Para vos», `repostOf`), **salvo en un `quoteOf` embebido**; un tombstone (respuesta eliminada)
+  no muestra ninguna. Un post sin el campo se lee como respuesta común.
 - Flag `CONTEXT_NOTES_ENABLED` (apagado): ambas rutas responden 404.
 
 ### Gateway (udesa-x)
@@ -168,9 +192,11 @@ App ── POST /api/posts/:id/context-notes/:draftId/publish {texto, fuentes[]}
 - Nuevas reglas del allowlist:
   - `POST /api/ai/notes/draft` → ai-service `/ai/notes/draft`, JWT + sesión vigente, body ≤ 1 KiB.
     **No** cobra cuota del asistente: cada `verificacion_id` da un solo borrador y las verificaciones
-    ya tienen tope (10/día), así que hay como máximo 10 borradores por usuario por día.
+    ya tienen tope (10/día) y cada una admite hasta 3 intentos: como máximo 30 intentos de borrador por
+    usuario por día, o sea hasta 60 llamadas a Haiku. Timeout propio del proxy: 40 s, por encima del
+    tope de 28 s de ai-service.
   - `POST /api/posts/:id/context-notes/:draftId/publish` → post-service, con rate limit propio
-    (p. ej. 10 por usuario por hora con la infraestructura de rate limit existente).
+    (10 por usuario por hora, con `express-rate-limit` en memoria: el Deployment tiene una réplica).
   - La ruta de borradores de post-service no se expone.
 - Flag `ASSISTANT_NOTES_ENABLED` (variable de repo, apagado) para ambas reglas.
 
@@ -199,37 +225,38 @@ Verificar). Los errores de post-service nuevos usan `HttpException` con cuerpo
 
 **ai-service → app (resultado de Verificar):** el objeto `resultado` suma
 `"verificacion_id": "<uuid>"`, presente sólo con `post_id`, `NOTES_ENABLED=true` y al menos un
-veredicto `falso`/`enganoso`.
+veredicto `falso`/`enganoso`. Con `post_id`, las afirmaciones salen sólo del post.
 
 **App → Gateway → ai-service:** `POST /api/ai/notes/draft` → `POST /ai/notes/draft`,
 `Authorization: Bearer <jwt>`, body `{"verificacion_id":"<uuid>"}` (sin campos extra).
 - 201 `{"draft_id":"<24 hex>","post_id":"<24 hex>","texto":"…","fuentes":[{"url":"https://…","titulo":"…"}],"expira_en":"<ISO>"}`
 - 400 `{"error":"invalid_request"}` · 401 `{"error":"invalid_token"}` · 403 `{"error":"private_account"}` ·
-  404 `{"error":"verification_not_found"}` (no existe, venció o es de otro usuario) ·
-  404 `{"error":"notes_disabled"}` · 409 `{"error":"draft_already_created"}` (el id ya dio un
-  borrador) · 502 `{"error":"draft_failed"}` · 503 `{"error":"post_unavailable"}`.
+  404 `{"error":"verification_not_found"}` (no existe, venció, es de otro usuario o el post ya no
+  existe) · 404 `{"error":"notes_disabled"}` · 409 `{"error":"draft_already_created"}` (ya hay un
+  borrador, uno en curso o se agotaron los 3 intentos) · 502 `{"error":"draft_failed"}` · 503 `{"error":"post_unavailable"}`.
 
 **ai-service → post-service (interna):** `POST /internal/posts/:id/context-notes/drafts`,
 headers `x-internal-api-key` y `authorization: Bearer <jwt del usuario>`, body
 `{"text":"…","sources":[{"url":"https://…","title":"…"}],"promptVersion":"notas-redactor-v1"}`.
 - 201 `{"id":"<24 hex>","postId":"…","text":"…","sources":[…],"expiresAt":"<ISO>"}`
-- 400 `invalid_draft` · 401 (key o JWT) · 403 `private_account` · 404 `post_not_found` ·
-  404 `context_notes_disabled`.
+- 400 `invalid_draft` · 401 (key o JWT) · 403 `private_account` · 404 `post_not_found` (borrado,
+  de autor dado de baja o no visible) · 404 `context_notes_disabled` · 503 si Identity o Social fallan.
 
 **App → Gateway → post-service:** `POST /api/posts/:id/context-notes/:draftId/publish`,
 body `{"text":"…","sources":["https://…"]}` (URLs, subconjunto no vacío de las del borrador).
 - 201: la misma representación que `POST /posts/:id/replies` (`PublishedPost`) con `aiNote`.
 - 400 `invalid_content` / `invalid_sources` · 403 `private_account` · 404 `draft_not_found`
-  (no existe, venció, es de otro usuario u otro post) · 404 `context_notes_disabled` ·
-  409 `draft_already_published` · 429 `note_limit_exceeded` (5 por día) · 429 del rate limit
-  normal de respuestas (cuerpo actual).
+  (no existe, venció, es de otro usuario, otro post o post borrado) · 404 `context_notes_disabled` ·
+  409 `draft_already_published` · 429 `note_limit_exceeded` (5 por día, blando) · 429 del rate limit
+  normal de respuestas (cuerpo actual, sin `code`) · 503 si Identity o Social fallan.
 
 **Representación de una respuesta con nota** (hilo, detalle, perfil, búsqueda, feed):
 `"aiNote": {"sources":[{"url":"https://…","title":"…"}],"edited":false}`. Ausente = respuesta
-común. `draftId` y `promptVersion` se guardan pero no se exponen.
+común; tampoco lo lleva un `quoteOf` embebido ni un tombstone. `draftId` y `promptVersion` se guardan
+pero no se exponen.
 
 **Flags:** post-service `CONTEXT_NOTES_ENABLED`; ai-service `NOTES_ENABLED` (variable de repo
-`AI_NOTES_ENABLED`) más el Secret con `CONTEXT_NOTES_API_KEY` (el mismo valor en post-service, ≥ 32 caracteres); Gateway `ASSISTANT_NOTES_ENABLED`; app
+`AI_NOTES_ENABLED`) más el Secret con `CONTEXT_NOTES_API_KEY` (el mismo valor en post-service; `/^[A-Za-z0-9._~+\/=-]{32,512}$/`, `openssl rand -hex 32`); Gateway `ASSISTANT_NOTES_ENABLED`; app
 `EXPO_PUBLIC_ASSISTANT_NOTES_ENABLED`. Todos `false` por defecto.
 
 ### Orden de activación
@@ -250,10 +277,10 @@ post-service → ai-service → Gateway → app, igual que Verificar.
 - Smoke en el pod: verificar un post sintético falso, pedir el borrador y comprobar que respeta las
   reglas, sin publicarlo.
 
-## Lo que queda al builder
+## Decisiones tomadas por los builders
 
-- Si post-service valida las fuentes contra la misma allowlist de ai-service (duplicándola) o sólo
-  exige https: la defensa principal es la clave dedicada de la ruta de borradores.
-- Nombres exactos de archivos internos.
-- El valor del rate limit de publicación en el Gateway.
-- Cómo se divide en PRs (sugerido: post-service, ai-service, Gateway, app, evals).
+- post-service valida las fuentes sólo como https (1–3, sin repetidas, URL ≤ 2000, título ≤ 300) y **no**
+  duplica la allowlist, que vive únicamente en ai-service; la defensa principal es la clave dedicada de la
+  ruta de borradores.
+- Rate limit de publicación en el Gateway: 10 por usuario por hora.
+- Se divide en PRs por repo: post-service, ai-service, Gateway, app y evals.

@@ -1,6 +1,6 @@
 # ADR 0015: Notas de contexto como respuestas redactadas con IA
 
-- Estado: acordado por Fede el 27/11/2026. Implementación en curso con flags apagados.
+- Estado: Propuesto: decisiones de Fede (27/11/2026), pendiente de revisión del equipo. Implementación en curso con flags apagados.
 - Issue: #285, parte de #279.
 - Implementación: rama `feat/285-notas-contexto` en udesa-x y las ramas homónimas de post-service, ai-service y udesa-x-mobile.
 
