@@ -108,6 +108,13 @@ describe('context note draft admission', () => {
     expect(consume).not.toHaveBeenCalled(); expect(proxied).not.toHaveBeenCalled();
     expect(authenticate).toHaveBeenCalledWith('Bearer jwt', expect.objectContaining({ service: 'ai', upstreamPath: '/ai/notes/draft' }));
   });
+  it('answers 503 post_unavailable without calling the draft proxy when draining', async () => {
+    const { app, notesDraft } = setup();
+    app.emit('gateway:shutdown');
+    const response = await request(app).post('/api/ai/notes/draft').set('Authorization', 'Bearer jwt').send({ verificacion_id: VERIFICATION });
+    expect(response.status).toBe(503); expect(response.body).toEqual({ error: 'post_unavailable' }); expect(response.headers['cache-control']).toBe('no-store');
+    expect(notesDraft).not.toHaveBeenCalled();
+  });
   it('accepts an uppercase UUID', async () => {
     const { app, notesDraft } = setup();
     expect((await request(app).post('/api/ai/notes/draft').send({ verificacion_id: VERIFICATION.toUpperCase() })).status).toBe(201);

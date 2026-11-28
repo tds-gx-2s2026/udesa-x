@@ -190,6 +190,8 @@ export function createApp(config: GatewayConfig, dependencies: AppDependencies =
         if (Object.keys(input).length !== 1 || typeof input.verificacion_id !== 'string' || !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(input.verificacion_id)) return invalid();
         for (const header of CLIENT_CONTROLLED_HEADERS) delete request.headers[header];
         response.setHeader('X-Served-By', dependencies.hostname ?? process.env.HOSTNAME ?? 'api-gateway');
+        if (stopping.signal.aborted) { response.status(503).json({ error: 'post_unavailable' }); return; }
+        if (response.destroyed) return;
         void Promise.resolve(notesDraft(request, response, next)).catch(next);
       });
     }
