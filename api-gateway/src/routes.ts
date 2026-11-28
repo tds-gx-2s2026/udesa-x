@@ -29,6 +29,10 @@ export const PUBLIC_ROUTES: readonly PublicRoute[] = [
     publicPattern: /^\/ai\/assistant\/?$/, service: 'ai', rewrite: keep,
     description: 'Read-only Explore assistant (#284)',
   },
+  { methods: ['POST'], telemetryPath: '/api/ai/assistant/feedback',
+    publicPattern: /^\/ai\/assistant\/feedback\/?$/, service: 'ai', rewrite: keep,
+    description: 'Assistant response feedback (#323)',
+  },
   {
     methods: ['POST'], telemetryPath: '/api/identity/users/me/feedback',
     publicPattern: /^\/identity\/users\/me\/feedback\/?$/,
