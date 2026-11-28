@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import request from 'supertest';
-import type { RequestHandler } from 'express';
+import type { Express, RequestHandler } from 'express';
 import { createApp } from '../../src/app.js';
 import { AuthenticationError } from '../../src/auth.js';
 import { loadConfig } from '../../src/config.js';
@@ -143,5 +143,36 @@ describe('context note draft admission', () => {
     const { app, notesDraft, consume } = setup();
     expect((await request(app).post('/api/ai/assistant').send({ verificacion_id: VERIFICATION })).status).toBe(400);
     expect(notesDraft).not.toHaveBeenCalled(); expect(consume).not.toHaveBeenCalled();
+  });
+});
+
+describe('context note publish rate limit', () => {
+  const publish = (app: Express, token = 'Bearer jwt') => request(app).post(PUBLISH).set('Authorization', token).send({ text: 'Aclaración', sources: ['https://chequeado.com/x'] });
+  it('limits note publications to 10 per user per hour', async () => {
+    const { app, proxied } = setup();
+    for (let i = 0; i < 10; i += 1) expect((await publish(app)).status).toBe(201);
+    const limited = await publish(app);
+    expect(limited.status).toBe(429); expect(limited.body).toEqual({ error: 'Too many requests, please try again later' });
+    expect(limited.body.code).toBeUndefined();
+    expect(limited.headers['retry-after']).toBeDefined(); expect(limited.headers['ratelimit-policy']).toMatch(/q=10; w=3600/);
+    expect(proxied).toHaveBeenCalledTimes(10);
+  });
+  it('counts per verified user, not per IP, and leaves replies alone', async () => {
+    const { app } = setup();
+    for (let i = 0; i < 11; i += 1) await publish(app);
+    expect((await publish(app, 'Bearer other')).status).toBe(201);
+    expect((await request(app).post(`/api/posts/${POST_ID}/replies`).set('Authorization', 'Bearer jwt').send({ content: 'hola' })).status).toBe(201);
+  });
+  it('does not count rejected authentications', async () => {
+    const { app, authenticate } = setup();
+    for (let i = 0; i < 5; i += 1) authenticate.mockRejectedValueOnce(new AuthenticationError(401));
+    for (let i = 0; i < 5; i += 1) expect((await publish(app)).status).toBe(401);
+    for (let i = 0; i < 10; i += 1) expect((await publish(app)).status).toBe(201);
+    expect((await publish(app)).status).toBe(429);
+  });
+  it('fails closed without a verified subject', async () => {
+    const { app, authenticate, proxied } = setup(); authenticate.mockResolvedValueOnce(undefined);
+    const response = await publish(app);
+    expect(response.status).toBe(503); expect(response.body).toEqual({ error: 'Identity service unavailable' }); expect(proxied).not.toHaveBeenCalled();
   });
 });

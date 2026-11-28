@@ -33,6 +33,9 @@ const CLIENT_CONTROLLED_HEADERS = [
 // sets the RateLimit and Retry-After headers before sending it.
 const RATE_LIMITED = { error: 'Too many requests, please try again later' };
 const CLIENT_TIMEOUT_MARGIN_MS = 1000;
+// #285: Post-service keeps its own limits (5 notes/day with code note_limit_exceeded); this 429 has no `code`.
+export const NOTE_PUBLISH_LIMIT = 10;
+export const NOTE_PUBLISH_WINDOW_MS = 60 * 60 * 1000;
 
 export interface AppDependencies {
   telemetry?: Telemetry;
@@ -136,6 +139,15 @@ export function createApp(config: GatewayConfig, dependencies: AppDependencies =
 
   const proxies = dependencies.proxies ?? createProxies(config, dependencies.telemetry, stopping.signal);
   const notesDraft = dependencies.notesDraft ?? notesDraftProxy(config.assistant?.aiUrl ?? 'http://ai-service:3000', fetch, stopping.signal, dependencies.telemetry);
+  // Keyed by the verified subject, set after authentication; in memory (replicas: 1).
+  const notePublishLimit = rateLimit({
+    windowMs: NOTE_PUBLISH_WINDOW_MS,
+    limit: NOTE_PUBLISH_LIMIT,
+    standardHeaders: 'draft-8',
+    legacyHeaders: false,
+    message: RATE_LIMITED,
+    keyGenerator: (_request, response) => `note-publish:${response.locals.noteSubject}`,
+  });
   const authenticate = dependencies.authenticate ?? createAuthenticator(config, dependencies.telemetry);
   router.use(async (request: Request, response: Response, next: NextFunction) => {
     if (request.path.startsWith('/internal')) {
@@ -206,19 +218,27 @@ export function createApp(config: GatewayConfig, dependencies: AppDependencies =
         })().catch(next);
       });
     }
-    for (const header of CLIENT_CONTROLLED_HEADERS) delete request.headers[header];
-    if (upgrade) {
-      // The query is dropped on purpose: nothing uses it, and a token there would end up in logs.
-      request.url = match.upstreamPath;
-      const handler = proxies[match.service];
-      if (!('upgrade' in handler) || typeof handler.upgrade !== 'function') {
-        return response.status(502).json({ error: 'WebSocket proxy unavailable' });
+    const forward = () => {
+      for (const header of CLIENT_CONTROLLED_HEADERS) delete request.headers[header];
+      if (upgrade) {
+        // The query is dropped on purpose: nothing uses it, and a token there would end up in logs.
+        request.url = match.upstreamPath;
+        const handler = proxies[match.service];
+        if (!('upgrade' in handler) || typeof handler.upgrade !== 'function') {
+          return response.status(502).json({ error: 'WebSocket proxy unavailable' });
+        }
+        return handler.upgrade(request, upgrade.socket as Socket, upgrade.head);
       }
-      return handler.upgrade(request, upgrade.socket as Socket, upgrade.head);
+      request.url = `${match.upstreamPath}${queryOf(request.originalUrl)}`;
+      response.setHeader('X-Served-By', dependencies.hostname ?? process.env.HOSTNAME ?? 'api-gateway');
+      return proxies[match.service](request, response, next);
+    };
+    if (isNotePublish(match.upstreamPath)) {
+      if (typeof subject !== 'string') return response.status(503).json({ error: 'Identity service unavailable' });
+      response.locals.noteSubject = subject;
+      return notePublishLimit(request, response, (error?: unknown) => (error ? next(error) : forward()));
     }
-    request.url = `${match.upstreamPath}${queryOf(request.originalUrl)}`;
-    response.setHeader('X-Served-By', dependencies.hostname ?? process.env.HOSTNAME ?? 'api-gateway');
-    return proxies[match.service](request, response, next);
+    return forward();
   });
 
   app.use('/api', router);
