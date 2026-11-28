@@ -37,6 +37,12 @@ spec:
                   name: api-gateway-secret
                   key: assistant-verify-enabled
                   optional: true
+            - name: ASSISTANT_NOTES_ENABLED
+              valueFrom:
+                secretKeyRef:
+                  name: api-gateway-secret
+                  key: assistant-notes-enabled
+                  optional: true
             - name: ASSISTANT_REDIS_URL
               valueFrom:
                 secretKeyRef:

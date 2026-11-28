@@ -20,6 +20,13 @@ const postMedia = (path: string): string => path.replace(/^\/posts\/media/, '/me
 // Canonical UUID: Social rejects anything else with 422, so fail earlier with 404.
 const UUID = '[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}';
 
+export const NOTES_DRAFT_PATH = '/ai/notes/draft';
+const NOTE_DRAFT_PATTERN = /^\/ai\/notes\/draft\/?$/;
+// Ids are 24 hex (post-service); nothing else is assumed about them.
+const NOTE_PUBLISH_PATTERN = /^\/posts\/[0-9a-fA-F]{24}\/context-notes\/[0-9a-fA-F]{24}\/publish\/?$/;
+export const isNoteDraft = (path: string): boolean => NOTE_DRAFT_PATTERN.test(path);
+export const isNotePublish = (path: string): boolean => NOTE_PUBLISH_PATTERN.test(path);
+
 export const PUBLIC_ROUTES: readonly PublicRoute[] = [
   { methods: ['GET'], telemetryPath: '/api/posts/semantic-search',
     publicPattern: /^\/posts\/semantic-search\/?$/, service: 'post', rewrite: keep,
@@ -32,6 +39,14 @@ export const PUBLIC_ROUTES: readonly PublicRoute[] = [
   { methods: ['POST'], telemetryPath: '/api/ai/assistant/feedback',
     publicPattern: /^\/ai\/assistant\/feedback\/?$/, service: 'ai', rewrite: keep,
     description: 'Assistant response feedback (#323)',
+  },
+  { methods: ['POST'], telemetryPath: '/api/ai/notes/draft',
+    publicPattern: NOTE_DRAFT_PATTERN, service: 'ai', rewrite: keep,
+    description: 'Draft an AI context note from a verification (#285)',
+  },
+  { methods: ['POST'], telemetryPath: '/api/posts/:id/context-notes/:draftId/publish',
+    publicPattern: NOTE_PUBLISH_PATTERN, service: 'post', rewrite: keep,
+    description: 'Publish a reviewed context note as a reply (#285)',
   },
   {
     methods: ['POST'], telemetryPath: '/api/identity/users/me/feedback',

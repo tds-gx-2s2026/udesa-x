@@ -1,6 +1,7 @@
 export interface GatewayConfig {
-  /** `verify`: modo Verificar (#285). Apagado, `modo: "verificar"` responde 404 sin cobrar cuota. */
-  assistant?: { aiUrl: string; redisUrl: string; verify: boolean };
+  /** `verify`: modo Verificar (#285). Apagado, `modo: "verificar"` responde 404 sin cobrar cuota.
+   *  `notes`: notas de contexto (#285). Apagado, sus dos rutas responden 404. */
+  assistant?: { aiUrl: string; redisUrl: string; verify: boolean; notes: boolean };
   jwtSecret: string;
   internalApiKey: string;
   identityStateTimeoutMs: number;
@@ -25,6 +26,9 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): GatewayConfig 
   const verifyFlag = env.ASSISTANT_VERIFY_ENABLED ?? 'false';
   if (!['true', 'false'].includes(verifyFlag)) throw new Error('ASSISTANT_VERIFY_ENABLED must be true or false');
   if (verifyFlag === 'true' && flag !== 'true') throw new Error('ASSISTANT_VERIFY_ENABLED requires ASSISTANT_ENABLED=true');
+  const notesFlag = env.ASSISTANT_NOTES_ENABLED ?? 'false';
+  if (!['true', 'false'].includes(notesFlag)) throw new Error('ASSISTANT_NOTES_ENABLED must be true or false');
+  if (notesFlag === 'true' && verifyFlag !== 'true') throw new Error('ASSISTANT_NOTES_ENABLED requires ASSISTANT_VERIFY_ENABLED=true');
   let assistant: GatewayConfig['assistant'];
   if (flag === 'true') {
     try {
@@ -33,7 +37,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): GatewayConfig 
     } catch { throw new Error('ASSISTANT_REDIS_URL must be a Redis URL'); }
     const aiUrl = new URL(url(env.AI_SERVICE_URL, 'http://ai-service:3000'));
     if (aiUrl.username || aiUrl.password || aiUrl.search || aiUrl.hash || aiUrl.pathname !== '/') throw new Error('AI_SERVICE_URL must be an HTTP(S) origin');
-    assistant = { aiUrl: aiUrl.origin, redisUrl: env.ASSISTANT_REDIS_URL!, verify: verifyFlag === 'true' };
+    assistant = { aiUrl: aiUrl.origin, redisUrl: env.ASSISTANT_REDIS_URL!, verify: verifyFlag === 'true', notes: notesFlag === 'true' };
   }
   return {
     ...(assistant ? { assistant } : {}),

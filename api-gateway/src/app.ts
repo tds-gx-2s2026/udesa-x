@@ -1,5 +1,6 @@
 import { createAssistantQuota, type AssistantQuota } from './assistant-quota.js';
 import { assistantProxy } from './assistant-proxy.js';
+import { notesDraftProxy } from './notes-draft-proxy.js';
 import type { Telemetry } from './observability/telemetry.js';
 import { AuthenticationError, createAuthenticator } from './auth.js';
 import cors from 'cors';
@@ -10,7 +11,7 @@ import type { Socket } from 'node:net';
 import type { Duplex } from 'node:stream';
 import { createProxyMiddleware, type RequestHandler } from 'http-proxy-middleware';
 import type { GatewayConfig } from './config.js';
-import { isMediaRead, matchPublicRoute, type ServiceName } from './routes.js';
+import { isMediaRead, isNoteDraft, isNotePublish, matchPublicRoute, NOTES_DRAFT_PATH, type ServiceName } from './routes.js';
 
 const CLIENT_CONTROLLED_HEADERS = [
   'traceparent', 'tracestate', 'baggage', 'x-request-id',
@@ -32,6 +33,9 @@ const CLIENT_CONTROLLED_HEADERS = [
 // sets the RateLimit and Retry-After headers before sending it.
 const RATE_LIMITED = { error: 'Too many requests, please try again later' };
 const CLIENT_TIMEOUT_MARGIN_MS = 1000;
+// #285: Post-service keeps its own limits (5 notes/day with code note_limit_exceeded); this 429 has no `code`.
+export const NOTE_PUBLISH_LIMIT = 10;
+export const NOTE_PUBLISH_WINDOW_MS = 60 * 60 * 1000;
 
 export interface AppDependencies {
   telemetry?: Telemetry;
@@ -39,6 +43,7 @@ export interface AppDependencies {
   hostname?: string;
   authenticate?: (authorization: string | undefined, route: Parameters<ReturnType<typeof createAuthenticator>>[1]) => Promise<string | void>;
   assistantQuota?: AssistantQuota;
+  notesDraft?: ExpressRequestHandler;
 }
 
 const pendingUpgrades = new WeakMap<IncomingMessage, { socket: Duplex; head: Buffer }>();
@@ -106,6 +111,7 @@ export function createApp(config: GatewayConfig, dependencies: AppDependencies =
 
   router.use((request: Request, response: Response, next: NextFunction) => {
     if (/^\/(?:ai\/assistant(?:\/feedback)?|posts\/semantic-search)\/?$/.test(request.path) && !config.assistant) return notFound(response);
+    if ((isNoteDraft(request.path) || isNotePublish(request.path)) && !config.assistant?.notes) return notFound(response);
     if (request.method !== 'OPTIONS') return next();
     const requestedMethod = request.header('Access-Control-Request-Method');
     if (request.path === '/health' && (!requestedMethod || requestedMethod === 'GET')) {
@@ -132,6 +138,16 @@ export function createApp(config: GatewayConfig, dependencies: AppDependencies =
   });
 
   const proxies = dependencies.proxies ?? createProxies(config, dependencies.telemetry, stopping.signal);
+  const notesDraft = dependencies.notesDraft ?? notesDraftProxy(config.assistant?.aiUrl ?? 'http://ai-service:3000', fetch, stopping.signal, dependencies.telemetry);
+  // Keyed by the verified subject, set after authentication; in memory (replicas: 1).
+  const notePublishLimit = rateLimit({
+    windowMs: NOTE_PUBLISH_WINDOW_MS,
+    limit: NOTE_PUBLISH_LIMIT,
+    standardHeaders: 'draft-8',
+    legacyHeaders: false,
+    message: RATE_LIMITED,
+    keyGenerator: (_request, response) => `note-publish:${response.locals.noteSubject}`,
+  });
   const authenticate = dependencies.authenticate ?? createAuthenticator(config, dependencies.telemetry);
   router.use(async (request: Request, response: Response, next: NextFunction) => {
     if (request.path.startsWith('/internal')) {
@@ -161,6 +177,23 @@ export function createApp(config: GatewayConfig, dependencies: AppDependencies =
         return response.status(400).json({ error: 'Invalid semantic search query' });
       }
       if (!await admitAssistant(subject, quota, response) || response.destroyed) return;
+    }
+    if (match.service === 'ai' && match.upstreamPath === NOTES_DRAFT_PATH) {
+      // #285: el borrador no cobra la cuota del asistente; solo acepta {verificacion_id}.
+      response.setHeader('Cache-Control', 'no-store');
+      return express.json({ limit: '1kb', strict: true })(request, response, (error?: unknown) => {
+        const invalid = (status = 400) => { response.status(status).json({ error: 'invalid_request' }); };
+        if (error) return invalid(typeof error === 'object' && 'status' in error && error.status === 413 ? 413 : 400);
+        const value: unknown = request.body;
+        if (!value || typeof value !== 'object' || Array.isArray(value)) return invalid();
+        const input = value as Record<string, unknown>;
+        if (Object.keys(input).length !== 1 || typeof input.verificacion_id !== 'string' || !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(input.verificacion_id)) return invalid();
+        for (const header of CLIENT_CONTROLLED_HEADERS) delete request.headers[header];
+        response.setHeader('X-Served-By', dependencies.hostname ?? process.env.HOSTNAME ?? 'api-gateway');
+        if (stopping.signal.aborted) { response.status(503).json({ error: 'post_unavailable' }); return; }
+        if (response.destroyed) return;
+        void Promise.resolve(notesDraft(request, response, next)).catch(next);
+      });
     }
     if (match.service === 'ai') {
       response.setHeader('Cache-Control', 'no-store');
@@ -194,19 +227,27 @@ export function createApp(config: GatewayConfig, dependencies: AppDependencies =
         })().catch(next);
       });
     }
-    for (const header of CLIENT_CONTROLLED_HEADERS) delete request.headers[header];
-    if (upgrade) {
-      // The query is dropped on purpose: nothing uses it, and a token there would end up in logs.
-      request.url = match.upstreamPath;
-      const handler = proxies[match.service];
-      if (!('upgrade' in handler) || typeof handler.upgrade !== 'function') {
-        return response.status(502).json({ error: 'WebSocket proxy unavailable' });
+    const forward = () => {
+      for (const header of CLIENT_CONTROLLED_HEADERS) delete request.headers[header];
+      if (upgrade) {
+        // The query is dropped on purpose: nothing uses it, and a token there would end up in logs.
+        request.url = match.upstreamPath;
+        const handler = proxies[match.service];
+        if (!('upgrade' in handler) || typeof handler.upgrade !== 'function') {
+          return response.status(502).json({ error: 'WebSocket proxy unavailable' });
+        }
+        return handler.upgrade(request, upgrade.socket as Socket, upgrade.head);
       }
-      return handler.upgrade(request, upgrade.socket as Socket, upgrade.head);
+      request.url = `${match.upstreamPath}${queryOf(request.originalUrl)}`;
+      response.setHeader('X-Served-By', dependencies.hostname ?? process.env.HOSTNAME ?? 'api-gateway');
+      return proxies[match.service](request, response, next);
+    };
+    if (isNotePublish(match.upstreamPath)) {
+      if (typeof subject !== 'string') return response.status(503).json({ error: 'Identity service unavailable' });
+      response.locals.noteSubject = subject;
+      return notePublishLimit(request, response, (error?: unknown) => (error ? next(error) : forward()));
     }
-    request.url = `${match.upstreamPath}${queryOf(request.originalUrl)}`;
-    response.setHeader('X-Served-By', dependencies.hostname ?? process.env.HOSTNAME ?? 'api-gateway');
-    return proxies[match.service](request, response, next);
+    return forward();
   });
 
   app.use('/api', router);
